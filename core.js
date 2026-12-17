@@ -217,6 +217,17 @@
     };
   }
 
+  // How far one disc swings from where an uncut edge (depth 0) holds it,
+  // when the edge of the key under it is cut to this depth: degrees,
+  // clockwise on screen. The same rule as the angle of sample (a disc whose
+  // step is 0): a deeper cut swings it further, and a left and a right disc
+  // swing the opposite way. At depth 0 neither swings.
+  function swingAngle(side, depth) {
+    if (SIDES.indexOf(side) < 0) throw new RangeError('The side must be L or R.');
+    if (!Number.isInteger(depth) || depth < 0 || depth > MAX_DEPTH) throw new RangeError('The depth must be an integer from 0 to 4.');
+    return depth * DEGREES_PER_STEP * (side === 'L' ? 1 : -1) + 0;
+  }
+
   // A key that does not fit, with the bar fitted and the key all the way in:
   // the plug can still turn a little. The slopes of the groove press the bar
   // in until it touches the rim of a disc whose cut is not under it (or the
@@ -240,6 +251,6 @@
     CUT_FLAT: CUT_FLAT, TIP_TAPER: TIP_TAPER, TIP: TIP, ALIGNMENT_EPSILON: ALIGNMENT_EPSILON,
     validateKey: validateKey, validateLock: validateLock, cutsOf: cutsOf, keyFromCuts: keyFromCuts,
     edgeProfile: edgeProfile, depthOnProfile: depthOnProfile, depthAt: depthAt,
-    grooves: grooves, sample: sample
+    grooves: grooves, sample: sample, swingAngle: swingAngle
   });
 }));
