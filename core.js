@@ -492,7 +492,19 @@
     return { ...state, depths, tried: false };
   }
 
+  // Count the canonical keys: at each position only the edge read by
+  // that disc can be cut. At depth zero both edges are uncut, so the
+  // left and right versions give the same key. Positions are independent.
+  function countKeyDiffers({ steps, discs, both }) {
+    if (!Number.isInteger(steps) || steps < 2 || steps > MAX_DEPTH + 1) throw new RangeError('Invalid number of depths.');
+    if (!Number.isInteger(discs) || discs < 1 || discs > COUNT) throw new RangeError('Invalid number of discs.');
+    if (typeof both !== 'boolean') throw new TypeError('Choose either edge or a single edge.');
+    const perPlace = both ? 2 * steps - 1 : steps;
+    return { perPlace, total: perPlace ** discs };
+  }
+
   return Object.freeze({
+    countKeyDiffers,
     createToolState, sampleTool, updateTool, TILT_AT,
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
     DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, barSection: barSection, stopAngle: stopAngle,

@@ -41,6 +41,7 @@
     lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     speed: 'normal', tab: 'disc',
+    count: {steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true},
     // The tab "How a disc works": how the solid disc and the four discs are
     // turned, the part whose name is pressed, the depth of the edge, and the
     // key through the four discs. Not saved.
@@ -288,6 +289,126 @@
     on('tool-stack','lostpointercapture',()=>{drag = null;});
   }
 
+  // A short piece of the blade at one disc. Its colored edge follows
+  // the same depth scale as the full key. The uncut piece is shown once.
+  function countCut(side, depth) {
+    const inset = (C.keyEdge(0) - C.keyEdge(depth)) * 5;
+    const x = 3 + inset;
+    return `<span class="count-cut" id="count-cut-${side}${depth}">
+      <svg viewBox="0 0 50 62" aria-hidden="true">
+        <g transform="${side === 'R' ? 'translate(50 0) scale(-1 1)' : 'translate(0 0)'}">
+          <path d="M3 2H47V60H3V48L${x} 38V24L3 14Z" fill="#edc76b" stroke="#6f5010" stroke-width="1.6" stroke-linejoin="round"/>
+          <path d="M42 4V58" stroke="#fff0b3" stroke-width="3"/>
+          <path d="M25 4V58" stroke="#947126" stroke-dasharray="3 3"/>
+          ${depth ? `<path d="M3 14V48" stroke="#687980" stroke-dasharray="2 2"/>
+          <path d="M3 14L${x} 24V38L3 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>` : ''}
+        </g>
+      </svg><b>${depth}</b></span>`;
+  }
+
+  function countPanel() {
+    const select = (id, label, min, max) => `<label>${label}
+      <select id="count-${id}">${Array.from({length:max-min+1},(_,i)=>`<option value="${i+min}">${i+min}</option>`).join('')}</select></label>`;
+    const edge = (side, label) => `<div id="count-edge-${side}" class="count-edge">
+      <b>${label}</b><div>${Array.from({length:C.MAX_DEPTH},(_,i)=>countCut(side,i+1)).join('')}</div></div>`;
+    return `<div class="card count-card">
+      <h2>${U('何通りの鍵が<wbr>作れる？','How many different keys can we make?')}</h2>
+      <p class="guide">${U('「鍵で開ける」では、鍵山が1か所違うだけで切り欠きがそろいませんでした。今度は、左右を選べる場合と片側だけの場合を比べてください。','In “Open with a key,” changing one depth kept the cuts from lining up. Compare choosing a side for each disc with using one side for all of them.')}</p>
+      <dl class="count-def">
+        <dt>${U('鍵違い','Key differs')}</dt><dd>${U('鍵山の並びが違うために、別の鍵が必要になることです。各ディスクが読む側の縁だけを刻み、同じ形の鍵は1通りと数えます。','Each distinct pattern of cuts counts as one key. At each position, only the edge the disc reads may be cut.')}</dd>
+      </dl>
+      <div class="count-controls">
+        <div class="count-sizes">
+          ${select('steps',U('段差の数','Depths'),2,C.MAX_DEPTH+1)}
+          ${select('discs',U('ディスクの枚数','Discs'),1,C.COUNT)}
+        </div>
+        <div class="count-side"><span id="count-side-label">${U('入る側','Disc side')}</span>
+          <div class="view-switch" role="radiogroup" aria-labelledby="count-side-label">
+            <button type="button" role="radio" id="count-both" aria-checked="false" tabindex="-1">${U('左右を選ぶ','Either side')}</button>
+            <button type="button" role="radio" id="count-one" aria-checked="false" tabindex="-1">${U('片側だけ','One side')}</button>
+          </div>
+        </div>
+      </div>
+      <figure class="count-chart">
+        <figcaption><h3>${U('1か所で選べる鍵の形','Shapes at one position')}</h3>
+          <p>${U('数字は刻みの深さです。段差0では両方の縁がそのままなので、左右を区別しません。','The numbers show cut depths. At depth 0 both edges stay uncut, so either side gives the same shape.')}</p>
+        </figcaption>
+        <div class="count-pieces">
+          ${edge('L',U('左の縁','Left'))}
+          <div class="count-edge count-zero"><b>${U('共通','Uncut')}</b><div>${countCut('Z',0)}</div></div>
+          ${edge('R',U('右の縁','Right'))}
+        </div>
+        <p id="count-formula"></p>
+      </figure>
+      <div class="count-sum">
+        <div><strong id="count-multiply"></strong><p id="count-factors"></p></div>
+        <p><span id="count-power"></span><sup id="count-exponent"></sup> = <strong id="count-total"></strong></p>
+      </div>
+      <div id="count-status" class="status" role="status" aria-atomic="true">
+        <strong id="count-title"></strong><p id="count-body"></p>
+        <p class="aha"><b class="aha-label">${U('なるほど','Aha')}</b><span id="count-single"></span><span id="count-aha"></span></p>
+      </div>
+      <p class="guide">${U('左右を選べると、枚数を増やさずに鍵の種類を増やせます。その分、組み立てるときに段差と左右の両方を確かめる必要があります。','Choosing a side for each disc gives more key shapes without adding discs. It also means checking both the depth and the side of every disc during assembly.')}</p>
+      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。模型とは別の数え方で、計算方法は公表されていません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method, and the details have not been published.')}</p>
+    </div>`;
+  }
+
+  function renderCount() {
+    const { steps, discs, both } = state.count;
+    const { perPlace, total } = C.countKeyDiffers(state.count);
+    const format = n => n.toLocaleString('en-US');
+    for (const id of ['steps','discs']) $('count-'+id).value = String(state.count[id]);
+    for (const id of ['count-both','count-one']) {
+      const active = both === (id === 'count-both');
+      $(id).setAttribute('aria-checked', String(active));
+      $(id).tabIndex = active ? 0 : -1;
+    }
+    for (const side of C.SIDES) {
+      for (let i = 1; i <= C.MAX_DEPTH; i++) $('count-cut-'+side+i).hidden = i >= steps;
+    }
+    $('count-edge-R').hidden = !both;
+    const formula = both ? `2 × ${steps} − 1` : `${steps - 1} + 1`;
+    setText('count-formula',U(`1か所で${formula}＝${perPlace}通り`,`${formula} = ${perPlace} shapes`));
+    setText('count-multiply', discs === 1
+      ? U('ディスクが1枚なら','With one disc')
+      : U(`1か所${perPlace}通りを${discs}枚分掛ける`,`${perPlace} choices at each of ${discs} positions`));
+    setText('count-factors',discs === 1 ? U('1か所の数と同じです。','Use the count for one position.') : Array(discs).fill(perPlace).join(' × '));
+    setText('count-power',String(perPlace));
+    setText('count-exponent',String(discs));
+    setText('count-total',format(total));
+    setText('count-title',U(`理論上の鍵違い数は${format(total)}通り`,`${format(total)} possible keys`));
+    setText('count-body',both
+      ? U(`左と右に各${steps}通り。段差0を2回数えたので、1を引きます。`,`Each side has ${steps} depths. Subtract one because we counted depth 0 twice.`)
+      : U(`左だけにすると、刻む深さが${steps - 1}通り、刻まない形が1通りです。`,`The left edge has ${steps - 1} cut ${steps === 2 ? 'depth' : 'depths'} plus the uncut shape.`));
+    const single = C.countKeyDiffers({steps, discs, both:false}).total;
+    const double = C.countKeyDiffers({steps, discs, both:true}).total;
+    const ratio = double / single;
+    const rounded = Number(ratio.toFixed(ratio < 10 ? 1 : 0));
+    const approx = rounded === ratio ? '' : U('約','about ');
+    setText('count-single',U(
+      `片側だけなら1か所${steps}通り、${discs}枚で${format(single)}通り。`,
+      `One side gives ${steps} shapes per disc and ${format(single)} keys. `));
+    setText('count-aha',U(
+      `左右を選べると${format(double)}通りで、${approx}${rounded}倍です。`,
+      `Either side gives ${format(double)} keys, ${approx}${rounded} times as many.`));
+  }
+
+  function bindCount() {
+    for (const id of ['steps','discs']) {
+      on('count-'+id,'change',e=>{
+        const n = Number(e.target.value);
+        const [min,max] = id === 'steps' ? [2,C.MAX_DEPTH+1] : [1,C.COUNT];
+        if (Number.isInteger(n) && n >= min && n <= max) state.count[id] = n;
+        renderCount();
+      });
+    }
+    radioKeys(['count-both','count-one'],id=>{
+      state.count.both = id === 'count-both';
+      renderCount();
+    });
+    renderCount();
+  }
+
   function shell() {
     document.documentElement.lang = state.lang;
     document.title = 'Rotary Disc Tumbler Explorer — ' + U('左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops');
@@ -361,7 +482,7 @@
           <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
       </section>
-      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():pending()}</section>`).join('')}
+      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():id==='count'?countPanel():pending()}</section>`).join('')}
       </main><footer><p>© 2026 IPUSIRON</p><div class="footer-links"><a href="https://hackinglab.online/" target="_blank" rel="noopener noreferrer">${U('ハッキング・ラボ・オンライン','Hacking Lab Online')}</a><span class="footer-separator" aria-hidden="true"></span><a href="https://github.com/ipusiron/rotary-disc-tumbler-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></div></footer>
       <dialog id="help" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">${U('使い方','Help')}</h2><button id="help-close" type="button" class="icon-button" aria-label="${U('ヘルプを閉じる','Close help')}">×</button></div>${T.help(state.lang)}</dialog>`;
     $('theme').setAttribute('aria-label', U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));
@@ -674,6 +795,7 @@
   }
   function bind() {
     bindDiscTab();
+    bindCount();
     bindTool();
     on('language','click',()=>{pause();state.lang=state.lang==='ja'?'en':'ja';save('lang');shell();$('language').focus();});
     on('theme','click',()=>{if(keyDrag){finishKeyDrag();render();}state.theme=state.theme==='light'?'dark':'light';save('theme');document.documentElement.dataset.theme=state.theme;$('theme').textContent=state.theme==='dark'?'☀':'☾';$('theme').setAttribute('aria-label',U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));});

@@ -124,7 +124,7 @@ for (const lang of ['ja', 'en']) {
     assert.match(panel, /force-kind/);
     assert.ok(shownControls(pick) + 2 <= 10);
     assert.ok(shownControls(panel.slice(panel.indexOf('<div id="force-panel"'))) + 1 <= 10);
-    for (const tab of ['count', 'learn', 'quiz']) {
+    for (const tab of ['learn', 'quiz']) {
       const start = markup.indexOf('<section id="panel-' + tab + '"');
       const panel = markup.slice(start, markup.indexOf('</section>', start));
       assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);
@@ -477,3 +477,35 @@ test('the four discs: the key that fits and the key off at one disc, then on to 
   assert.equal(page.elements.get('panel-key').dataset.phase, 'insert');
   assert.ok(page.drawn.length > 0, 'the key tab is drawn');
 });
+
+for (const lang of ['ja','en']) {
+  test('counting key shapes uses three controls and keeps zero once ('+lang+')', () => {
+    const page = boot(lang);
+    click(page,'tab-count');
+    const markup = page.markup();
+    const start = markup.indexOf('<section id="panel-count"');
+    const panel = markup.slice(start,markup.indexOf('</section>',start));
+    assert.equal(shownControls(panel),3);
+    assert.match(panel,lang==='ja' ? /1億5千万/ : /150 million/);
+    assert.match(panel,lang==='ja' ? /何通りの鍵が<wbr>作れる/ : /different keys/);
+    assert.equal((panel.match(/class="count-cut"/g)||[]).length,9);
+    assert.equal((panel.match(/id="count-cut-Z0"/g)||[]).length,1);
+    assert.equal(text(page,'count-total'),'387,420,489');
+    assert.match(text(page,'count-aha'),lang==='ja' ? /約198倍/ : /about 198 times/);
+    click(page,'count-one');
+    assert.equal(page.elements.get('count-edge-R').hidden,true);
+    assert.equal(text(page,'count-total'),'1,953,125');
+    page.listeners.get('count-steps:change')({target:{value:'2'}});
+    page.listeners.get('count-discs:change')({target:{value:'1'}});
+    assert.equal(page.elements.get('count-cut-L2').hidden,true);
+    assert.equal(page.elements.get('count-cut-L1').hidden,false);
+    assert.equal(text(page,'count-total'),'2');
+    click(page,'count-both');
+    assert.equal(text(page,'count-total'),'3');
+    assert.equal(page.elements.get('count-edge-R').hidden,false);
+    assert.equal(page.elements.get('count-cut-R2').hidden,true);
+    page.listeners.get('count-steps:change')({target:{value:'7'}});
+    assert.equal(text(page,'count-total'),'3');
+    assert.deepEqual(Object.keys(page.saved),[]);
+  });
+}
