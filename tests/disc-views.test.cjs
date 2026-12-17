@@ -22,59 +22,61 @@ const context = { document: { createElementNS: (_, tag) => new Node(tag) } };
 context.globalThis = context;
 vm.createContext(context);
 for (const name of ['core.js', 'diagrams.js', 'disc-views.js']) vm.runInContext(read(name), context);
-const C = context.RotaryCore, D = context.RotaryDiagrams, V = context.RotaryDiscViews;
+const C = context.RotaryCore, V = context.RotaryDiscViews;
 const draw = (fn, state) => { const svg = new Node('svg'); V[fn](svg, state); return svg; };
+const num = (node, k) => Number(node.getAttribute(k));
 
-test('the disc has the proportions of the front view of the key tab', () => {
-  assert.equal(V.DISC.outer, D.FACE.outer);
-  assert.equal(V.DISC.cutDepth, D.FACE.cutDepth);
-  assert.equal(V.DISC.cutHalf, D.FACE.cutHalf);
-  assert.equal(V.DISC.gap, D.FACE.gap);
-  assert.equal(V.DISC.free, D.FACE.inner);
-  // The hole is a little larger than the key cut across.
-  assert.ok(V.DISC.push > D.FACE.keyHalf && V.DISC.holeHalf > D.FACE.keyThick);
-  assert.equal(V.KEY.half, D.FACE.keyHalf);
-  assert.equal(V.KEY.step, D.FACE.keyStep);
-  assert.equal(V.KEY.thick, D.FACE.keyThick);
-  assert.equal(V.BAR.half, D.FACE.barHalf);
+test('the drawings use the disc, the key, and the bar of the core', () => {
+  assert.equal(V.DISC, C.DISC);
+  assert.equal(V.KEY, C.KEY);
+  assert.deepEqual([...V.PARTS], ['cut', 'mouth', 'push', 'head', 'spring', 'relief']);
   // A thin plate.
-  assert.ok(V.DISC.thick / V.DISC.outer < .15);
+  assert.ok(C.DISC.thick / C.PLUG_RADIUS < .1);
+  // The four discs with three spacers between them, and the bar below them along the key.
+  assert.deepEqual([...V.STACK.z], [9, 3, -3, -9]);
+  assert.deepEqual([...V.STACK.spacers], [6, 0, -6]);
+  assert.ok(V.STACK.bar[0] < V.STACK.z[3] && V.STACK.bar[1] > V.STACK.z[0]);
 });
 
-test('the outline is a C open at the bottom, with the cut at the top and the hole in the middle', () => {
-  for (const side of ['L', 'R']) {
-    const f = V.outline(side);
+test('the outline is a C open to the side, with the cut in the lower arm and two holes in the head', () => {
+  for (const side of ['L', 'R']) for (let step = 0; step <= 4; step += 1) {
+    const f = C.discShape(side, step);
     assert.equal(f.points.length, f.parts.length);
     assert.ok(V.area(f.points) > 0, 'counterclockwise');
-    assert.deepEqual([...new Set(f.parts)].sort(), ['cut', 'hole', 'opening', 'push', 'rim']);
-    // The cut: the bottom of the notch at the top, CUT_DEPTH below the rim.
-    const cut = f.points.filter((p, i) => f.parts[i] === 'cut' || f.parts[(i + f.points.length - 1) % f.points.length] === 'cut');
-    assert.ok(cut.some(p => Math.abs(p[1] - (V.DISC.outer - V.DISC.cutDepth) * Math.cos(Math.asin(V.DISC.cutHalf / V.DISC.outer))) < 1e-3));
-    // Nothing below the hole between the sides of the opening.
-    assert.ok(!f.points.some(p => p[1] < -V.DISC.holeHalf - 1e-6 && Math.abs(p[0]) < 1));
-    // The push side: left for a left disc, right for a right disc.
-    const i = f.parts.indexOf('push'), a = f.points[i], b = f.points[(i + 1) % f.points.length];
-    assert.equal(a[0], b[0]);
-    assert.equal(a[0], side === 'L' ? -V.DISC.push : V.DISC.push);
+    assert.deepEqual([...new Set(f.parts)].sort(), ['arm', 'back', 'cut', 'head', 'inner', 'mouth', 'push', 'relief']);
+    // The cut: in the pose where the disc is lined up, a notch each side of x = 0 at the bottom.
+    const lined = C.discPose(side, step, step), i = lined.parts.indexOf('cut');
+    const notch = lined.points.slice(i, i + 4);
+    assert.ok(Math.abs(Math.min(...notch.map(p => p[0])) + C.CUT_HALF) < 1e-3 && Math.abs(Math.max(...notch.map(p => p[0])) - C.CUT_HALF) < 1e-3);
+    assert.ok(notch.every(p => p[1] < -7.5), 'at the bottom');
+    // The mouth is open to the side at the height of the key: the push face is on one side, nothing on the other.
+    const sign = side === 'L' ? 1 : -1;
+    const push = f.points[f.parts.indexOf('push')];
+    assert.ok(Math.abs(push[0] + sign * 4.42) < 1e-6);
+    for (const p of f.points) if (Math.abs(p[1]) < 1) assert.ok(p[0] * sign < -4 || p[0] * sign > 6);
+    // The two holes in the head, above the key.
+    assert.deepEqual([...f.holes.map(h => h.part)], ['head', 'spring']);
+    for (const h of f.holes) assert.ok(h.at[1] > 7 && h.r < 1);
   }
   // The right disc is the mirror image of the left one.
-  const l = V.outline('L').points.map(p => [-p[0], p[1]].join()).sort(), r = V.outline('R').points.map(p => p.join()).sort();
+  const l = C.discShape('L', 2).points.map(p => [-p[0] + 0, p[1]].join()).sort(), r = C.discShape('R', 2).points.map(p => p.join()).sort();
   assert.deepEqual(r, l);
 });
 
-test('the swing of a disc: deeper swings further, left and right opposite, none at depth 0', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map(d => C.swingAngle('L', d)), [0, 8, 16, 24, 32]);
-  assert.deepEqual([0, 1, 2, 3, 4].map(d => C.swingAngle('R', d)), [0, -8, -16, -24, -32]);
-  assert.ok(Object.is(C.swingAngle('R', 0), 0));
-  // The same rule as sample: a disc whose step is 0, under an edge of this depth.
+test('the swing of a disc: from its far end by (depth - 5) x 3 degrees, left and right opposite, 15 degrees at depth 0', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(d => C.swingAngle('L', d)), [-15, -12, -9, -6, -3]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(d => C.swingAngle('R', d)), [15, 12, 9, 6, 3]);
+  // The same rule as sample: a disc whose step is 0 turns from its rest (no key) to under an edge of this depth.
   for (const side of ['L', 'R']) for (let d = 0; d <= 4; d += 1) {
     const key = { left: Array(9).fill(0), right: Array(9).fill(0) };
     key[side === 'L' ? 'left' : 'right'][0] = d;
     const lock = { sides: Array(9).fill(side), steps: Array(9).fill(0) };
-    assert.equal(C.swingAngle(side, d), C.sample(key, 1, { lock }).discs[0].angle);
+    assert.ok(Math.abs(C.swingAngle(side, d) - (C.sample(key, 1, { lock }).discs[0].angle - C.sample(key, 0, { lock }).discs[0].angle)) < 1e-9);
+    assert.ok(Math.abs(C.swingAngle(side, d) - (C.poseAngle(side, d) - C.poseAngle(side, C.REST))) < 1e-9);
   }
   assert.throws(() => C.swingAngle('X', 1), { name: 'RangeError' });
   assert.throws(() => C.swingAngle('L', 5), { name: 'RangeError' });
+  assert.throws(() => C.swingAngle('L', C.REST), { name: 'RangeError' });
 });
 
 test('the views: three named ones, a turn or a drag leaves them', () => {
@@ -93,17 +95,22 @@ test('the views: three named ones, a turn or a drag leaves them', () => {
   assert.equal(V.presetName(V.slerp(V.PRESETS.front, V.PRESETS.side, .5)), 'custom');
 });
 
-test('the solid disc: from the front only its face shows; at an angle and from the side its thickness does', () => {
+test('the solid disc: from the front only its face shows, as one path with the holes left open; at an angle its thickness and the walls of the holes show', () => {
   const front = draw('renderDisc', { q: V.PRESETS.front, lang: 'ja' });
   assert.equal(front.getAttribute('data-view'), 'front');
   assert.equal(front.partsLike('wall-').length, 0);
-  assert.equal(front.partsLike('cap-').length, 1);
+  const caps = front.partsLike('cap-');
+  assert.equal(caps.length, 1);
+  assert.equal(caps[0].tag, 'path');
+  assert.equal(caps[0].getAttribute('fill-rule'), 'evenodd');
+  assert.equal((caps[0].getAttribute('d').match(/Z/g) || []).length, 3, 'the outline and two holes');
+  assert.equal(front.parts('spring-wire').length, 1);
   for (const view of ['oblique', 'side']) {
     const svg = draw('renderDisc', { q: V.PRESETS[view], lang: 'en' });
     assert.equal(svg.getAttribute('data-view'), view);
     assert.equal(svg.partsLike('cap-').length, 1);
-    // The rim, the cut, the hole, and the opening show their walls.
-    for (const part of ['rim', 'cut', 'hole', 'opening']) assert.ok(svg.parts('wall-' + part).length > 0, view + ' ' + part);
+    // The cut, the mouth, and the two holes show their walls; the back from above at an angle, the arm from the side.
+    for (const part of ['cut', 'mouth', 'head', 'spring', view === 'oblique' ? 'back' : 'arm']) assert.ok(svg.parts('wall-' + part).length > 0, view + ' ' + part);
   }
   // A turned view is drawn as it is.
   const custom = draw('renderDisc', { q: V.turn(V.PRESETS.oblique, [1, 0, 0], 30), lang: 'ja' });
@@ -115,43 +122,80 @@ test('a part chosen by name is marked on the solid and the rest is pale', () => 
     const svg = draw('renderDisc', { q: V.PRESETS.oblique, highlight: part, lang: 'ja' });
     assert.equal(svg.getAttribute('data-highlight'), part);
     assert.equal(svg.parts('mark-' + part).length, 1);
-    for (const face of svg.all().filter(n => n.tag === 'polygon' && /^(wall|cap)-/.test(n.getAttribute('data-part') || ''))) {
+    for (const face of svg.all().filter(n => (n.tag === 'polygon' || n.tag === 'path') && /^(wall|cap)-/.test(n.getAttribute('data-part') || ''))) {
       const own = face.getAttribute('data-part').endsWith('-' + part);
       assert.equal(face.getAttribute('opacity'), own ? null : '0.3', face.getAttribute('data-part'));
     }
+    // The wire of the tumbler spring is marked with the spring, and pale otherwise.
+    const wire = svg.parts('spring-wire')[0];
+    assert.equal(wire.getAttribute('opacity'), part === 'spring' ? '1' : '0.3');
+    assert.equal(wire.getAttribute('stroke'), part === 'spring' ? '#c21d7d' : '#6b7a82');
   }
   const plain = draw('renderDisc', { q: V.PRESETS.oblique, highlight: null, lang: 'ja' });
   assert.equal(plain.all().filter(n => n.getAttribute('opacity') === '0.3').length, 0);
 });
 
-test('the parts drawing numbers five parts and marks the chosen one', () => {
+test('the parts drawing numbers six parts and marks the chosen one', () => {
   const plain = draw('renderParts', { lang: 'ja' });
-  assert.deepEqual(plain.parts('part-badge').map(b => b.getAttribute('data-name')), ['cut', 'hole', 'rim', 'opening', 'push']);
-  assert.deepEqual(plain.parts('part-badge').map(b => b.childNodes[1].textContent), ['1', '2', '3', '4', '5']);
+  assert.deepEqual(plain.parts('part-badge').map(b => b.getAttribute('data-name')), ['cut', 'mouth', 'push', 'head', 'spring', 'relief']);
+  assert.deepEqual(plain.parts('part-badge').map(b => b.childNodes[1].textContent), ['1', '2', '3', '4', '5', '6']);
   assert.equal(plain.parts('parts-mark').length, 0);
-  const marked = draw('renderParts', { lang: 'en', highlight: 'push' });
-  assert.equal(marked.parts('parts-mark')[0].getAttribute('data-name'), 'push');
-  assert.deepEqual(marked.parts('part-badge').map(b => b.getAttribute('data-on')), ['false', 'false', 'false', 'false', 'true']);
+  // Around the disc: the wall of the plug, the key cut across, the backup pin, the spring, and the pivot.
+  for (const part of ['parts-plug', 'parts-key', 'parts-pin', 'parts-spring', 'parts-axis', 'parts-outline']) assert.equal(plain.parts(part).length, 1, part);
+  assert.equal(plain.parts('parts-outline')[0].getAttribute('fill-rule'), 'evenodd');
+  for (const part of V.PARTS) {
+    const marked = draw('renderParts', { lang: 'en', highlight: part });
+    assert.equal(marked.parts('parts-mark')[0].getAttribute('data-name'), part);
+    assert.deepEqual(marked.parts('part-badge').map(b => b.getAttribute('data-on')), [...V.PARTS].map(p => String(p === part)));
+  }
+  // The cut is marked where the core puts it on a disc of step 2 (toward the back).
+  assert.ok(V.PART_MARKS.cut.to[0] < -1 && V.PART_MARKS.cut.to[1] < -8);
+  // Every badge is inside the drawing.
+  for (const b of plain.parts('part-badge')) {
+    const c = b.childNodes[0];
+    assert.ok(num(c, 'cx') - num(c, 'r') >= 0 && num(c, 'cx') + num(c, 'r') <= 400 && num(c, 'cy') - num(c, 'r') >= 0 && num(c, 'cy') + num(c, 'r') <= 350);
+  }
 });
 
-test('the swing drawings turn each disc by the angle of the core, with an arrow only when it swings', () => {
+test('the swing drawings turn each disc about its pivot by the angle of the core, from the dashed rest, with the key and an arrow at every depth', () => {
   for (const side of ['L', 'R']) for (let depth = 0; depth <= 4; depth += 1) {
     const svg = draw('renderSwing', { side, depth, lang: 'ja' });
     assert.equal(Number(svg.getAttribute('data-angle')), C.swingAngle(side, depth));
     assert.equal(Number(svg.parts('swing-disc')[0].getAttribute('data-angle')), C.swingAngle(side, depth));
-    assert.equal(svg.parts('swing-arc').length, depth ? 1 : 0);
+    assert.equal(Number(svg.parts('swing-disc')[0].getAttribute('data-pose')), C.poseAngle(side, depth));
+    assert.equal(svg.parts('swing-arc').length, 1);
+    assert.equal(svg.parts('swing-head').length, 1);
     assert.equal(svg.parts('swing-rest').length, 1);
+    assert.equal(svg.parts('swing-key').length, 1);
+    assert.equal(svg.parts('swing-contact').length, 1);
+    // The pivot is drawn at the pivot of this side.
+    const pivot = svg.parts('swing-pivot')[0], at = C.pivotOf(side);
+    assert.ok(Math.abs(num(pivot, 'cx') - (150 + at[0] * 10)) < .01 && Math.abs(num(pivot, 'cy') - (158 - at[1] * 10)) < .01);
+    // The dot sits on the edge of the key this disc reads.
+    const dot = svg.parts('swing-contact')[0];
+    assert.ok(Math.abs(num(dot, 'cx') - (150 + C.keyEdgeX(side, depth) * 10)) < .01);
+    // The arrow spans the swing: its ends are |angle| apart about the pivot.
+    const arc = svg.parts('swing-arc')[0].getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+    const first = arc[0], head = svg.parts('swing-head')[0].getAttribute('points').split(' ')[0].split(',').map(Number);
+    const px = 150 + at[0] * 10, py = 158 - at[1] * 10;
+    const a0 = Math.atan2(-(first[1] - py), first[0] - px), a1 = Math.atan2(-(head[1] - py), head[0] - px);
+    let turn = (a1 - a0) * 180 / Math.PI; while (turn > 180) turn -= 360; while (turn < -180) turn += 360;
+    assert.ok(Math.abs(turn - C.swingAngle(side, depth)) < .5, side + ' ' + depth + ' ' + turn);
+    // Everything stays inside the drawing.
+    for (const p of arc.concat([head])) assert.ok(p[0] > 0 && p[0] < 300 && p[1] > 0 && p[1] < 300);
   }
 });
 
-test('four discs: two left and two right; the key that fits lines up all four cuts, the other leaves disc 3 off', () => {
+test('four discs with spacers, two rods, the pin, and the bar below: the key that fits lines up all four cuts, the other leaves disc 3 off', () => {
   const plain = v => JSON.parse(JSON.stringify(v));
   const fit = plain(V.stackDiscs('fit')), wrong = plain(V.stackDiscs('wrong'));
   assert.deepEqual(fit.map(d => d.side), ['L', 'R', 'R', 'L']);
   assert.ok(fit.every(d => d.aligned && d.angle === 0));
+  assert.deepEqual(fit.map(d => d.pose), [6, 0, -12, 3]);
   assert.deepEqual(wrong.map(d => d.aligned), [true, true, false, true]);
   assert.equal(wrong[2].offset, -1);
-  assert.equal(wrong[2].angle, 8);
+  assert.equal(wrong[2].angle, 3);
+  assert.equal(wrong[2].pose, -9);
   for (const key of ['fit', 'wrong']) {
     const svg = draw('renderStack', { q: V.STACK_START, key, lang: 'ja' });
     assert.equal(svg.getAttribute('data-key'), key);
@@ -162,13 +206,47 @@ test('four discs: two left and two right; the key that fits lines up all four cu
     svg.parts('stack-disc').forEach(g => {
       const d = (key === 'fit' ? fit : wrong)[Number(g.getAttribute('data-disc')) - 1];
       assert.equal(Number(g.getAttribute('data-angle')), d.angle);
+      assert.equal(Number(g.getAttribute('data-pose')), d.pose);
       assert.equal(g.getAttribute('data-aligned'), String(d.aligned));
+      // Through each disc: the key, both rods, and the pin.
+      assert.ok(g.parts('stack-key').length === 1 && g.parts('stack-rod').length === 2 && g.parts('stack-pin').length === 1);
     });
-    assert.ok(svg.parts('stack-bar').length > 0 && svg.parts('stack-key').length > 0);
+    assert.equal(svg.parts('stack-spacer').length, 3);
+    assert.deepEqual([...new Set(svg.parts('stack-rod').map(g => g.getAttribute('data-rod')))].sort(), ['L', 'R']);
+    assert.ok(svg.parts('stack-pin').length > 0 && svg.parts('stack-bar').length > 0 && svg.parts('stack-key').length > 0);
     assert.deepEqual(svg.parts('stack-blocked').map(g => g.getAttribute('data-disc')), key === 'fit' ? [] : ['3']);
+    // The numbers stand above the discs and the mark below the bar: they do not meet.
+    const numbers = svg.parts('stack-number');
+    assert.equal(numbers.length, 4);
+    for (const n of numbers) for (const x of svg.parts('stack-blocked')) {
+      const a = n.childNodes[0], b = x.childNodes[0];
+      assert.ok(Math.hypot(num(a, 'cx') - num(b, 'cx'), num(a, 'cy') - num(b, 'cy')) > num(a, 'r') + num(b, 'r'));
+    }
+    // Seen a little from below, the bar is drawn after the discs of its slab.
+    const all = svg.all();
+    assert.ok(all.indexOf(svg.parts('stack-bar').pop()) > all.indexOf(svg.parts('stack-disc').pop()));
   }
   // Seen from the back, the order turns around.
   const back = draw('renderStack', { q: V.turn(V.STACK_START, [0, 1, 0], 180), key: 'fit', lang: 'en' });
   assert.deepEqual(back.parts('stack-disc').map(g => Number(g.getAttribute('data-disc'))), [1, 2, 3, 4]);
   assert.equal(back.getAttribute('data-view'), 'custom');
+  // Seen from above, the bar is drawn first.
+  const above = draw('renderStack', { q: V.view(-58, 30), key: 'fit', lang: 'en' });
+  const all = above.all();
+  assert.ok(all.indexOf(above.parts('stack-bar')[0]) < all.indexOf(above.parts('stack-disc')[0]));
+});
+
+test('the plate: the walls of a hole face into it, and a cap with holes is one even-odd path', () => {
+  const solid = V.plate(C.discShape('L', 0), -.5, .5, [0, 0, 0], 'face');
+  const n = C.discShape('L', 0).points.length;
+  assert.equal(solid.walls.length, n + 32);
+  // The outer walls face outward from the centre of the outline; the walls of a hole face toward its centre.
+  const hole = C.discShape('L', 0).holes[0];
+  for (const w of solid.walls.slice(n, n + 16)) {
+    const mid = [(w.points[0][0] + w.points[1][0]) / 2, (w.points[0][1] + w.points[1][1]) / 2];
+    assert.ok((hole.at[0] - mid[0]) * w.normal[0] + (hole.at[1] - mid[1]) * w.normal[1] > 0, 'into the hole');
+    assert.equal(w.part, 'head');
+  }
+  assert.equal(solid.caps[0].holes.length, 2);
+  assert.equal(solid.caps[0].holes[0].length, 16);
 });
