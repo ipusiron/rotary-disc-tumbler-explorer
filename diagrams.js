@@ -377,7 +377,7 @@
   // the key cut across, and the locking bar on top.
   // The close-up under the front view: where it is, its size, and how much
   // it is enlarged. height: of the whole front drawing.
-  const INSET = Object.freeze({ x: 20, y: 470, width: 460, height2: 176, zoom: 3, height: 660 });
+  const INSET = Object.freeze({ x: 20, y: 470, width: 460, height2: 220, zoom: 3, height: 708, below: .8 });
   const FACE = Object.freeze({ cx: 250, cy: 222, s: 8, housing: 18, plug: 12, outer: 11, inner: 7.9, cutDepth: root.RotaryCore.CUT_DEPTH, dummyDepth: .7, cutHalf: .65, dummyHalf: .55, gap: 26, barHalf: .55, barBody: 2, barTip: .9, keyHalf: 7, keyStep: 1.1, keyThick: 1.3 });
   // The V-shaped groove for the bar in the housing (model units, y up). Its
   // walls are where the tip of the bar is while the plug turns from 0 to
@@ -538,7 +538,9 @@
     // bar stays in the middle and the housing and its groove move away as
     // the plug turns.
     const middle = m.bar ? c.DISC_RADIUS + c.BAR_GAP - barDrop(m, angle) * c.BAR_TRAVEL + c.BAR_SIZE / 2 : F.outer;
-    const P = [cx, FY(middle)], I = INSET, icx = I.x + I.width / 2, icy = I.y + I.height2 / 2;
+    // Centred a little (INSET.below) below the bar, so the rim of the disc and
+    // its cut are in the close-up as well as the groove above the bar.
+    const P = [cx, FY(middle - INSET.below)], I = INSET, icx = I.x + I.width / 2, icy = I.y + I.height2 / 2;
     const clipId = 'inset-clip-' + titleSequence;
     const clip = el(el(svg, 'defs', {}), 'clipPath', { id: clipId });
     el(clip, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8 });

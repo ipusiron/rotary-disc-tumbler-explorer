@@ -509,8 +509,13 @@ test('the close-up under the front view shows the same drawing, larger, centred 
       assert.equal(m[2], I.zoom);
       assert.equal(m[5], -Number(angle.toFixed(3)) || 0);
       const middle = C.DISC_RADIUS + C.BAR_GAP - C.barDrop(angle) * C.BAR_TRAVEL + C.BAR_SIZE / 2;
-      assert.ok(Math.abs(-m[4] - (F.cy - middle * F.s)) < 1e-3);
+      assert.ok(Math.abs(-m[4] - (F.cy - (middle - I.below) * F.s)) < 1e-3);
       assert.equal(m[0], I.x + I.width / 2);
+      // Up and down, the close-up holds the tip of the bar and the groove above it, and
+      // the rim of the disc with the bottom of its cut below it.
+      const half = I.height2 / (I.zoom * F.s) / 2, centre = middle - I.below;
+      assert.ok(centre + half >= middle + C.BAR_SIZE / 2 + .5);
+      assert.ok(centre - half <= F.outer - F.cutDepth - .5);
       // At least ±1.5 units around the bar fit (the cut and both dummy grooves) and 3 units up and down.
       assert.ok(I.width / (I.zoom * F.s) / 2 >= 1.5 + C.DEGREES_PER_STEP * Math.PI / 180 * F.outer);
       assert.ok(I.height2 / (I.zoom * F.s) / 2 >= 3);
