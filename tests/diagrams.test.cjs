@@ -70,7 +70,7 @@ test('the bar and the groove of the housing are drawn only with the bar; the bar
   assert.equal(on.parts('bar-side').length, 1);
   assert.equal(on.parts('bar-groove-side').length, 1);
   assert.equal(on.parts('bar-side')[0].getAttribute('data-drop'), '0');
-  assert.equal(draw('renderStack', { angle: 5 }).parts('bar-side')[0].getAttribute('data-drop'), '0.5');
+  assert.equal(draw('renderStack', { angle: C.BAR_WEDGE / 2 }).parts('bar-side')[0].getAttribute('data-drop'), '0.5');
   assert.equal(draw('renderStack', { angle: 90 }).parts('bar-side')[0].getAttribute('data-drop'), '1');
   // Key A cannot turn with the bar, so the bar never drops for it.
   assert.equal(draw('renderStack', { key: C.KEYS.A, angle: 90 }).parts('bar-side')[0].getAttribute('data-drop'), '0');
@@ -195,7 +195,7 @@ test('the front view names the disc once, shows the swing once, and the plug ang
     const svg = draw('renderFront', { angle });
     const leader = svg.parts('bar-leader')[0];
     const F = D.FACE, a = angle * Math.PI / 180;
-    const bx = -F.barHalf, by = F.outer - (angle ? Math.min(angle / 10, 1) * F.cutDepth : 0) + F.barBody / 2;
+    const bx = -F.barHalf, by = F.outer - C.barDrop(angle) * F.cutDepth + F.barBody / 2;
     const dx = bx * F.s, dy = -by * F.s;
     assert.ok(Math.abs(num(leader, 'x2') - (F.cx + dx * Math.cos(a) - dy * Math.sin(a))) < .01);
     assert.ok(Math.abs(num(leader, 'y2') - (F.cy + dx * Math.sin(a) + dy * Math.cos(a))) < .01);
@@ -208,5 +208,71 @@ test('labels switch with the language', () => {
   assert.equal(draw('renderFront', {}).parts('front-heading')[0].textContent, '5番のディスク（左）');
   for (const svg of [en, draw('renderStack', { lang: 'en' })]) {
     for (const node of svg.all()) assert.doesNotMatch(node.textContent, /[ぁ-んァ-ヶ一-龠]/);
+  }
+});
+
+test('turning: the bar in the side view and in the front view follow the same angle of the plug', () => {
+  const A = D.STACK.side, F = D.FACE;
+  assert.equal(C.BAR_WEDGE, 20);
+  const outline = D.grooveOutline();
+  // Distance from a point to the outline of the groove (its walls).
+  const toWall = (x, y) => Math.min(...outline.map((p, i) => {
+    const q = outline[(i + 1) % outline.length], dx = q[0] - p[0], dy = q[1] - p[1];
+    const k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy);
+  }));
+  let lastSide = -Infinity, lastFront = -Infinity;
+  for (let angle = 0; angle <= 90; angle += 0.5) {
+    const drop = C.barDrop(angle);
+    assert.ok(Math.abs(drop - Math.min(1, angle / C.BAR_WEDGE)) < 1e-12);
+    const side = draw('renderStack', { angle }).parts('bar-side')[0];
+    const front = draw('renderFront', { angle }).parts('bar-front')[0];
+    assert.equal(Number(side.getAttribute('data-drop')), Number(drop.toFixed(3)));
+    assert.equal(Number(front.getAttribute('data-drop')), Number((drop * F.cutDepth).toFixed(3)));
+    // The side view moves the bar from its groove to the line of cuts in proportion.
+    const y = num(side.childNodes[0], 'y');
+    assert.ok(Math.abs(y - (A.barY + (A.guide - A.barH / 2 - A.barY) * drop)) < 1e-6);
+    // Both only go down while the plug turns forward, and stop once in the cuts.
+    assert.ok(y >= lastSide - 1e-9 && drop * F.cutDepth >= lastFront - 1e-9);
+    lastSide = y; lastFront = drop * F.cutDepth;
+    // In the front view the tip of the bar slides down the wall of the V-shaped
+    // groove (it does not jump): while it is still in the groove, it is on the wall.
+    const r = D.barTipRadius(drop), a = angle * Math.PI / 180;
+    if (angle > 0 && r >= F.plug) assert.ok(toWall(r * Math.sin(a), r * Math.cos(a)) < .02, 'tip on the wall at ' + angle);
+  }
+  // At the end of the wedge the tip is inside the shear line; before that it is not.
+  assert.ok(D.barTipRadius(1) <= F.plug);
+  assert.ok(D.barTipRadius(C.barDrop(C.BAR_WEDGE - 2)) > F.plug);
+  // Turning back retraces the same positions.
+  for (const angle of [15, 10, 5, 0]) assert.equal(draw('renderStack', { angle }).parts('bar-side')[0].getAttribute('data-drop'), String(Number(C.barDrop(angle).toFixed(3))));
+});
+
+test('geometry of the stacked drawing: titles, frames, numbers, and the margin on the right', () => {
+  const S = D.STACK, A = S.side, B = S.top;
+  const box = view => { const v = view.split(' ').map(Number); return { x: v[0], y: v[1], right: v[0] + v[2], bottom: v[1] + v[3] }; };
+  for (const name of ['crop', 'full']) {
+    const v = box(D.STACK_VIEW[name]);
+    // Both lock frames sit inside the window with a margin on every side.
+    for (const frame of [A.housing, B.housing]) {
+      assert.ok(S.x0 - v.x >= 10, name + ' left');
+      assert.ok(v.right - S.end >= 10, name + ' right');
+      assert.ok(frame[0] - v.y >= 10 && v.bottom - frame[1] >= 4, name + ' vertical');
+    }
+    // The titles have their own row inside the window, clear of the top edge.
+    assert.ok(A.title - 18 - v.y >= 6, name + ' title of the side view');
+  }
+  // Titles above their frames, clear of them; the numbers between the two frames.
+  assert.ok(A.housing[0] - A.title >= 12);
+  assert.ok(B.housing[0] - B.title >= 10);
+  assert.ok(S.numberY - 17 - A.housing[1] >= 8);
+  assert.ok(B.title - 18 - (S.numberY + 17) >= 8);
+  // The hit columns cover both frames, no more.
+  assert.deepEqual([...S.hit], [A.housing[0], B.housing[1]]);
+  // In the drawing: the frames end where the constants say.
+  const svg = draw('renderStack', { crop: false });
+  for (const part of ['housing-side', 'housing-top']) {
+    const r = svg.parts(part)[0];
+    assert.equal(num(r, 'x') + num(r, 'width'), S.end);
+    assert.ok(box(D.STACK_VIEW.full).right - (num(r, 'x') + num(r, 'width')) >= 10);
   }
 });

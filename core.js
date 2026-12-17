@@ -28,6 +28,14 @@
   const DEGREES_PER_STEP = 8;
   // How far the plug turns, in degrees.
   const TURN = 90;
+  // While the plug turns from 0 to BAR_WEDGE degrees, the slopes of the
+  // V-shaped groove press the locking bar down into the cuts (only when every
+  // cut is under it). Past that the bar stays in the cuts.
+  const BAR_WEDGE = 20;
+  function barDrop(angle) {
+    if (!Number.isFinite(angle)) throw new TypeError('The angle must be finite.');
+    return Math.max(0, Math.min(1, angle / BAR_WEDGE));
+  }
   // Along the key (shoulder 0, tip TIP): where each disc sits, half the width
   // of the flat bottom of every cut, and the length over which the blade
   // narrows to its tip.
@@ -192,7 +200,7 @@
 
   return Object.freeze({
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
-    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, POSITIONS: POSITIONS,
+    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, POSITIONS: POSITIONS,
     CUT_FLAT: CUT_FLAT, TIP_TAPER: TIP_TAPER, TIP: TIP, ALIGNMENT_EPSILON: ALIGNMENT_EPSILON,
     validateKey: validateKey, validateLock: validateLock, cutsOf: cutsOf, keyFromCuts: keyFromCuts,
     edgeProfile: edgeProfile, depthOnProfile: depthOnProfile, depthAt: depthAt,

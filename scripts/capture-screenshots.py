@@ -1,8 +1,10 @@
 """Capture the key tab in five states: no key, key B all the way in, key A all the way in
 (disc 5 from the front), key B turned 90 degrees, and key A turned without the locking bar.
 
-For each state it also reports how far the page scrolls sideways (0 is expected) and any
-errors from the page. Requires an existing Python Playwright installation and its browsers.
+For each state it also reports how far the page scrolls sideways (0 is expected), any
+errors from the page, and problems in the layout of the drawings (frames that run past the
+stacked drawing or into the front view, titles on a frame). With --mid-turn it also captures
+the plug stopped at about 5 degrees, while the locking bar is going down. Requires an existing Python Playwright installation and its browsers.
 No dependencies are installed and no external requests are allowed.
 Usage: python scripts/capture-screenshots.py --out assets [--width 1280] [--lang ja en]
        [--theme light] [--browser chromium]
@@ -20,6 +22,34 @@ def overflow(page):
     return page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')
 
 
+# Boxes on the screen: the two lock frames and the two titles must lie inside the stacked
+# drawing with a margin, clear of each other, of the numbers, and of the front view.
+GEOMETRY = """() => {
+  const box = el => el.getBoundingClientRect();
+  const stack = document.getElementById('stack'), front = document.getElementById('front');
+  if (!stack.getClientRects().length) return [];
+  const s = box(stack), q = sel => stack.querySelector(sel);
+  const parts = { side: q('[data-part=housing-side]'), top: q('[data-part=housing-top]'), titleSide: q('[data-part=title-side]'), titleTop: q('[data-part=title-top]') };
+  const r = {}; for (const k in parts) r[k] = box(parts[k]);
+  const numbers = [...stack.querySelectorAll('[data-part=disc-number]')].map(box);
+  const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const inside = (a, m) => a.left >= s.left + m && a.right <= s.right - m && a.top >= s.top + m && a.bottom <= s.bottom - 1;
+  const problems = [];
+  for (const k of ['side', 'top']) if (!inside(r[k], 2)) problems.push(k + ' frame outside the drawing');
+  for (const k of ['titleSide', 'titleTop']) if (!inside(r[k], 2)) problems.push(k + ' outside the drawing');
+  if (hit(r.titleSide, r.side) || hit(r.titleTop, r.top) || hit(r.titleTop, r.side)) problems.push('title on a frame');
+  if (hit(r.side, r.top)) problems.push('frames overlap');
+  for (const n of numbers) if (hit(n, r.top) || hit(n, r.side) || hit(n, r.titleTop)) { problems.push('number on a frame or title'); break; }
+  if (front.getClientRects().length) {
+    const f = box(front);
+    if (f.left < s.right && f.top < s.bottom && s.top < f.bottom && f.left > s.left) {
+      for (const k in r) if (r[k].right > f.left - 2) problems.push(k + ' reaches the front view');
+    }
+  }
+  return problems;
+}"""
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     parser = ArgumentParser(description=__doc__)
@@ -29,6 +59,7 @@ def main():
     parser.add_argument('--theme', default='light', choices=['light', 'dark'])
     parser.add_argument('--browser', default='chromium', choices=['chromium', 'firefox', 'webkit'])
     parser.add_argument('--no-images', action='store_true', help='Only check; do not save the PNG files.')
+    parser.add_argument('--mid-turn', action='store_true', help='Also capture the plug stopped at about 5 degrees (6-mid-turn).')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     report = []
@@ -48,10 +79,12 @@ def main():
                 panel = page.locator('#panel-key')
                 card = page.locator('#panel-key > .card')
                 widths = {}
+                layout = []
 
                 def shot(index, name):
                     page.mouse.move(0, 0)
                     widths[name] = overflow(page)
+                    layout.extend(name + ': ' + p for p in page.evaluate(GEOMETRY))
                     if not args.no_images:
                         card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-{index}-{name}.png'), caret='initial')
 
@@ -85,8 +118,33 @@ def main():
                 page.locator('#turn-action').click()
                 expect(panel).to_have_attribute('data-angle', '90')
                 shot(5, STATES[4])
+                if args.mid_turn:
+                    # Without reduced motion, at the slow speed: turn, then stop at about 5 degrees.
+                    page.emulate_media(reduced_motion='no-preference')
+                    page.locator('#turn-action').click()
+                    expect(panel).to_have_attribute('data-angle', '0')
+                    page.locator('#bar-on').click()
+                    page.locator('#key-B').click()
+                    page.locator('#speed').evaluate("e => { e.value = 'slow'; e.dispatchEvent(new Event('change')); }")
+                    page.locator('#key-action').click()
+                    expect(panel).to_have_attribute('data-insertion', '1', timeout=10000)
+                    angle = 0.0
+                    for _ in range(5):
+                        page.locator('#turn-action').click()
+                        page.wait_for_timeout(150)
+                        page.locator('#turn-action').click()
+                        angle = float(panel.get_attribute('data-angle'))
+                        if 3 <= angle <= 8:
+                            break
+                        page.locator('#reset').evaluate('e => e.click()')
+                        page.locator('#key-action').click()
+                        expect(panel).to_have_attribute('data-insertion', '1', timeout=10000)
+                    widths['mid-turn'] = overflow(page)
+                    if not args.no_images:
+                        card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-6-mid-turn.png'), caret='initial')
+                    print(f'mid-turn angle {angle:.1f}')
                 report.append({'browser': args.browser, 'width': args.width, 'lang': lang, 'theme': args.theme,
-                               'overflow': max(widths.values()), 'errors': len(errors), 'messages': errors})
+                               'overflow': max(widths.values()), 'errors': len(errors), 'layout': layout, 'messages': errors})
                 context.close()
         finally:
             browser.close()

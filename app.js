@@ -124,7 +124,7 @@
     if(state.playing) raf=requestAnimationFrame(tick); else last=null;
   }
   function advance(dt) {
-    const duration={slow:4000,normal:1500,fast:700}[state.speed], turnDuration={slow:1600,normal:800,fast:400}[state.speed];
+    const duration={slow:4000,normal:1500,fast:700}[state.speed], turnDuration={slow:3200,normal:1600,fast:800}[state.speed];
     if(state.phase==='insert') {
       state.insertion=clamp(state.insertion+dt/duration,0,1);
       if(state.insertion===1) { pause();state.phase='inserted';markTried(); }
