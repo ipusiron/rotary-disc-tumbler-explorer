@@ -25,7 +25,8 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 ## ✨ Features
 
-- Two drawings: the top view (the row of nine discs and the locking bar) and the chosen disc seen from the front (housing, V-shaped groove, plug, C-shaped disc, leaf spring, key cross-section, locking bar). From 1024px wide they sit side by side; on narrow screens “Top | Front” switches between them
+- Two stacked drawings: on top, the view from the side (the locking bar and the row of cuts; the key is a thin strip, its thickness); below, the view from above (the flat key passes through the middle of the discs; the upper side of the blade is the left edge of the key and the lower side its right edge; left discs rest on the upper side, right discs on the lower side). The discs line up between the two drawings, and a press anywhere on a column of discs selects that disc
+- The chosen disc seen from the front (housing, V-shaped groove, plug, C-shaped disc, leaf spring, key cross-section, locking bar). From 1024px wide it sits to the right of the stacked drawings; on narrow screens “Top & side | Front” switches between them
 - Keys A, B, and C: key B fits, key A has the bitting for disc 5 too low, key C has it too high. Results show only after a key is tried
 - Locking bar: With | Without. Without the bar, any key all the way in turns the plug
 - Drag the key; “Insert key / Pull key out”; “Turn the plug / Turn back”

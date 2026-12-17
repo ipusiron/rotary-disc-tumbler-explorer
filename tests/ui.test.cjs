@@ -67,7 +67,7 @@ function boot(lang, options = {}) {
   for (const name of ['core.js', 'content.js']) vm.runInContext(read(name), context, { filename: name });
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
-  context.RotaryDiagrams = { renderTop(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
+  context.RotaryDiagrams = { renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
   vm.runInContext(read('app.js'), context, { filename: 'app.js' });
   return { requested, listeners, elements, saved, markup: () => markup, drawn };
 }
@@ -93,7 +93,7 @@ for (const lang of ['ja', 'en']) {
     const page = boot(lang, { reduce: true });
     for (const tab of ['tool', 'compare', 'count', 'learn', 'quiz', 'key']) click(page, 'tab-' + tab);
     for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
-    click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-top');
+    click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-stack');
     const ids = new Set(idsIn(page.markup()));
     for (const id of page.requested) if (id !== 'app') assert.ok(ids.has(id), 'missing id ' + id);
     // No id appears twice.
@@ -193,6 +193,44 @@ test('a key made by hand: 0 has no side, and a change takes the key out of the l
   // Each place offers 0, left 1 to 4, and right 1 to 4.
   const select = page.markup().match(/<select id="cut-0">([\s\S]*?)<\/select>/)[1];
   assert.deepEqual([...select.matchAll(/value="([^"]+)">([^<]+)</g)].map(m => m[2]), ['0', '左1', '左2', '左3', '左4', '右1', '右2', '右3', '右4']);
+});
+
+test('narrow screens switch between the stacked views and the front view', () => {
+  const page = boot('ja', { reduce: true });
+  const markup = page.markup();
+  assert.match(markup, /<button type="button" role="radio" id="view-stack"[^>]*>上と真横<\/button>/);
+  assert.match(markup, /<button type="button" role="radio" id="view-front"[^>]*>正面から<\/button>/);
+  assert.match(markup, /<svg id="stack" class="stage-stack"/);
+  assert.doesNotMatch(markup, /key-mini/);
+  assert.equal(page.elements.get('stage').dataset.view, 'stack');
+  click(page, 'view-front');
+  assert.equal(page.elements.get('stage').dataset.view, 'front');
+  // Turning on a narrow screen shows the front view, and turning back the stacked views.
+  click(page, 'view-stack');
+  click(page, 'key-B'); insert(page); click(page, 'turn-action');
+  assert.equal(page.elements.get('stage').dataset.view, 'front');
+  click(page, 'turn-action');
+  assert.equal(page.elements.get('stage').dataset.view, 'stack');
+});
+
+test('a click on a disc column selects that disc; a drag on the key does not', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-B');
+  const column = { dataset: { discSelect: '2' } };
+  const onColumn = { closest(sel) { return sel === '[data-disc-select]' ? column : null; } };
+  page.listeners.get('stack:click')({ target: onColumn });
+  assert.equal(data(page).selected, 3);
+  page.listeners.get('stack:keydown')({ target: onColumn, key: 'Enter', preventDefault() {} });
+  assert.equal(data(page).selected, 3);
+  // Keyboard on the key: the arrow keys move it.
+  const onKey = { closest(sel) { return sel === '[data-key-drag]' ? {} : null; } };
+  page.listeners.get('stack:keydown')({ target: onKey, key: 'End', preventDefault() {} });
+  assert.equal(data(page).insertion, 1);
+});
+
+test('no text says that only one key fits', () => {
+  const sources = read('app.js') + read('content.js') + read('README.md') + read('README.en.md');
+  assert.doesNotMatch(sources, /1本だけ|only one (key|of them) fits|the only key/i);
 });
 
 test('the drawing gets the bar, the chosen disc, and the cuts to mark', () => {

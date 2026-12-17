@@ -9,7 +9,7 @@
   const TABS = [['key','鍵で<wbr>開ける','Open with a&nbsp;key','鍵','Key'],['tool','道具で<wbr>開ける','Open with tools','道具','Tools'],['compare','鍵を<wbr>比べる','Compare keys','比べる','Compare'],['count','鍵違いを<wbr>数える','Count key&nbsp;differs','数える','Count'],['learn','座学','Learn','座学','Learn'],['quiz','確認問題','Quiz','問題','Quiz']];
   // The views of the drawing: id, name (Japanese, English). From 1024px both
   // are shown side by side and the switch is not offered.
-  const VIEWS = [['top','上から','Top'],['front','正面から','Front']];
+  const VIEWS = [['stack','上と真横','Top & side'],['front','正面から','Front']];
   // The locking bar: fitted or taken out.
   const BAR = [['on','あり','With'],['off','なし','Without']];
   // The choices for one place of a key you make: no cut, or a cut on the
@@ -30,7 +30,7 @@
     // (where keys A and C differ from B) is shown from the front at first.
     key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
     phase: 'insert', playing: false, bar: true,
-    view: 'top', frontSeen: false, tried: { A: false, B: false, C: false },
+    view: 'stack', frontSeen: false, tried: { A: false, B: false, C: false },
     open: { edit: false, slow: false, legend: false }
   };
   let raf = 0, last = null, keyDrag = null;
@@ -45,8 +45,6 @@
   const wide = matchMedia('(min-width: 1024px)');
   // Below this width the front view leaves out its caption.
   const narrow = matchMedia('(max-width: 389px)');
-  // Below this width the top view gets a taller strip for the numbers.
-  const small = matchMedia('(max-width: 359px)');
   const U = (ja, en) => state.lang === 'ja' ? ja : en;
   const save = (name) => { try { localStorage.setItem('rotary-disc-' + name, state[name]); } catch (_) {} };
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -74,17 +72,17 @@
       <nav class="tabs" role="tablist" aria-label="${U('学習内容', 'Explore')}">${TABS.map(([id,ja,en,shortJa,shortEn])=>`<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${state.tab===id}" tabindex="${state.tab===id?0:-1}" aria-label="${U(ja,en).replace(/<wbr>/g,'').replace(/&nbsp;/g,' ')}"><span class="tab-long" aria-hidden="true">${U(ja,en)}</span><span class="tab-short" aria-hidden="true">${U(shortJa,shortEn)}</span></button>`).join('')}</nav>
       <section id="panel-key" class="panel" role="tabpanel" aria-labelledby="tab-key">
         <div class="card flow">
-          <p class="guide">${U('合う鍵を入れると、なぜ錠前は開くのでしょうか。図の鍵を右へ動かして、ディスクが左右に振れる様子を見てください。各ディスクの外周には切り欠きがあり、9枚の切り欠きがロッキングバーの下に一列にそろうと、バーが落ちて内筒が回ります。', 'Why does a lock open with the right key? Move the key in the drawing to the right and watch the discs swing left and right. Each disc has a cut in its rim. When the cuts of all nine discs line up under the locking bar, the bar drops into them and the plug turns.')}</p>
+          <p class="guide">${U('合う鍵を入れると、なぜ錠前は開くのでしょうか。図の鍵を右へ動かして、ディスクが左右に振れる様子を見てください。平たい鍵はディスクの真ん中を通り、左右の縁でディスクを押します。各ディスクの外周には切り欠きがあり、9枚の切り欠きがロッキングバーの下に一列にそろうと、バーが落ちて内筒が回ります。', 'Why does a lock open with the right key? Move the key in the drawing to the right and watch the discs swing left and right. The flat key passes through the middle of the discs and pushes them with its left and right edges. Each disc has a cut in its rim. When the cuts of all nine discs line up under the locking bar, the bar drops into them and the plug turns.')}</p>
           <div class="key-grid" role="radiogroup" aria-label="${U('試す鍵', 'Key to try')}">${Object.keys(presets).map(name=>`<button type="button" role="radio" id="key-${name}" class="key-choice" aria-checked="${state.preset===name}" tabindex="-1"><span class="key-choice-top">${svg('key-shape-'+name)}<span>${U('鍵','Key ')}${name}</span></span><small id="key-result-${name}"></small></button>`).join('')}</div>
           <div class="view-row"><div class="bar-row"><span id="bar-name" class="bar-name">${U('ロッキングバー','Locking bar')}</span><div id="bar-switch" class="view-switch" role="radiogroup" aria-labelledby="bar-name">${BAR.map(([id,ja,en])=>`<button type="button" role="radio" id="bar-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div><div id="view-switch" class="view-switch" role="radiogroup" aria-label="${U('表示する図', 'Drawing')}">${VIEWS.map(([id,ja,en])=>`<button type="button" role="radio" id="view-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div>
           <div id="stage" class="stage" data-view="${state.view}">
-            ${svg('top','stage-top')}${svg('front','stage-front')}${svg('key-mini','key-mini')}
+            ${svg('stack','stage-stack')}${svg('front','stage-front')}
           </div>
           <div id="key-status" class="status status-fixed" role="status"><div class="status-head"><strong id="alignment"></strong><span id="key-custom" class="custom-key" hidden></span></div><p id="reason"></p><p id="aha" class="aha"><b class="aha-label">${U('なるほど', 'Aha')}</b><span id="aha-text"></span></p></div>
           <div class="actions">${button('key-action','鍵を入れる','Insert key')}<button type="button" id="turn-action" aria-describedby="key-why">${U('内筒を回す','Turn the plug')}</button></div>
           <p id="key-why" class="why"></p>
           <details id="key-legend"${state.open.legend?' open':''}><summary>${U('凡例（色と印）', 'Legend (colors and marks)')}</summary><div class="fold">
-            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む）','Blue: left disc (reads the left edge of the key)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む）','Orange: right disc (reads the right edge of the key)')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵（上から見た図では、上の縁が左の縁、下の縁が右の縁）','Gold: key (in the top view, the upper edge is the left edge and the lower edge the right edge)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの下にそろったディスク','Green: disc with its cut under the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを支えて、落ちないようにしているディスク','Red-brown ×: disc holding up the bar')}</span></div>
+            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む）','Blue: left disc (reads the left edge of the key)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む）','Orange: right disc (reads the right edge of the key)')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵（上から見た図では、刃の上の縁が鍵の左の縁、下の縁が右の縁。入口を左に置いて上から見るので、鍵の左が紙の上になる。真横から見た図では、鍵は厚みだけの細い帯）','Gold: key (in the view from above, the upper side of the blade is the left edge of the key and the lower side its right edge: seen from above with the entrance on the left, the left of the key is up on the page. In the side view the key is a thin strip, its thickness)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの下にそろったディスク','Green: disc with its cut under the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを支えて、落ちないようにしているディスク','Red-brown ×: disc holding up the bar')}</span></div>
             <p class="small">${U('ディスクのすき間が切り欠きです。その上下の薄い所は浅いダミーの溝で、バーは落ち込めません。','The gap in a disc is its cut. The pale marks one step either side are shallow dummy grooves, too shallow for the bar.')}</p>
           </div></details>
           <details id="key-slow"${state.open.slow?' open':''}><summary>${U('鍵の位置と速さ', 'Key position and speed')}</summary><div class="fold">
@@ -96,7 +94,7 @@
             <div class="edit-preview">${svg('key-edit-shape')}</div>
             <div class="edit-grid">${C.cutsOf(state.key).map((cut,i)=>`<label><span>${U(`${i+1}番`,`Place ${i+1}`)}</span><select id="cut-${i}">${CUT_CHOICES.map(([value,ja,en])=>`<option value="${value}">${U(ja,en)}</option>`).join('')}</select></label>`).join('')}</div>
           </div></details>
-          <p class="small">${U('図の番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a numbered circle in the drawing to see that disc from the front.')}</p>
+          <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
       </section>
       ${TABS.slice(1).map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${pending()}</section>`).join('')}
@@ -138,11 +136,11 @@
       if(state.angle===C.TURN) pause();
     } else if(state.phase==='return') {
       state.angle=clamp(state.angle-C.TURN*dt/turnDuration,0,C.TURN);
-      if(state.angle===0){pause();state.phase='ready';if(autoFront)state.view='top';autoFront=false;}
+      if(state.angle===0){pause();state.phase='ready';if(autoFront)state.view='stack';autoFront=false;}
     }
     if(reducedMotion.matches&&state.playing) advance(dt);
   }
-  function resetKey() { pause();state.insertion=0;state.angle=0;state.phase='insert';state.view='top';autoFront=false; }
+  function resetKey() { pause();state.insertion=0;state.angle=0;state.phase='insert';state.view='stack';autoFront=false; }
   // A preset counts as tried once it has reached the back of the lock.
   function markTried() { if(state.insertion===1&&Object.hasOwn(state.tried,state.preset))state.tried[state.preset]=true; }
   function canMoveKey() { return state.angle===0&&!(state.playing&&['rotate','return'].includes(state.phase)); }
@@ -174,17 +172,12 @@
     return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
   }
   function bindKeyDiagram() {
-    const top=$('top');
+    const top=$('stack');
     top.setAttribute('tabindex','-1');
-    // A touch near the key can be reported on a number below it. The
-    // position decides: above the strip of numbers, and within the length of
-    // the key, it is the key.
-    const onKey=(target,point)=>{
-      if(target.closest('[data-key-drag]'))return true;
-      if(!point||!target.closest('[data-disc-select]'))return false;
-      const left=Number(top.dataset.keyX),scale=Number(top.dataset.keyScaleX);
-      return point.y<Number(top.dataset.keyBottom)&&point.x>=left-62*scale&&point.x<=left+C.TIP*scale+13;
-    };
+    // The key (from above, or edge-on in the side view) takes a drag. The
+    // columns of the discs lie under the key, so a touch on the key is never
+    // taken for a disc.
+    const onKey=target=>Boolean(target.closest('[data-key-drag]'));
     top.addEventListener('click',event=>{
       if(keyGesture){keyGesture=false;return;}
       const target=event.target.closest('[data-disc-select]');
@@ -206,12 +199,12 @@
       event.preventDefault();pause();setKeyInsertion(value);render();
     });
     top.addEventListener('touchstart',event=>{
-      if(event.cancelable&&canMoveKey()&&keyChosen()&&event.touches.length===1&&onKey(event.target,svgPoint(top,event.touches[0])))event.preventDefault();
+      if(event.cancelable&&canMoveKey()&&keyChosen()&&event.touches.length===1&&onKey(event.target))event.preventDefault();
     },{passive:false});
     top.addEventListener('pointerdown',event=>{
       keyGesture=false;
       if(keyDrag||!canMoveKey()||!keyChosen()||event.button!==0||event.isPrimary===false)return;
-      const point=svgPoint(top,event);if(!point||!onKey(event.target,point))return;
+      const point=svgPoint(top,event);if(!point||!onKey(event.target))return;
       event.preventDefault();pause();keyGesture=true;
       setKeyInsertion(state.insertion);
       keyDrag={svg:top,pointerId:event.pointerId,startX:point.x,startInsertion:state.insertion};
@@ -269,7 +262,7 @@
     // No key yet: the button says why, and the first key takes the focus.
     if(!keyChosen()){render();$('key-A').focus();return;}
     if(state.playing){pause();render();return;}
-    state.view='top';autoFront=false;start(keyDirection());
+    state.view='stack';autoFront=false;start(keyDirection());
   }
   const sampled=()=>C.sample(state.key,state.insertion,{bar:state.bar});
   function turnPlug() {
@@ -277,7 +270,7 @@
     if(state.insertion!==1||!sampled().canTurn)return;
     const back=state.angle===C.TURN||(state.angle>0&&state.phase==='return');
     // The turn is seen from the front.
-    if(state.view==='top'&&!wide.matches){state.view='front';state.frontSeen=true;autoFront=true;}
+    if(state.view==='stack'&&!wide.matches){state.view='front';state.frontSeen=true;autoFront=true;}
     start(back?'return':'rotate');
   }
   function setBar(value) {
@@ -396,7 +389,7 @@
   function render() {
     const model=sampled(), turning=state.angle>0, keyMovable=canMoveKey();
     const draw={key:state.key,insertion:state.insertion,angle:state.angle,selected:state.selected,lang:state.lang,bar:state.bar,keyInteractive:keyMovable&&keyChosen(),
-      crop:!wide.matches,tall:small.matches,tight:narrow.matches,markSelected:wide.matches||state.frontSeen,showBlockers:state.insertion===1,markCuts:state.preset==='A'||state.preset==='C',hint:state.insertion===0&&keyMovable&&keyChosen()&&!state.playing,hideTurnNote:!wide.matches};
+      crop:!wide.matches,tight:narrow.matches,markSelected:wide.matches||state.frontSeen,showBlockers:state.insertion===1,markCuts:state.preset==='A'||state.preset==='C',hint:state.insertion===0&&keyMovable&&keyChosen()&&!state.playing,hideTurnNote:!wide.matches};
     const panel=$('panel-key');
     Object.assign(panel.dataset,{insertion:state.insertion,angle:state.angle,phase:state.phase,playing:state.playing,aligned:model.alignedCount,bar:state.bar?'on':'off',preset:state.preset||'',selected:state.selected+1});
     TABS.forEach(([tab])=>{$('panel-'+tab).hidden=tab!==state.tab;$('tab-'+tab).setAttribute('aria-selected',state.tab===tab);$('tab-'+tab).tabIndex=state.tab===tab?0:-1;});
@@ -412,9 +405,7 @@
     $('key-custom').hidden=state.preset!=='custom';setText('key-custom',state.preset==='custom'?U('作った鍵','Your key'):'');
     const shape=state.key.left.join()+'/'+state.key.right.join();
     if(previewKey!==shape){previewKey=shape;D.renderKey($('key-edit-shape'),state.key,U('いまの鍵の形','The shape of the key now'),false);
-      // On narrow screens the top view shows only the tip of the key: a small
-      // picture of the whole key sits in the corner of the drawing.
-      D.renderKey($('key-mini'),state.key,U('鍵の全体の形','The whole key'),false);}
+}
     C.cutsOf(state.key).forEach((cut,i)=>{$('cut-'+i).value=cutValue(cut);$('cut-'+i).disabled=!keyMovable;});
     BAR.forEach(([id])=>{const chosen=(id==='on')===state.bar;$('bar-'+id).setAttribute('aria-checked',String(chosen));$('bar-'+id).tabIndex=chosen?0:-1;$('bar-'+id).disabled=!keyMovable;});
     $('insertion').value=Math.round(state.insertion*1000);$('insertion').disabled=!keyMovable||!keyChosen();
@@ -444,12 +435,12 @@
     setText('key-why',!keyChosen()?U('まず鍵A・B・Cから1本選んでください。','First choose key A, B, or C.'):!keyMovable?(turnBack||state.angle===0?U('元に戻すと、鍵を抜けます。','Turn the plug back to pull the key out.'):U('最後まで回してから元に戻すと、鍵を抜けます。','Finish turning, then turn back to pull the key out.')):state.insertion<1?U('鍵を奥まで入れると回せます。','Insert the key all the way to turn the plug.'):!model.canTurn?U('切り欠きがそろっていないので回せません。','The cuts are not lined up, so the plug cannot turn.'):'');
     $('stage').dataset.view=state.view;
     VIEWS.forEach(([id])=>{$('view-'+id).setAttribute('aria-checked',String(state.view===id));$('view-'+id).tabIndex=state.view===id?0:-1;});
-    $('top').classList.toggle('is-dragging',!!keyDrag);$('top').dataset.keyInteractive=keyMovable;
+    $('stack').classList.toggle('is-dragging',!!keyDrag);$('stack').dataset.keyInteractive=keyMovable;
     if(state.tab==='key'){
       // Number circles are rebuilt on each draw; keep keyboard focus on them.
-      const active=document.activeElement,focused=$('top').contains(active)?active.closest('[data-disc-select]'):null;
-      D.renderTop($('top'),draw);D.renderFront($('front'),draw);
-      if(focused&&(wide.matches||state.view==='top'))$('top').querySelector(`[data-disc-select="${focused.dataset.discSelect}"]`).focus({preventScroll:true});
+      const active=document.activeElement,focused=$('stack').contains(active)?active.closest('[data-disc-select]'):null;
+      D.renderStack($('stack'),draw);D.renderFront($('front'),draw);
+      if(focused&&(wide.matches||state.view==='stack'))$('stack').querySelector(`[data-disc-select="${focused.dataset.discSelect}"]`).focus({preventScroll:true});
     }
   }
 
@@ -458,6 +449,6 @@
   window.addEventListener('blur',()=>{if(keyDrag){finishKeyDrag();render();}});
   reducedMotion.addEventListener('change',()=>{if(state.playing){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
-  for(const media of [wide,narrow,small])media.addEventListener('change',()=>{finishKeyDrag();render();});
+  for(const media of [wide,narrow])media.addEventListener('change',()=>{finishKeyDrag();render();});
   shell();
 })();
