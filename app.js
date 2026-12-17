@@ -277,6 +277,9 @@
       stack.querySelector(`[data-disc-select="${tool.selected}"]`).focus({preventScroll:true});
     });
     let drag = null;
+    stack.addEventListener('touchstart',event=>{
+      if(event.cancelable && event.touches.length===1 && event.target.closest('[data-handle]')) event.preventDefault();
+    },{passive:false});
     on('tool-stack','pointerdown',event=>{
       if (!event.isPrimary || event.button !== 0 || !event.target.closest('[data-handle]')) return;
       event.preventDefault();
@@ -493,7 +496,7 @@
         option.dataset.mark=wrong?'wrong':correct?'correct':'none';
         option.setAttribute('aria-disabled',String(wrong||r.right));
         option.setAttribute('aria-pressed',String(correct));
-        setText('quiz-mark-'+i+'-'+j,wrong?'×':correct?'✓':'ABC'[j]);
+        setText('quiz-mark-'+i+'-'+j,wrong?'×':correct?'✓':String(j+1));
         setText('quiz-note-'+i+'-'+j,wrong?U('（不正解）',' (incorrect)'):correct?U('（正解）',' (correct)'):'');
       }
     });

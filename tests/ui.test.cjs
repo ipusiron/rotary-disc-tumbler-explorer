@@ -319,14 +319,14 @@ test('the legend and the help name the parts of the real structure: spacers, the
   for (const word of ['タンブラーバネ：', '仕切板：', 'バックアップピン：', '回転軸：', '鍵の段差1段につき3°']) assert.match(markup, new RegExp(word), word);
   assert.doesNotMatch(read('app.js') + read('content.js') + read('README.md'), /板バネ|上から見た図|落ち(て|る|ら|込|ま)|8°/);
   // The help is opened from both tabs: its section on the controls covers both, and it says
-  // of the dummy grooves that neither tab draws them.
+  // where the dummy grooves can be switched on.
   assert.match(markup, /<h3>動かし方<\/h3>/);
   assert.doesNotMatch(markup, /鍵の動かし方|このタブのディスク/);
-  assert.match(markup, /どちらのタブのディスクにも付けていない/);
+  assert.match(markup, /B溝の手前のA溝と、その先のC溝/);
   const en = boot('en').markup();
   assert.match(en, /<h3>Controls<\/h3>/);
   assert.doesNotMatch(en, /Moving the key|in this tab/);
-  assert.match(en, /The discs in these two tabs have none/);
+  assert.match(en, /A and C are shallow dummy grooves/);
 });
 
 test('trying a key that does not fit: the drawings get the angle where the plug stops, in step', () => {

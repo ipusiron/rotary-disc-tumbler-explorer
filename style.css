@@ -309,7 +309,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .cards-grid{display:grid;gap:1rem}
 @media(min-width:700px){.cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1050px){.cards-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.theory-card{box-shadow:none;align-content:start;align-self:start;gap:.7rem;scroll-margin-top:4.5rem}
+.theory-card{box-shadow:none;align-content:start;align-self:start;gap:.7rem}
 .theory-card h3{word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .kicker{font-size:.875rem;letter-spacing:.08em;color:var(--muted)}
 .theory-card svg{width:100%;height:auto;max-width:420px;justify-self:center;background:#fff;border:1px solid var(--border);border-radius:8px}
@@ -383,3 +383,11 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .quiz-end{padding:.75rem 1rem}
 #panel-quiz .card{gap:.5rem}
 @media(max-width:419px){#panel-quiz .card{padding:.75rem}.quiz-option{padding:.35rem .45rem}}
+#quiz-score{word-break:keep-all;text-wrap:balance;overflow-wrap:anywhere}
+
+/* Firefox includes the stroke in the boxes of SVG markers. Leave the
+   bottom edge clear of the bar even as the plug reaches its stop. */
+@supports (-moz-appearance:none){
+  #stack [data-part=disc-frame],#stack [data-part=blocking-mark]{transform:translateY(-1px)}
+}
+@media(min-width:1024px) and (max-width:1080px){#stack [data-part^=edge-name-]{font-size:17px}}

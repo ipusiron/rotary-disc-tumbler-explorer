@@ -119,8 +119,8 @@ def capture_example(page, panel, name, path):
         page.mouse.move(0, 0)
         page.evaluate("window.scrollTo(0, 0)")
     region = panel.bounding_box()
-    if name in ('learn', 'quiz'):
-        cards = panel.locator('.cards-grid > *' if name == 'learn' else '.quiz-item')
+    if name == 'learn':
+        cards = panel.locator('.cards-grid > *')
         first = cards.first.bounding_box()
         bottom = first['y'] + first['height']
         for card in cards.all()[1:]:
