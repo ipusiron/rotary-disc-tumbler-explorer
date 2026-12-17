@@ -386,7 +386,8 @@
         '<p class="small">' + escape(group[1]) + '</p>' +
         '<div class="cards-grid">' + part + '</div></section>';
     }).join('');
-    return '<p class="guide">' + (en ? 'Explore the lock in 17 short lessons.' : '17枚のカードで錠前の仕組みを読み解きます。') + '</p>' +
+    return '<p class="guide">' + (en ? 'Explore the lock in 17 short lessons.' : '17枚のカードで錠前の仕組みを読み解きます。') +
+      '<a class="quiz-jump" href="#panel-quiz">' + (en ? 'Take the 20-question quiz' : '確認問題20問へ') + '</a></p>' +
       groupHTML +
       '<section class="card" aria-labelledby="sources-title"><h2 id="sources-title">' + (en ? 'This model and its sources' : 'この模型と参考資料') + '</h2>' +
       '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 06 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード06では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +
@@ -397,5 +398,144 @@
       }).join('') + '</div></section>';
   }
 
-  root.RotaryContent = Object.freeze({ help, learning, cardCount: cards.ja.length });
+  // Prompt, choices, correct index, explanation, review card, hint.
+  const quizzes = {
+    ja: [
+      ['ピンタンブラー錠で、|合う鍵を入れると|何が境目にそろいますか。', ['ピンの先端', '上下のピンの切れ目', 'バネの先端'], 1,
+        '上下のピンの切れ目がシアラインにそろいます。境目をまたぐピンがなくなるので内筒が回ります。', 1, 'ピンは上下2本で1組です。どこで分かれるでしょうか。'],
+      ['鍵を抜くと、|C字のディスクを|元の位置に戻すのは|どの部品ですか。', ['タンブラーバネ', '仕切板', 'バックアップピン'], 0,
+        '頭から伸びる針金がタンブラーバネです。鍵を抜くと、このバネでディスクが回転軸の周りを振れます。', 2, 'ディスクの頭にある細い針金に注目してください。'],
+      ['ロッキングバーは|どこにありますか。', ['鍵の上に|左右に延びている', 'ディスクの頭の穴を|貫いている', '内筒の下に|手前から奥まで|延びている'], 2,
+        'バーは内筒と外筒の境目に沿って、9枚のディスクの下を通ります。', 3, '回転軸の棒と、内筒が回るのを止める棒を見分けましょう。'],
+      ['鍵Aでは|5番の切り欠きだけが|ずれています。|回そうとすると|どうなりますか。', ['8枚がそろっているので|回る', 'バーが5番だけを|押し戻して回る', 'バーが5番に当たり、|途中で止まる'], 2,
+        '1本のバーが9枚にまたがっています。5番の縁が邪魔をすると、バーが外筒の溝から抜け出せません。', 3, 'バーは1枚ごとに分かれているでしょうか。'],
+      ['段差3のディスクです。|鍵の縁が|どの深さなら|そろいますか。', ['深さ3', '深さ2', '深さ4'], 0,
+        'ディスクの段差と鍵の縁の深さが同じなら、切り欠きがバーの真上に来ます。', 4, '「鍵で開ける」の5番に合う鍵Bを思い出してください。'],
+      ['合う鍵を回し始めると、|バーを内筒の中心へ|押すのはどこですか。', ['鍵の先端', '外筒の溝の斜面', 'ディスクの回転軸'], 1,
+        'バーの先が斜面を滑り、9枚の切り欠きに入ります。鍵を奥まで入れた直後は、まだ外筒の溝にあります。', 6, '正面から見て、バーの先がどこに触れるか考えましょう。'],
+      ['3番は右のディスクです。|この位置で鍵の左の縁だけを|削ると、3番は|どうなりますか。', ['位置は変わらない', 'さらに右へ振れる', '左へ振れる'], 0,
+        '3番が読むのは右の縁だけです。左の縁の深さを変えても3番は動きません。', 5, '1枚のディスクは左右両方の縁を読むでしょうか。'],
+      ['ダミーの溝が「全部」で、|段差4のディスクに|ある溝はどれですか。', ['A溝とB溝', 'A溝とB溝とC溝', 'B溝とC溝'], 2,
+        '段差4にはA溝がありません。「全部」でも、ダミーの溝の数は段差によって違います。', 7, '溝の表でいちばん下の行を確認してください。'],
+      ['「全部」で|テンションをかけ、|段差4のディスクを|最初から2回押すと、|どの溝に来ますか。', ['B溝', 'C溝', 'A溝'], 1,
+        '段差4にはA溝がないので、1回目でB溝です。もう1回押すとC溝まで行き過ぎます。', 9, '1回目に来る溝を考えてから、次の1段をたどりましょう。'],
+      ['「トラップ数枚」で、|9枚ともそろったように|感じます。バーが途中で|止まる原因は何ですか。', ['半切り欠きが|浅すぎる', '切り欠きが|広すぎる', '仕切板が|足りない'], 0,
+        '本物と同じ幅でも、半切り欠きではバーが半分までしか入りません。', 8, '見かけの幅が同じでも、バーがどこまで入るかに注目しましょう。'],
+      ['この模型で|3枚がB溝にそろったあと、|テンションを切ると|どうなりますか。', ['3枚だけB溝に残る', '9枚とも|最初の位置に戻る', '残り6枚もB溝にそろう'], 1,
+        'テンションをかけている間だけ、押した位置が保たれます。切ると最初からやり直せます。', 9, 'バーが傾いたあとも、位置を保つには力が必要です。'],
+      ['奥から手前へ|1枚につき1回、|音が鳴るとします。|9枚のうち、3回目は|何番ですか。', ['3番', '6番', '7番'], 2,
+        'いちばん奥が9番です。9番、8番、7番の順なので、3回目は7番です。', 10, '番号は入口から数えます。音はどちら側から数えていますか。'],
+      ['超硬板に当たると|途中で止まることがあるのは|どの道具ですか。', ['ピック', 'テンションレンチ', 'ドリル'], 2,
+        '超硬板はとても硬いので、穴を開けようとするドリルが途中で止まることがあります。', 11, '金属に穴を開ける道具を選んでください。'],
+      ['耐かぎ穴壊し性能の|「5分以上」は|何を表しますか。', ['決められた条件での|試験結果', 'どんな場合も|5分間は開かない保証', 'ピッキングの|試験結果'], 0,
+        '鍵穴を壊して開ける試験の結果です。耐ピッキング性能には別の表示があります。', 12, '表示の項目名と、時間を測った条件を確認しましょう。'],
+      ['段差が0・1・2の3種類で|左右を選べるとき、|鍵は1か所で|何通りですか。', ['3通り', '5通り', '6通り'], 1,
+        '左の1と2、右の1と2で4通りです。刻まない0を1通りだけ足すと5通りです。', 13, '左の0と右の0で、鍵の形に違いはあるでしょうか。'],
+      ['1か所が9通りです。|2か所をそれぞれ|自由に選べるなら、|何通りですか。', ['9通り', '18通り', '81通り'], 2,
+        '最初の1か所をどれに決めても、次の1か所には9通りあります。9×9＝81通りです。', 14, '1か所目を固定したとき、2か所目は何通りでしょうか。'],
+      ['模型の9⁹通りと|製品の約1億5千万通りが|違います。|何が言えますか。', ['製品のディスクは|必ず8枚', '数え方が違い、|製品の計算方法は非公表', '製品は片側の縁だけを|使う'], 1,
+        '9⁹通りはこの模型の条件で求めた数です。公表された数だけでは、製品がどう数えたかはわかりません。', 14, '模型で決めた条件と、製品について公表された情報を区別しましょう。'],
+      ['ディスクタンブラー錠で|上下に動く板の端が|外筒の溝に出ています。|何が内筒を止めますか。', ['板そのもの', 'C字のディスクの|回転軸', 'サイドバー'], 0,
+        '上下に動く板の端が外筒の溝に入ると、板そのものが内筒を止めます。', 16, '比べる表で、板が上下する錠前の欄を読んでください。'],
+      ['英語の資料に|disc tumblerとあります。|指す部品を見分けるには|何を確認しますか。', ['鍵の本数', '部品の形と動き', '外筒の色'], 1,
+        '上下する板と回る円盤の両方を指すことがあります。図でどちらの動きか確かめます。', 15, '同じ英語が別の部品を指すことがあります。'],
+      ['C字のディスクが|振れる錠前と|円盤が回る錠前の|共通点は何ですか。', ['切り欠きがそろうと|1本の棒が入る', 'どちらも板が|上下する', 'どちらもピンの切れ目が|境目にそろう'], 0,
+        'ディスクの動きは違っても、切り欠きが一列にそろうと、内筒を止めていた棒がそこに入ります。', 17, '内筒を止めていた部品がどこに入るか考えましょう。']
+    ],
+    en: [
+      ['In a pin tumbler lock, what lines up with the shear line when the right key goes in?', ['The pin tips', 'The gaps between the upper and lower pins', 'The ends of the springs'], 1,
+        'The gaps between the pins line up at the shear line. No pin crosses it, so the plug can turn.', 1, 'Think of each pair of pins. Where do they separate?'],
+      ['What returns a C-shaped disc to its starting position when you remove the key?', ['The tumbler spring', 'The spacer', 'The backup pin'], 0,
+        'The wire at the top is the tumbler spring. It swings the disc back around the pivot rod.', 2, 'Look at the thin wire at the head of the disc.'],
+      ['Where is the locking bar?', ['Across the top of the key', 'Through the heads of the discs', 'Under the plug, from front to back'], 2,
+        'The bar runs under all nine discs along the boundary between the plug and the housing.', 3, 'Distinguish the pivot rod from the bar that blocks the plug.'],
+      ['Key A misses only disc 5. What happens when you try to turn it?', ['Eight discs are enough to turn', 'The bar pushes disc 5 into line', 'The bar hits disc 5 and stops'], 2,
+        'One bar spans all nine discs. The edge of disc 5 keeps the bar from clearing the groove in the housing.', 3, 'Does each disc have its own bar?'],
+      ['Which key depth lines up a step 3 disc?', ['Depth 3', 'Depth 2', 'Depth 4'], 0,
+        'When the key depth matches the step, the cut sits directly over the bar.', 4, 'Think of key B at disc 5 in “Open with a key.”'],
+      ['As you start turning the right key, what pushes the bar toward the center of the plug?', ['The tip of the key', 'The slope in the housing groove', 'The pivot rod'], 1,
+        'The bar slides up the slope into the nine cuts. It was still in the housing groove just after the key went in.', 6, 'In the front view, what touches the tip of the bar?'],
+      ['Disc 3 is on the right. What if you make only the left edge of the key deeper at that position?', ['Disc 3 stays in place', 'Disc 3 swings farther right', 'Disc 3 swings left'], 0,
+        'Disc 3 reads only the right edge. Changing the left edge does not move it.', 5, 'Does one disc read both edges?'],
+      ['With all dummy grooves enabled, which grooves does a step 4 disc have?', ['A and B', 'A, B and C', 'B and C'], 2,
+        'A step 4 disc has no A. The number of dummy grooves depends on the step.', 7, 'Check the last row of the groove table.'],
+      ['With all dummy grooves enabled and tension on, press a step 4 disc twice from rest. Which groove is over the bar?', ['B', 'C', 'A'], 1,
+        'Step 4 has no A, so one press takes it to B. The next press goes too far, to C.', 9, 'Find the groove you reach on the first press, then go one step farther.'],
+      ['With traps enabled, all nine discs feel aligned. What could stop the bar halfway?', ['A half cut is too shallow', 'A cut is too wide', 'A spacer is missing'], 0,
+        'A half cut looks as wide as a true cut, but it lets the bar in only halfway.', 8, 'Two openings look equally wide. How far can the bar enter each one?'],
+      ['Three discs are at B. What happens if you release tension in this model?', ['Only those three stay at B', 'All nine return to their starting positions', 'The other six line up at B'], 1,
+        'Tension holds the discs in place. Releasing it lets you start over.', 9, 'Even after the bar tilts, what holds the discs in place?'],
+      ['You hear one click per disc, starting at the back of a row of nine. Which disc makes the third click?', ['Disc 3', 'Disc 6', 'Disc 7'], 2,
+        'Disc 9 is farthest back. The order is 9, 8, 7, so the third click is disc 7.', 10, 'Disc numbers start at the entrance. Where do you start counting clicks?'],
+      ['Which tool might a carbide plate stop?', ['A pick', 'A tension wrench', 'A drill'], 2,
+        'The plate is hard enough to stop a drill as it bores a hole.', 11, 'Which tool bores holes in metal?'],
+      ['What does “5 minutes or more” mean on a keyway attack resistance label?', ['A result under set test conditions', 'A guarantee under all conditions', 'A picking test result'], 0,
+        'The test measures resistance to destructive attacks through the keyway. Picking has its own rating.', 12, 'Check the name of the rating and how the result was measured.'],
+      ['You have steps 0, 1 and 2 and can choose either edge. How many patterns are there at one position?', ['3', '5', '6'], 1,
+        'Steps 1 and 2 on the left and on the right make four patterns. Add the uncut edge once to get five.', 13, 'Does left 0 look different from right 0?'],
+      ['There are nine choices at each position. How many patterns can two independent positions make?', ['9', '18', '81'], 2,
+        'For each choice at the first position there are nine choices at the second, giving 9 × 9 = 81.', 14, 'Fix the first position. How many choices remain at the second?'],
+      ['The model gives 9⁹ patterns. A published figure is about 150 million. What can we conclude?', ['The product must have eight discs', 'It uses a different, unpublished counting method', 'It uses only one edge'], 1,
+        'The model count depends on its rules. The published figure alone does not tell us how the product count was calculated.', 14, 'Separate the assumptions of the model from the available information about the product.'],
+      ['A flat wafer slides into a groove in the housing of a wafer tumbler lock. What blocks the plug?', ['The wafer itself', 'A pivot rod in a C-shaped disc', 'A sidebar'], 0,
+        'The end of the wafer extends into the housing groove and blocks the plug directly.', 16, 'Look for the lock with sliding wafers in the comparison.'],
+      ['An English text says “disc tumbler.” What helps you identify the part?', ['The number of keys', 'The shape and motion of the part', 'The color of the housing'], 1,
+        'The term can refer to a sliding wafer or a rotating disc. Look at how the part moves in the diagram.', 15, 'The same term can refer to different parts.'],
+      ['What do the swinging C-shaped discs and the rotating round discs have in common?', ['One bar enters the aligned cuts', 'Both slide up and down', 'Both line up gaps in pins'], 0,
+        'The discs move differently, but in both locks one bar enters the row of cuts and frees the plug.', 17, 'Where does the part that blocked the plug go?']
+    ]
+  };
+
+  const quizGroups = {
+    ja: [['錠前の作り', 7], ['道具と防犯性能', 7], ['鍵違いを数える', 3], ['ほかの錠前との違い', 3]],
+    en: [['Inside the lock', 7], ['Tools and ratings', 7], ['Counting key differs', 3], ['Comparing locks', 3]]
+  };
+
+  function quiz(lang) {
+    return quizzes[lang === 'en' ? 'en' : 'ja'].map(question => ({
+      correct: question[2], card: pad(question[4])
+    }));
+  }
+
+  function quizPage(lang) {
+    const language = lang === 'en' ? 'en' : 'ja';
+    const en = language === 'en';
+    const items = quizzes[language].map(function (question, i) {
+      const number = pad(question[4]);
+      const wrong = (en ? 'Try again. ' : 'もう一度考えてみましょう。') + question[5];
+      return '<fieldset class="quiz-item" id="quiz-q-' + i + '" tabindex="-1"' + (i ? ' hidden' : '') + '>' +
+        '<legend>' + (en ? 'Q' + (i + 1) + '. ' : '問' + (i + 1) + '　') + breakable(question[0]) + '</legend>' +
+        '<div class="quiz-options">' + question[1].map(function (choice, j) {
+          return '<button type="button" class="quiz-option" id="quiz-opt-' + i + '-' + j + '" aria-pressed="false">' +
+            '<span class="quiz-mark" id="quiz-mark-' + i + '-' + j + '" aria-hidden="true"></span>' +
+            '<span class="quiz-choice">' + breakable(choice) + '</span><span class="sr-only" id="quiz-note-' + i + '-' + j + '"></span></button>';
+        }).join('') + '</div>' +
+        // These messages share a grid cell to keep the review link in place.
+        '<div class="quiz-result">' +
+        '<p class="quiz-wait">' + (en ? 'Choose one answer to see the result.' : '答えを選ぶと、ここに結果が出ます。') + '</p>' +
+        '<p class="quiz-right"><b>' + (en ? 'Correct. ' : '正解です。') + '</b>' + pieces(question[3]).map(escape).join(en ? ' <br>' : '<br>') + '</p>' +
+        '<p class="quiz-wrong"><span>' + escape(wrong) + '</span></p>' +
+        '</div>' +
+        '<a class="quiz-review" id="quiz-review-' + i + '" href="#theory-' + number + '">' + (en ? 'Read card ' + number : 'カード' + number + 'を読む') + '</a>' +
+        '<p class="quiz-feedback sr-only" id="quiz-feedback-' + i + '" role="status" aria-live="polite" aria-atomic="true"></p>' +
+        '</fieldset>';
+    });
+    let first = 0;
+    const groupHTML = quizGroups[language].map(function (group, i) {
+      const part = items.slice(first, first + group[1]).join('');
+      first += group[1];
+      return '<section class="theory-group" aria-labelledby="quiz-group-' + (i + 1) + '"' + (i ? ' hidden' : '') + '>' +
+        '<h2 id="quiz-group-' + (i + 1) + '">' + escape(group[0]) + '</h2>' +
+        '<div class="card quiz">' + part + '</div></section>';
+    }).join('');
+    return '<p class="guide" id="quiz-title" tabindex="-1">' +
+      (en ? 'Choose one answer per question. You can try again or review a card.' : '答えを1つ選んでください。選び直したり、座学のカードで復習したりできます。') + '</p>' +
+      groupHTML +
+      '<div class="actions"><button type="button" id="quiz-prev">' + (en ? '← Previous' : '← 前の問題へ') +
+      '</button><button type="button" class="primary" id="quiz-next"></button></div>' +
+      '<div class="card quiz-end"><p id="quiz-score" role="status" tabindex="-1"></p><button type="button" id="quiz-reset">' +
+      (en ? 'Restart quiz' : '最初からやり直す') + '</button></div>';
+  }
+
+  root.RotaryContent = Object.freeze({ help, learning, quiz, quizPage, questionCount: quizzes.ja.length, cardCount: cards.ja.length });
 }(typeof globalThis === 'object' ? globalThis : this));

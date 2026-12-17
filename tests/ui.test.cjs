@@ -127,12 +127,11 @@ for (const lang of ['ja', 'en']) {
     const learn = markup.slice(markup.indexOf('<section id="panel-learn"'),markup.indexOf('<section id="panel-quiz"'));
     assert.equal((learn.match(/class="card theory-card"/g)||[]).length,17);
     assert.ok(shownControls(learn) <= 10);
-    for (const tab of ['quiz']) {
-      const start = markup.indexOf('<section id="panel-' + tab + '"');
-      const panel = markup.slice(start, markup.indexOf('</section>', start));
-      assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);
-      assert.doesNotMatch(panel, /<(button|input|select)\b/);
-    }
+    const quiz = markup.slice(markup.indexOf('<section id="panel-quiz"'),markup.indexOf('</main>'));
+    const active = quiz.replace(/<fieldset[^>]* hidden>[\s\S]*?<\/fieldset>/g,'');
+    assert.equal((active.match(/class="quiz-option"/g)||[]).length,3);
+    assert.ok(shownControls(active) <= 10);
+    assert.doesNotMatch(quiz,/準備中|in preparation/);
   });
 }
 
@@ -512,3 +511,24 @@ for (const lang of ['ja','en']) {
     assert.deepEqual(Object.keys(page.saved),[]);
   });
 }
+
+test('a retry gives credit once and the review link returns to the same question', () => {
+  const page = boot('ja');
+  click(page,'tab-quiz');
+  click(page,'quiz-opt-0-0');
+  assert.equal(page.elements.get('quiz-q-0').dataset.result,'wrong');
+  page.listeners.get('quiz-review-0:click')({preventDefault(){}});
+  assert.equal(page.elements.get('theory-back-01').hidden,false);
+  page.listeners.get('panel-learn:click')({target:{closest(){return true;}},preventDefault(){}});
+  assert.equal(page.elements.get('quiz-q-0').hidden,false);
+  click(page,'quiz-opt-0-1');
+  click(page,'quiz-opt-0-1');
+  assert.match(text(page,'quiz-score'),/初回で正解：0問.*解き直して正解：1問/);
+  click(page,'quiz-next');
+  assert.equal(page.elements.get('quiz-q-1').hidden,false);
+  click(page,'quiz-opt-1-0');
+  click(page,'language');
+  assert.match(text(page,'quiz-score'),/first try: 1.*retry: 1/);
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-progress-text'),'0 solved');
+});

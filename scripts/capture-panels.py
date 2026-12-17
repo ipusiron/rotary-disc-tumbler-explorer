@@ -125,7 +125,7 @@ def capture_example(page, panel, name, path):
         bottom = first['y'] + first['height']
         for card in cards.all()[1:]:
             box = card.bounding_box()
-            if box['y'] > first['y'] + 2:
+            if not box or box['y'] > first['y'] + 2:
                 break
             bottom = max(bottom, box['y'] + box['height'])
         region['height'] = bottom - region['y'] + 4

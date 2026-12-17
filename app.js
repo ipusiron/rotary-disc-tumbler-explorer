@@ -41,6 +41,7 @@
     lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     speed: 'normal', tab: 'disc',
+    quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null,
     count: {steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true},
     // The tab "How a disc works": how the solid disc and the four discs are
     // turned, the part whose name is pressed, the depth of the edge, and the
@@ -82,8 +83,6 @@
     if (numbers.length === 2) return 'discs ' + numbers.join(' and ');
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
-  const pending = () => `<div class="card"><p class="pending">${U('このタブは準備中です。','This tab is in preparation.')}</p></div>`;
-
   const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: 0, view: 'stack', revealed: false };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
@@ -411,6 +410,107 @@
     renderCount();
   }
 
+  function quizPanel() {
+    return `<div class="quiz-nav">
+      <label>${U('問題','Question')} <select id="quiz-index">${state.quiz.map((_,i)=>`<option value="${i}">${i+1} / ${T.questionCount}</option>`).join('')}</select></label>
+      <progress id="quiz-progress" max="${T.questionCount}" value="0" aria-label="${U('正解数','Solved')}"></progress>
+      <span id="quiz-progress-text"></span></div>
+      ${T.quizPage(state.lang)}`;
+  }
+
+  function showQuestion(index) {
+    state.q = index;
+    state.quizBack = null;
+    if (state.tab !== 'quiz') switchTab('quiz');
+    renderQuiz();
+    showPanelTop();
+    $('quiz-q-'+index).focus({preventScroll:true});
+  }
+  function bindQuiz() {
+    const answers = T.quiz(state.lang);
+    on('quiz-index','change',e=>showQuestion(Number(e.target.value)));
+    on('quiz-prev','click',()=>showQuestion(state.q-1));
+    on('quiz-next','click',()=>{
+      const remaining = state.quiz.findIndex(r=>!r.right);
+      if (state.q < answers.length-1) showQuestion(state.q+1);
+      else if (remaining !== -1) showQuestion(remaining);
+      else {
+        $('quiz-score').focus({preventScroll:true});
+        $('quiz-score').scrollIntoView({block:'nearest'});
+      }
+    });
+    answers.forEach((answer,q)=>{
+      for(let j=0;j<3;j++) on('quiz-opt-'+q+'-'+j,'click',()=>{
+        const record = state.quiz[q];
+        if(record.right || record.wrong.includes(j)) return;
+        if(j===answer.correct) { record.right=true; record.first=record.wrong.length===0; }
+        else record.wrong.push(j);
+        renderQuiz();
+        const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':'.quiz-wrong');
+        setText('quiz-feedback-'+q,hint.textContent);
+      });
+      on('quiz-review-'+q,'click',event=>{
+        event.preventDefault();
+        state.quizBack = {card:answer.card,q};
+        switchTab('learn');
+        renderQuiz();
+        const card=$('theory-'+answer.card);
+        card.focus({preventScroll:true});
+        card.scrollIntoView({block:'start'});
+      });
+    });
+    on('panel-learn','click',event=>{
+      const link=event.target.closest('.quiz-back,.quiz-jump');
+      if(!link)return;
+      event.preventDefault();
+      showQuestion(state.quizBack ? state.quizBack.q : state.q);
+    });
+    on('quiz-reset','click',()=>{
+      for(const rec of state.quiz){ rec.wrong=[]; rec.right=false; rec.first=false; }
+      for(let i=0;i<answers.length;i++)setText('quiz-feedback-'+i,'');
+      showQuestion(0);
+    });
+    renderQuiz();
+  }
+
+  function renderQuiz() {
+    const records=state.quiz, answers=T.quiz(state.lang), total=records.length;
+    const solved=records.filter(r=>r.right).length, first=records.filter(r=>r.first).length;
+    const q = state.q;
+    $('quiz-index').value=q;
+    $('quiz-progress').value=solved;
+    setText('quiz-progress-text',U(`${solved}問正解`,`${solved} solved`));
+    for(const section of document.querySelectorAll('#panel-quiz .theory-group'))
+      section.hidden=!section.contains($('quiz-q-'+q));
+    records.forEach((r,i)=>{
+      const box=$('quiz-q-'+i);
+      box.hidden=i!==q;
+      if(box.hidden)return;
+      box.dataset.result=r.right?'right':r.wrong.length?'wrong':'none';
+      for(let j=0;j<3;j++){
+        const wrong=r.wrong.includes(j), correct=r.right&&j===answers[i].correct;
+        const option=$('quiz-opt-'+i+'-'+j);
+        option.dataset.mark=wrong?'wrong':correct?'correct':'none';
+        option.setAttribute('aria-disabled',String(wrong||r.right));
+        option.setAttribute('aria-pressed',String(correct));
+        setText('quiz-mark-'+i+'-'+j,wrong?'×':correct?'✓':'ABC'[j]);
+        setText('quiz-note-'+i+'-'+j,wrong?U('（不正解）',' (incorrect)'):correct?U('（正解）',' (correct)'):'');
+      }
+    });
+    $('quiz-prev').disabled=q===0;
+    $('quiz-next').disabled=!records[q].right;
+    setText('quiz-next',q<total-1?U('次の問題へ →','Next question →'):solved===total?U('結果を見る','See results'):U('残りの問題へ','Unsolved questions'));
+    for(let i=1;i<=T.cardCount;i++) {
+      const num=String(i).padStart(2,'0'), link=$('theory-back-'+num);
+      link.hidden=state.quizBack?.card!==num;
+      if(!link.hidden)setText('theory-back-'+num,U(`← 問${q+1}に戻る`,`← Back to question ${q+1}`));
+    }
+    const done=solved===total;
+    setText('quiz-score', (done?U('全問正解！','All solved! '):'')+
+      U(`初回で正解：${first}問　解き直して正解：${solved-first}問`,`Correct on the first try: ${first}. After a retry: ${solved-first}.`));
+    $('quiz-reset').disabled=!records.some(r=>r.right||r.wrong.length);
+  }
+
   function shell() {
     document.documentElement.lang = state.lang;
     document.title = 'Rotary Disc Tumbler Explorer — ' + U('左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops');
@@ -484,7 +584,7 @@
           <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
       </section>
-      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():id==='count'?countPanel():id==='learn'?T.learning(state.lang):pending()}</section>`).join('')}
+      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():id==='count'?countPanel():id==='learn'?T.learning(state.lang):quizPanel()}</section>`).join('')}
       </main><footer><p>© 2026 IPUSIRON</p><div class="footer-links"><a href="https://hackinglab.online/" target="_blank" rel="noopener noreferrer">${U('ハッキング・ラボ・オンライン','Hacking Lab Online')}</a><span class="footer-separator" aria-hidden="true"></span><a href="https://github.com/ipusiron/rotary-disc-tumbler-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></div></footer>
       <dialog id="help" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">${U('使い方','Help')}</h2><button id="help-close" type="button" class="icon-button" aria-label="${U('ヘルプを閉じる','Close help')}">×</button></div>${T.help(state.lang)}</dialog>`;
     $('theme').setAttribute('aria-label', U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));
@@ -798,6 +898,7 @@
   function bind() {
     bindDiscTab();
     bindCount();
+    bindQuiz();
     for (const fig of document.querySelectorAll('.theory-svg')) D.renderLearning(fig,fig.dataset.example,state.lang);
     bindTool();
     on('language','click',()=>{pause();state.lang=state.lang==='ja'?'en':'ja';save('lang');shell();$('language').focus();});
