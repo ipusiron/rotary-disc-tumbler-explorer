@@ -115,10 +115,16 @@ for (const lang of ['ja', 'en']) {
     assert.equal(shownControls(keyPanel(page.markup())) + 2, 9);
   });
 
-  test('the four other tabs say they are in preparation (' + lang + ')', () => {
+  test('the tool tab offers two modes (' + lang + ')', () => {
     const markup = boot(lang).markup();
     assert.doesNotMatch(markup, /panel-compare|tab-compare/);
-    for (const tab of ['tool', 'count', 'learn', 'quiz']) {
+    const panel = markup.slice(markup.indexOf('<section id="panel-tool"'), markup.indexOf('<section id="panel-count"'));
+    const pick = panel.slice(0, panel.indexOf('<div id="force-panel"'));
+    assert.match(pick, /tool-tension/);
+    assert.match(panel, /force-kind/);
+    assert.ok(shownControls(pick) + 2 <= 10);
+    assert.ok(shownControls(panel.slice(panel.indexOf('<div id="force-panel"'))) + 1 <= 10);
+    for (const tab of ['count', 'learn', 'quiz']) {
       const start = markup.indexOf('<section id="panel-' + tab + '"');
       const panel = markup.slice(start, markup.indexOf('</section>', start));
       assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);

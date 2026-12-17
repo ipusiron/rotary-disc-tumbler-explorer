@@ -874,3 +874,23 @@ test('the springs of the bar: pressed in, the coils get closer; turned away, the
   const svg = draw('renderStack', { angle: 10 }), order = svg.all();
   assert.ok(order.indexOf(svg.parts('bar-spring-side')[0]) < order.indexOf(svg.parts('bar-side')[0]));
 });
+
+test('a supplied model draws the tools and leaves ordinary key views alone', () => {
+  const state = { model: C.sampleTool(C.createToolState('trap')), selected: 3 };
+  const stack = draw('renderStack',state), front = draw('renderFront',state);
+  for (const part of ['wrench','pick']) {
+    assert.equal(stack.parts(part).length,1);
+    assert.equal(front.parts(part+'-front').length,1);
+    assert.equal(draw('renderStack').parts(part).length,0);
+    assert.equal(draw('renderFront').parts(part+'-front').length,0);
+  }
+  assert.equal(front.parts('dummy-groove-front')[0].getAttribute('data-groove'),'half');
+  assert.equal(stack.parts('key-shape').length,0);
+  assert.equal(draw('renderStack').parts('key-shape').length,1);
+  assert.equal(draw('renderFront').parts('dummy-groove-front').length,0);
+  for(let i=0;i<3;i++){
+    const scene=new Node('svg');
+    D.renderForce(scene,i,'en');
+    assert.equal(scene.parts('force-'+i).length,1);
+  }
+});

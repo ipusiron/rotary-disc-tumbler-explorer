@@ -445,7 +445,55 @@
       discs: wrong.filter(function (d) { return Math.abs(room(d) - travel) < ALIGNMENT_EPSILON; }).map(function (d) { return d.index; })
     };
   }
+  // A discrete teaching model. A disc stays where it was pushed until
+  // tension is released. The two half cuts are fixed for repeatable tests.
+  const TRAPS = Object.freeze([4, 6]);
+  const TILT_AT = 3;
+  function createToolState(mode = 'all') {
+    if (!['none', 'all', 'trap'].includes(mode)) throw new RangeError('Unknown groove setting.');
+    return { mode, depths: Array(COUNT).fill(REST), tension: false, tried: false };
+  }
+
+  function sampleTool(state) {
+    const discs = sample(KEYS.B, 0, { dummy: state.mode !== 'none' }).discs.map((d, i) => {
+      const depth = state.depths[i], offset = depth - d.step;
+      if (depth !== REST) checkDepth(depth, true);
+      const trap = state.mode === 'trap' && TRAPS.includes(d.index);
+      const g = { ...d.grooves, A: d.grooves.A && !trap, half: trap };
+      const under = offset === 0 ? 'B' : offset === 1 && trap ? 'half' :
+        offset === 1 && g.A ? 'A' : offset === -1 && g.C ? 'C' : null;
+      const room = under === 'B' ? CUT_DEPTH : under === 'half' ? CUT_DEPTH / 2 : under ? DUMMY_DEPTH : 0;
+      return { ...d, depth, offset, aligned: offset === 0, under, room, grooves: g,
+        angle: offset * DEGREES_PER_STEP * sign(d.side) + 0, pose: poseAngle(d.side, depth),
+        miss: offset === 0 ? null : offset > 0 ? 'low' : 'high' };
+    });
+    const alignedCount = discs.filter(d => d.aligned).length;
+    const allAligned = alignedCount === COUNT;
+    const canTurn = state.tension && allAligned;
+    const apparent = discs.filter(d => d.aligned || d.under === 'half').length;
+    const over = discs.find(d => d.offset < 0);
+    const shallow = discs.filter(d => d.under === 'A').length;
+    const blocked = state.tried && apparent === COUNT && !allAligned;
+    const travel = Math.min(BAR_TRAVEL, BAR_GAP + Math.min(...discs.map(d => d.room)));
+    const angle = !state.tension ? 0 : state.tried ? (canTurn ? TURN : BAR_WEDGE * travel / BAR_TRAVEL) : BAR_WEDGE * BAR_GAP / BAR_TRAVEL;
+    const firstPass = state.mode !== 'none' && discs.some(d => d.offset > 1);
+    return { discs, bar: true, alignedCount, allAligned, canTurn, apparent, over, shallow,
+      tilted: alignedCount >= TILT_AT && !allAligned, blocked, angle, firstPass, open: canTurn && state.tried };
+  }
+
+  function updateTool(state, action, index) {
+    if (action === 'tension') return state.tension ? createToolState(state.mode) : { ...state, tension: true };
+    if (action === 'turn') return state.tension ? { ...state, tried: !state.tried } : state;
+    if (action !== 'push') throw new RangeError('Unknown action.');
+    if (!Number.isInteger(index) || index < 0 || index >= COUNT) throw new RangeError('Unknown disc.');
+    if (!state.tension || state.depths[index] === 0 || sampleTool(state).open) return state;
+    const depths = state.depths.slice();
+    depths[index] -= 1;
+    return { ...state, depths, tried: false };
+  }
+
   return Object.freeze({
+    createToolState, sampleTool, updateTool, TILT_AT,
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
     DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, barSection: barSection, stopAngle: stopAngle,
     PLUG_RADIUS: PLUG_RADIUS, HOUSING_RADIUS: HOUSING_RADIUS, DISC_BOTTOM: DISC_BOTTOM, CUT_WIDTH: CUT_WIDTH, CUT_HALF: CUT_HALF, CUT_DEPTH: CUT_DEPTH, DUMMY_DEPTH: DUMMY_DEPTH,
