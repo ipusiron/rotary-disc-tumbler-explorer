@@ -153,7 +153,8 @@
   function toolFeedback(m) {
     const { mode, tension, tried } = tool.mech;
     const d = m.discs[tool.selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
-    const next = m.discs.find(x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half');
+    const needsPush = x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half';
+    const next = m.discs.find(x => needsPush(x) && x.index > tool.selected + 1) || m.discs.find(needsPush);
     const go = next ? U(`次は${next.index}番です。`,`Try disc ${next.index} next.`) : U('内筒を回してみましょう。','Try turning the plug.');
     let title = m.firstPass ? U(`A溝に乗った：${m.shallow}/9枚`,`At A: ${m.shallow}/9 discs`) :
       U(`B溝にそろった：${m.apparent}/9枚`,`At B: ${m.apparent}/9 discs`);
@@ -227,7 +228,7 @@
     const next = toolFeedback(m);
     $('tool-next').disabled = !next || next.index === tool.selected + 1 || !tension || !!m.over;
     $('tool-next').dataset.index = next ? next.index - 1 : '';
-    setText('tool-next',next ? U(`${next.index}番へ`,`Go to ${next.index}`) : U('次の1枚','Next disc'));
+    setText('tool-next',next && next.index !== tool.selected+1 ? U(`${next.index}番へ`,`Go to ${next.index}`) : U('次の1枚','Next disc'));
     $('tool-push').disabled = !tension || m.open || m.discs[tool.selected].depth === 0;
     $('tool-turn').disabled = !tension;
     $('tool-tension').setAttribute('aria-pressed',String(tension));
@@ -279,6 +280,7 @@
     let drag = null;
     on('tool-stack','pointerdown',event=>{
       if (!event.isPrimary || event.button !== 0 || !event.target.closest('[data-handle]')) return;
+      event.preventDefault();
       drag = { id:event.pointerId, y:event.clientY };
       stack.setPointerCapture(event.pointerId);
     });

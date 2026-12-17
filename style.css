@@ -303,3 +303,5 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #count-status:lang(ja){min-height:6.25rem}
 }
 @media(min-width:950px){#count-status{min-height:6.25rem}}
+#tool-stack{user-select:none;-webkit-user-select:none}
+@media(max-width:359px){.tool-machine .stage{width:calc(100% + .5rem)}}

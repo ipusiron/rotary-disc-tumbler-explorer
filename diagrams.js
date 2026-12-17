@@ -251,7 +251,8 @@
     m.sample.discs.forEach(function (disc, i) {
       const x = X(disc.x);
       const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
-      const note = disc.aligned ? (en ? ' (lined up)' : '（そろっている）') : blocked ? (en ? ' (holding up the bar)' : '（バーを受け止めている）') : '';
+      const feelsSet = disc.aligned || disc.under === 'half';
+      const note = m.tool ? (feelsSet ? (en ? ' (some play)' : '（遊びあり）') : '') : disc.aligned ? (en ? ' (lined up)' : '（そろっている）') : blocked ? (en ? ' (holding up the bar)' : '（バーを受け止めている）') : '';
       const target = add(el(svg, 'g', {
         'data-disc-select': i, role: 'button', tabindex: 0, 'aria-pressed': String(i === selected),
         'aria-label': (en ? 'View disc ' + (i + 1) + ' (' + (disc.side === 'L' ? 'left' : 'right') + ') from the front' : (i + 1) + '番のディスク（' + (disc.side === 'L' ? '左' : '右') + '）を正面から見る') + note, class: 'disc-select-target'
@@ -259,8 +260,8 @@
       el(target, 'rect', { x: n(x - 25), y: S.hit[0], width: 50, height: S.hit[1] - S.hit[0], fill: 'transparent', 'pointer-events': 'all', 'data-part': 'disc-column', 'aria-hidden': 'true' });
       const sideColor = sideColors(disc.side);
       el(target, 'circle', { cx: n(x), cy: S.numberY, r: big ? S.ring + 2 : S.ring, fill: 'none', stroke: sideColor[0], 'stroke-width': 3.5, 'data-part': 'side-ring', 'data-side': disc.side });
-      el(target, 'circle', { cx: n(x), cy: S.numberY, r: numberR, fill: disc.aligned ? C.good : C.bg, stroke: blocked ? C.blocked : disc.aligned ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
-      text(target, x, S.numberY + (big ? 9 : 8), String(i + 1), { 'text-anchor': 'middle', 'font-size': big ? 27 : LABEL, 'font-weight': 700, fill: disc.aligned ? '#ffffff' : blocked ? C.blocked : C.text, 'pointer-events': 'none' });
+      el(target, 'circle', { cx: n(x), cy: S.numberY, r: numberR, fill: feelsSet ? C.good : C.bg, stroke: blocked ? C.blocked : feelsSet ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
+      text(target, x, S.numberY + (big ? 9 : 8), String(i + 1), { 'text-anchor': 'middle', 'font-size': big ? 27 : LABEL, 'font-weight': 700, fill: feelsSet ? '#ffffff' : blocked ? C.blocked : C.text, 'pointer-events': 'none' });
       text(target, x, S.sideLabel, disc.side === 'L' ? (en ? 'L' : '左') : (en ? 'R' : '右'), { 'text-anchor': 'middle', 'font-size': big ? 25 : 18, 'font-weight': 700, fill: sideColor[1], 'pointer-events': 'none', 'data-part': 'side-label', 'data-side': disc.side });
     });
     // ---- Upper: from the side, a section at the bar. Page y = guide - (model y) x sideScale.
@@ -371,19 +372,19 @@
     }
     // The key (kept between draws).
     if (m.tool) {
-      tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, angle > 0);
+      if (!m.sample.open) tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, angle > 0);
 
     } else {
-    if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
-    keyShape(svg, m.key, keyX, B.keyY, S.sx, { existing: previousKey, draggable: true, interactive: interactive, pale: true });
-    const percent = Math.round(m.insertion * 100);
-    const slider = {
-      role: 'slider', tabindex: 0, 'aria-orientation': 'horizontal', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
-      'aria-valuetext': percent === 0 ? (en ? 'Outside the lock' : '錠前の外') : percent === 100 ? (en ? 'Fully inserted' : '奥まで入った') : percent + '%',
-      'aria-label': en ? 'Key. Drag it, or use the left and right arrow keys.' : '鍵。ドラッグか、左右の矢印キーで動かす'
-    };
-    const keyGroup = svg.querySelector('[data-part="key-shape"]');
-    Object.keys(slider).forEach(function (name) { keyGroup.setAttribute(name, String(slider[name])); });
+      if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
+      keyShape(svg, m.key, keyX, B.keyY, S.sx, { existing: previousKey, draggable: true, interactive: interactive, pale: true });
+      const percent = Math.round(m.insertion * 100);
+      const slider = {
+        role: 'slider', tabindex: 0, 'aria-orientation': 'horizontal', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
+        'aria-valuetext': percent === 0 ? (en ? 'Outside the lock' : '錠前の外') : percent === 100 ? (en ? 'Fully inserted' : '奥まで入った') : percent + '%',
+        'aria-label': en ? 'Key. Drag it, or use the left and right arrow keys.' : '鍵。ドラッグか、左右の矢印キーで動かす'
+      };
+      const keyGroup = svg.querySelector('[data-part="key-shape"]');
+      Object.keys(slider).forEach(function (name) { keyGroup.setAttribute(name, String(slider[name])); });
     }
     // Where the bar lies (taken off here): straight under the middle of the key.
     if (m.bar) {
@@ -538,7 +539,10 @@
       if (m.tool) {
         const w = g[0] === 'half' ? c.CUT_WIDTH : .64;
         const h = g[0] === 'half' ? c.CUT_DEPTH / 2 : c.DUMMY_DEPTH;
-        el(discGroup, 'rect', { x: FX(p[0] - w / 2), y: FY(p[1] + h), width: s * w, height: s * h, fill: C.key, stroke: C.keyEdge, 'stroke-width': .6, 'data-part': 'dummy-groove-front', 'data-groove': g[0] });
+        const depth = disc.step + g[1];
+        const slot = [[-w/2,-.14],[-w/2,h],[w/2,h],[w/2,-.14]].map(([x,y]) =>
+          at(c.rotateAbout([x,y-c.DISC_BOTTOM],pivot,-c.poseAngle(disc.side,depth))));
+        el(discGroup,'polyline',{points:points(slot),fill:C.chamber,stroke:C.keyEdge,'stroke-width':.7,'data-part':'dummy-groove-front','data-groove':g[0]});
         return;
       }
       el(discGroup, 'circle', { cx: FX(p[0]), cy: FY(p[1]), r: 1.6, fill: colors[1], opacity: .6, 'data-part': 'dummy-groove-front', 'data-groove': g[0] });
@@ -553,7 +557,7 @@
     const start = polar(c.DISC.spring.radius, from), end = polar(c.DISC.spring.radius, to), R = n(c.DISC.spring.radius * s);
     el(moving, 'path', { d: 'M ' + at(hole).join(' ') + ' Q ' + FX(hole[0]) + ' ' + FY(start[1]) + ' ' + at(start).join(' ') + ' A ' + R + ' ' + R + ' 0 0 ' + (to > from ? 0 : 1) + ' ' + at(end).join(' '), fill: 'none', stroke: C.spring, 'stroke-width': 2.5, 'stroke-linecap': 'round', 'data-part': 'tumbler-spring' });
     // The key, cut across where this disc is. The edge this disc reads is dark.
-    if (m.tool) {
+    if (m.tool && !m.sample.open) {
       const tip = -c.sign(disc.side) * c.keyEdge(disc.depth);
       line(moving, cx, cy, FX(tip), cy, { stroke: C.keyEdge, 'stroke-width': 5, 'data-part': 'pick-front' });
       el(moving, 'circle', { cx: FX(tip), cy, r: 4, fill: C.key, stroke: C.keyEdge });
@@ -632,7 +636,7 @@
     // the plug turns.
     tag(right, 172, en ? 'Plug' : '内筒', 'label-plug', null, 'end');
     lead(right - labelWidth(en ? 'Plug' : '内筒') - 6, 164, [FX(11.7), FY(.5)], 'plug-leader');
-    if (m.tool) {
+    if (m.tool && !m.sample.open) {
       tag(right, 256, en ? 'Pick' : 'ピック', 'label-pick', null, 'end');
       lead(right - labelWidth(en ? 'Pick' : 'ピック') - 6, 248, turned(0, 0), 'pick-leader', C.keyEdge);
     }
