@@ -303,3 +303,131 @@ test('geometry of the stacked drawing: titles, frames, numbers, and the margin o
     assert.ok(box(D.STACK_VIEW.full).right - (num(r, 'x') + num(r, 'width')) >= 10);
   }
 });
+
+// A rough box for a text in the drawing (Japanese characters are square,
+// others about 0.6 of the size), and for a circle or a rect.
+const textBox = node => {
+  const size = Number(node.getAttribute('font-size')), s = node.textContent;
+  const width = [...s].reduce((w, ch) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? size : size * .6), 0);
+  const x = num(node, 'x'), anchor = node.getAttribute('text-anchor');
+  const left = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
+  return { left, right: left + width, top: num(node, 'y') - size * .85, bottom: num(node, 'y') + size * .2 };
+};
+const rectBox = node => ({ left: num(node, 'x'), right: num(node, 'x') + num(node, 'width'), top: num(node, 'y'), bottom: num(node, 'y') + num(node, 'height') });
+const circleBox = node => { const r = num(node, 'r') + Number(node.getAttribute('stroke-width') || 0) / 2; return { left: num(node, 'cx') - r, right: num(node, 'cx') + r, top: num(node, 'cy') - r, bottom: num(node, 'cy') + r }; };
+const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+const inside = (node, part) => { for (let p = node.parent; p; p = p.parent) if (p.getAttribute('data-part') === part) return true; return false; };
+
+test('no text in the side view lies on the locking bar at any angle from 0 to 90 degrees', () => {
+  const A = D.STACK.side;
+  for (const lang of ['ja', 'en']) for (const crop of [true, false]) for (const key of ['A', 'B']) {
+    for (let angle = 0; angle <= 90; angle += 2.5) {
+      if (key === 'A' && angle > 0) break;
+      const svg = draw('renderStack', { key: C.KEYS[key], angle, lang, crop, hideTurnNote: crop });
+      const bar = rectBox(svg.parts('bar-side')[0].childNodes[0]);
+      const texts = svg.all().filter(n => n.tag === 'text' && !inside(n, 'bar-side') && num(n, 'y') < A.housing[1]);
+      for (const node of texts) assert.ok(!meet(textBox(node), bar), `${lang} ${key} ${angle}°: “${node.textContent}” on the bar`);
+    }
+  }
+  // The side view has no 左・右 labels any more.
+  const svg = draw('renderStack', {});
+  assert.equal(svg.all().filter(n => n.tag === 'text' && /^(左|右)$/.test(n.textContent) && num(n, 'y') < A.housing[1]).length, 0);
+});
+
+test('the side of each disc is shown in the row of numbers: a ring in its colour and 左・右 under it, clear of everything', () => {
+  const S = D.STACK;
+  for (const lang of ['ja', 'en']) for (const crop of [true, false]) {
+    const svg = draw('renderStack', { lang, crop });
+    const labels = svg.parts('side-label'), rings = svg.parts('side-ring'), numbers = svg.parts('disc-number');
+    assert.equal(labels.length, 9); assert.equal(rings.length, 9);
+    labels.forEach((label, i) => {
+      const side = C.LOCK.sides[i];
+      assert.equal(label.getAttribute('data-side'), side);
+      assert.equal(label.textContent, lang === 'ja' ? (side === 'L' ? '左' : '右') : side);
+      assert.equal(rings[i].getAttribute('stroke'), side === 'L' ? '#4788c2' : '#e49a4b');
+      // In the column of its disc, so a press on it selects that disc.
+      assert.equal(label.parent.getAttribute('data-disc-select'), String(i));
+      assert.match(label.parent.getAttribute('aria-label'), lang === 'ja' ? new RegExp((i + 1) + '番のディスク（' + (side === 'L' ? '左' : '右') + '）') : new RegExp('disc ' + (i + 1) + ' \\(' + (side === 'L' ? 'left' : 'right') + '\\)'));
+      const box = textBox(label);
+      for (const ring of rings) assert.ok(!meet(box, circleBox(ring)), 'label ' + (i + 1) + ' on a ring');
+      for (const n of numbers) assert.ok(!meet(box, circleBox(n)));
+      for (const other of labels) if (other !== label) assert.ok(!meet(box, textBox(other)));
+      for (const part of ['housing-side', 'housing-top']) assert.ok(!meet(box, rectBox(svg.parts(part)[0])));
+      assert.ok(!meet(box, textBox(svg.parts('title-top')[0])));
+    });
+    // The rings do not touch each other or the frames.
+    rings.forEach((ring, i) => {
+      if (i) assert.ok(!meet(circleBox(ring), circleBox(rings[i - 1])));
+      for (const part of ['housing-side', 'housing-top']) assert.ok(!meet(circleBox(ring), rectBox(svg.parts(part)[0])));
+    });
+  }
+  // Step-0 discs (2 and 7) are labelled by their side too.
+  const svg = draw('renderStack', {});
+  assert.equal(svg.parts('side-label')[1].textContent, '右');
+  assert.equal(svg.parts('side-label')[6].textContent, '左');
+});
+
+// The outline of a key as drawn, in key units: (x - shoulder) / scale and
+// (y - middle of the blade) / scale, for every point of the path.
+const keyOutline = svg => {
+  const blade = svg.parts('key-blade')[0];
+  const x0 = Number(blade.getAttribute('data-origin-x')), y0 = Number(blade.getAttribute('data-center-y')), s = Number(blade.getAttribute('data-scale'));
+  const nums = blade.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+  const out = [];
+  for (let i = 0; i < nums.length; i += 2) out.push([(nums[i] - x0) / s, (nums[i + 1] - y0) / s]);
+  return out;
+};
+
+test('every key in the tool has the same shape: the view from above, the picture of the key you make, and the key buttons', () => {
+  for (const name of ['A', 'B', 'C']) {
+    const key = C.KEYS[name];
+    const top = keyOutline(draw('renderStack', { key, insertion: .3 }));
+    const preview = new Node('svg'); D.renderKey(preview, key, '', false, 'ja');
+    const icon = new Node('svg'); D.renderKey(icon, key, '', true);
+    for (const other of [keyOutline(preview), keyOutline(icon)]) {
+      assert.equal(other.length, top.length);
+      other.forEach((p, i) => { assert.ok(Math.abs(p[0] - top[i][0]) < .01 && Math.abs(p[1] - top[i][1]) < .01, name + ' point ' + i); });
+    }
+    // Both long edges carry the cuts: the upper side is the left edge, the lower side the right edge.
+    const S = D.STACK, half = S.top.keyHalf / S.sx, step = S.top.keyStep / S.sx;
+    C.POSITIONS.forEach((px, i) => {
+      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] + (half - key.left[i] * step)) < .01));
+      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] - (half - key.right[i] * step)) < .01));
+    });
+    // The icon shows the whole key, head included, without stretching.
+    assert.equal(icon.getAttribute('preserveAspectRatio'), null);
+  }
+  // The picture of the key you make names the edges as the view from above does.
+  const preview = new Node('svg'); D.renderKey(preview, C.KEYS.B, '', false, 'ja');
+  assert.equal(preview.parts('edge-name-left')[0].textContent, '↑ 上の縁＝鍵の左の縁');
+  assert.equal(preview.parts('edge-name-right')[0].textContent, '↓ 下の縁＝鍵の右の縁');
+});
+
+test('the drag hint keeps clear of the key, the frame, the title, and the note on the edges', () => {
+  const S = D.STACK;
+  // About 12px at 1280px wide, where one unit of the drawing is about 0.69px.
+  const GAP = 18;
+  for (const lang of ['ja', 'en']) for (const crop of [true, false]) {
+    const svg = draw('renderStack', { insertion: 0, hint: true, lang, crop });
+    const label = textBox(svg.parts('drag-hint-label')[0]), arrow = svg.parts('drag-hint-arrow')[0];
+    const head = svg.parts('drag-hint')[0].childNodes.find(n => n.tag === 'polygon').getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+    const box = { left: label.left, right: Math.max(...head.map(p => p[0])), top: Math.min(label.top, num(arrow, 'y1') - 8), bottom: Math.max(label.bottom, num(arrow, 'y1') + 8) };
+    // The label comes before the arrow, with a small gap.
+    assert.ok(num(arrow, 'x1') - label.right >= 6);
+    const frame = rectBox(svg.parts('housing-top')[0]);
+    assert.ok(frame.left - box.right >= GAP, lang + ' frame');
+    // The blade below the hint (from the shoulder to the tip, where it is now).
+    const blade = svg.parts('key-blade')[0], nums = blade.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+    const shoulder = Number(blade.getAttribute('data-origin-x'));
+    let top = Infinity;
+    for (let i = 0; i < nums.length; i += 2) if (nums[i] >= shoulder && nums[i] >= box.left - GAP && nums[i] <= box.right + GAP) top = Math.min(top, nums[i + 1]);
+    assert.ok(top - box.bottom >= GAP, lang + ' key ' + (top - box.bottom));
+    for (const part of ['title-top', 'edge-name-left']) {
+      const other = textBox(svg.parts(part)[0]);
+      const grown = { left: box.left - 8, right: box.right + 8, top: box.top - 8, bottom: box.bottom + 8 };
+      assert.ok(!meet(grown, other), lang + ' ' + part);
+    }
+    // Inside the narrow window as well.
+    assert.ok(box.left >= Number(D.STACK_VIEW.crop.split(' ')[0]) + 8);
+  }
+});

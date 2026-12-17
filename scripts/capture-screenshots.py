@@ -1,5 +1,6 @@
-"""Capture the key tab in five states: no key, key B all the way in, key A all the way in
-(disc 5 from the front), key B turned 90 degrees, and key A turned without the locking bar.
+"""Capture the key tab in these states: key B chosen but not yet in the lock (with the drag
+hint), key B all the way in, key A all the way in (disc 5 from the front), key B turned 90
+degrees, key A turned without the locking bar, and "Make your own key" opened.
 
 For each state it also reports how far the page scrolls sideways (0 is expected), any
 errors from the page, and problems in the layout of the drawings (frames that run past the
@@ -15,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
-STATES = ('no-key', 'key-b', 'key-a-front', 'key-b-turned', 'no-bar-key-a-turned')
+STATES = ('no-key', 'key-b', 'key-a-front', 'key-b-turned', 'no-bar-key-a-turned', 'make-key')
 
 
 def overflow(page):
@@ -40,6 +41,30 @@ GEOMETRY = """() => {
   if (hit(r.titleSide, r.side) || hit(r.titleTop, r.top) || hit(r.titleTop, r.side)) problems.push('title on a frame');
   if (hit(r.side, r.top)) problems.push('frames overlap');
   for (const n of numbers) if (hit(n, r.top) || hit(n, r.side) || hit(n, r.titleTop)) { problems.push('number on a frame or title'); break; }
+  // No text of the side view on the locking bar; the 左・右 labels under the numbers
+  // clear of the rings, the frames, and each other; the drag hint clear of the frame,
+  // the title, and the note on the edges.
+  const bar = q('[data-part=bar-side] rect');
+  if (bar) {
+    const b = box(bar), bottom = r.side.bottom;
+    for (const t of stack.querySelectorAll('text')) {
+      if (t.closest('[data-part=bar-side]')) continue;
+      const tb = box(t);
+      if (tb.top < bottom && tb.width && hit(tb, b)) problems.push('text on the bar: ' + t.textContent);
+    }
+  }
+  const labels = [...stack.querySelectorAll('[data-part=side-label]')].map(box), rings = [...stack.querySelectorAll('[data-part=side-ring]')].map(box);
+  labels.forEach((l, i) => {
+    if (rings.some(g => hit(l, g)) || numbers.some(g => hit(l, g)) || hit(l, r.side) || hit(l, r.top) || hit(l, r.titleTop)) problems.push('side label ' + (i + 1) + ' overlaps');
+    if (labels.some((o, j) => j !== i && hit(l, o))) problems.push('side labels overlap');
+  });
+  const hint = q('[data-part=drag-hint]');
+  if (hint) {
+    const h = box(hint), grow = { left: h.left - 4, right: h.right + 4, top: h.top - 4, bottom: h.bottom + 4 };
+    for (const k of ['top', 'titleTop']) if (hit(grow, r[k])) problems.push('drag hint near ' + k);
+    const note = q('[data-part=edge-name-left]');
+    if (note && hit(grow, box(note))) problems.push('drag hint near the note on the edges');
+  }
   if (front.getClientRects().length) {
     const f = box(front);
     if (f.left < s.right && f.top < s.bottom && s.top < f.bottom && f.left > s.left) {
@@ -86,10 +111,14 @@ def main():
                     widths[name] = overflow(page)
                     layout.extend(name + ': ' + p for p in page.evaluate(GEOMETRY))
                     if not args.no_images:
+                        # The sticky row of tabs would cover the top of a tall card while it scrolls.
+                        page.evaluate("document.querySelector('.tabs').style.position = 'static'")
                         card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-{index}-{name}.png'), caret='initial')
+                        page.evaluate("document.querySelector('.tabs').style.position = ''")
 
-                shot(1, STATES[0])
                 page.locator('#key-B').click()
+                expect(page.locator('[data-part=drag-hint]')).to_have_count(1)
+                shot(1, STATES[0])
                 page.locator('#key-action').click()
                 expect(panel).to_have_attribute('data-insertion', '1')
                 expect(page.locator('#alignment')).to_contain_text('9/9')
@@ -118,11 +147,17 @@ def main():
                 page.locator('#turn-action').click()
                 expect(panel).to_have_attribute('data-angle', '90')
                 shot(5, STATES[4])
+                page.locator('#turn-action').click()
+                expect(panel).to_have_attribute('data-angle', '0')
+                page.locator('#bar-on').click()
+                page.locator('#key-B').click()
+                page.locator('#key-edit summary').click()
+                expect(page.locator('#cut-0')).to_be_visible()
+                shot(7, STATES[5])
+                page.locator('#key-edit summary').click()
                 if args.mid_turn:
                     # Without reduced motion, at the slow speed: turn, then stop at about 5 degrees.
                     page.emulate_media(reduced_motion='no-preference')
-                    page.locator('#turn-action').click()
-                    expect(panel).to_have_attribute('data-angle', '0')
                     page.locator('#bar-on').click()
                     page.locator('#key-B').click()
                     page.locator('#speed').evaluate("e => { e.value = 'slow'; e.dispatchEvent(new Event('change')); }")

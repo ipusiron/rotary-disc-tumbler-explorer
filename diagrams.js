@@ -19,7 +19,7 @@
   // tip of the key; wide ones the whole key as well.
   // Both windows leave a margin right of the lock (which ends at x 1064), so
   // the frames never reach the edge of the drawing.
-  const STACK_VIEW = Object.freeze({ crop: '440 0 650 618', full: '20 0 1070 618' });
+  const STACK_VIEW = Object.freeze({ crop: '440 0 650 646', full: '20 0 1070 646' });
   const STACK = Object.freeze({
     x0: 560, sx: 3.6, end: 1064,
     side: Object.freeze({
@@ -28,13 +28,18 @@
       // plug, where the key passes), and the height of one step of offset.
       guide: 185, unit: 13, stripHalf: 72, stripW: 22, notch: 12, keyThick: 4
     }),
-    numberY: 315,
-    top: Object.freeze({ title: 362, housing: [382, 610], plug: [394, 598], keyY: 496, keyHalf: 40, keyStep: 6, discHalf: 62, discW: 14 }),
+    // The row of numbers between the two views: each circle has a ring in
+    // the colour of its side, and the side (左・右) written under it.
+    numberY: 312, ring: 20, sideLabel: 362,
+    top: Object.freeze({ title: 394, housing: [410, 638], plug: [422, 626], keyY: 524, keyHalf: 40, keyStep: 6, discHalf: 62, discW: 14 }),
     // Each disc is chosen by its whole column, from the top of the side view
     // to the bottom of the view from above.
-    hit: Object.freeze([52, 610])
+    hit: Object.freeze([52, 638])
   });
   const LABEL = 22;
+  // The drag hint left of the lock: its row (y), where the label starts, and
+  // where the arrow ends (at least 20 left of the frame at x 560).
+  const HINT = Object.freeze({ x: 452, y: 442, end: 540 });
   let titleSequence = 0;
 
   function core() { return root.RotaryCore; }
@@ -102,10 +107,16 @@
 
   // The key seen from above: the left edge on the upper side of the blade,
   // the right edge on the lower side. A deeper cut (larger depth) takes the
-  // edge further in. center: the middle of the blade; half: half its width
-  // where uncut; step: how far in one step of depth goes.
+  // edge further in. Every key in the tool (the view from above, the picture
+  // of the key you make, the small keys on the buttons) is drawn here with
+  // the same shape, only scaled: x is the shoulder, center the middle of the
+  // blade, scale the size of one unit along the key. In key units the blade
+  // is KEY_HALF each side of the middle where uncut, and one step of depth
+  // takes the edge KEY_STEP in.
   const SHOULDER = 1.35, NECK = .75;
-  function keyShape(parent, key, x, center, sx, half, step, options) {
+  const KEY_HALF = STACK.top.keyHalf / STACK.sx, KEY_STEP = STACK.top.keyStep / STACK.sx;
+  function keyShape(parent, key, x, center, scale, options) {
+    const sx = scale, half = KEY_HALF * scale, step = KEY_STEP * scale;
     const shape = options.existing || el(parent, 'g', { 'data-part': 'key-shape' });
     const part = function (tag, name, attributes) {
       const existing = shape.querySelector('[data-part="' + name + '"]');
@@ -130,7 +141,7 @@
       ' L ' + n(bowRight - corner) + ' ' + n(center - bowHalf) + ' Q ' + bowRight + ' ' + n(center - bowHalf) + ' ' + bowRight + ' ' + n(center - bowHalf + corner) +
       ' L ' + bowRight + ' ' + n(center - half * NECK) + ' L ' + xAt(-3) + ' ' + n(center - half * NECK) +
       ' L ' + xAt(-3) + ' ' + n(center - half * SHOULDER) + ' L ' + xAt(0) + ' ' + n(center - half * SHOULDER) + ' Z';
-    part('path', 'key-blade', { d: outline, fill: C.key, stroke: C.keyEdge, 'stroke-width': options.small ? 1.1 : 2, 'stroke-linejoin': 'round', 'data-tip-x': xAt(c.TIP) });
+    part('path', 'key-blade', { d: outline, fill: C.key, stroke: C.keyEdge, 'stroke-width': options.small ? 1.1 : 2, 'stroke-linejoin': 'round', 'data-tip-x': xAt(c.TIP), 'data-origin-x': n(x), 'data-center-y': n(center), 'data-scale': n(scale) });
     part('circle', 'key-bow-hole', { cx: xAt(-48), cy: n(center), r: n(7 * sx), fill: C.bg, stroke: C.keyEdge, 'stroke-width': options.small ? .8 : 1.5 });
     if (options.draggable) {
       shape.setAttribute('class', 'key-drag-target');
@@ -199,11 +210,14 @@
       const note = disc.aligned ? (en ? ' (lined up)' : '（そろっている）') : blocked ? (en ? ' (holding up the bar)' : '（バーを支えている）') : '';
       const target = add(el(svg, 'g', {
         'data-disc-select': i, role: 'button', tabindex: 0, 'aria-pressed': String(i === selected),
-        'aria-label': (en ? 'View disc ' + (i + 1) + ' from the front' : (i + 1) + '番のディスクを正面から見る') + note, class: 'disc-select-target'
+        'aria-label': (en ? 'View disc ' + (i + 1) + ' (' + (disc.side === 'L' ? 'left' : 'right') + ') from the front' : (i + 1) + '番のディスク（' + (disc.side === 'L' ? '左' : '右') + '）を正面から見る') + note, class: 'disc-select-target'
       }));
       el(target, 'rect', { x: n(x - 25), y: S.hit[0], width: 50, height: S.hit[1] - S.hit[0], fill: 'transparent', 'pointer-events': 'all', 'data-part': 'disc-column', 'aria-hidden': 'true' });
+      const sideColor = sideColors(disc.side);
+      el(target, 'circle', { cx: n(x), cy: S.numberY, r: S.ring, fill: 'none', stroke: sideColor[0], 'stroke-width': 3.5, 'data-part': 'side-ring', 'data-side': disc.side });
       el(target, 'circle', { cx: n(x), cy: S.numberY, r: 17, fill: disc.aligned ? C.good : C.bg, stroke: blocked ? C.blocked : disc.aligned ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
       text(target, x, S.numberY + 8, String(i + 1), { 'text-anchor': 'middle', 'font-size': LABEL, 'font-weight': 700, fill: disc.aligned ? '#ffffff' : blocked ? C.blocked : C.text, 'pointer-events': 'none' });
+      text(target, x, S.sideLabel, disc.side === 'L' ? (en ? 'L' : '左') : (en ? 'R' : '右'), { 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: sideColor[1], 'pointer-events': 'none', 'data-part': 'side-label', 'data-side': disc.side });
     });
     // ---- Upper: from the side.
     add(text(svg, left, A.title, en ? 'From the side (the bar and the row of cuts)' : '真横から見た図（バーと切り欠きの列）', Object.assign({ 'data-part': 'title-side' }, title)));
@@ -223,7 +237,6 @@
       const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
       const group = add(el(svg, 'g', { 'data-disc': i + 1, 'data-side': disc.side, 'data-offset': n(disc.offset), 'data-aligned': String(disc.aligned), 'data-blocked': String(blocked), 'pointer-events': 'none' }));
       if (marked && i === selected) el(group, 'rect', { x: x - 20, y: guide - half - 22, width: 40, height: 2 * half + 30, rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame' });
-      text(group, x, guide - half - 5, disc.side === 'L' ? (en ? 'L' : '左') : (en ? 'R' : '右'), { 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: colors[1] });
       const top = guide - half, bottom = guide + half;
       const at = function (offset) { return guide + sign * offset * A.unit; };
       const cut = at(disc.offset);
@@ -263,14 +276,19 @@
     add(text(svg, S.x0 + 8, B.plug[0] + 26, en ? '↑ Upper side = left edge of the key' : '↑ 上の縁＝鍵の左の縁', { 'font-size': 16, 'font-weight': 700, fill: C.leftEdge, 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
     add(text(svg, S.end - 10, B.plug[1] - 4, en ? '↓ Lower side = right edge of the key' : '↓ 下の縁＝鍵の右の縁', { 'font-size': 15, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
     if (state.hint) {
+      // The label, then the arrow, on one row well above the tip of the key
+      // and left of the lock (HINT): clear of the key, the frame, and the title.
       const hint = add(el(svg, 'g', { 'data-part': 'drag-hint', 'aria-hidden': 'true', 'pointer-events': 'none' }));
-      text(hint, 520, B.keyY - B.keyHalf - 40, en ? 'Drag' : '右へ', { 'font-size': LABEL, 'text-anchor': 'end', fill: C.selected, 'font-weight': 700 });
-      line(hint, 478, B.keyY - B.keyHalf - 32, 516, B.keyY - B.keyHalf - 32, { stroke: C.selected, 'stroke-width': 4 });
-      el(hint, 'polygon', { points: points([[516, B.keyY - B.keyHalf - 41], [516, B.keyY - B.keyHalf - 23], [534, B.keyY - B.keyHalf - 32]]), fill: C.selected });
+      const words = en ? 'Drag' : '右へ', size = 20, y = HINT.y;
+      const width = en ? words.length * size * .6 : words.length * size;
+      text(hint, HINT.x, y + size * .35, words, { 'font-size': size, fill: C.selected, 'font-weight': 700, 'data-part': 'drag-hint-label' });
+      const from = HINT.x + width + 8, to = HINT.end;
+      line(hint, from, y, to - 12, y, { stroke: C.selected, 'stroke-width': 4, 'data-part': 'drag-hint-arrow' });
+      el(hint, 'polygon', { points: points([[to - 12, y - 8], [to - 12, y + 8], [to, y]]), fill: C.selected });
     }
     // The key (kept between draws).
     if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
-    keyShape(svg, m.key, keyX, B.keyY, S.sx, B.keyHalf, B.keyStep, { existing: previousKey, draggable: true, interactive: interactive });
+    keyShape(svg, m.key, keyX, B.keyY, S.sx, { existing: previousKey, draggable: true, interactive: interactive });
     const percent = Math.round(m.insertion * 100);
     const slider = {
       role: 'slider', tabindex: 0, 'aria-orientation': 'horizontal', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
@@ -468,20 +486,24 @@
 
   // A key seen from above, small: on the key buttons (icon) and in the
   // picture of the key you make.
-  function renderKey(svg, key, title, icon) {
-    const options = { small: true };
+  // The same shape as the key in the view from above (keyShape), smaller.
+  // icon: the whole key on a key button. Otherwise the picture of the key you
+  // make, with the edges named as in the view from above.
+  function renderKey(svg, key, title, icon, lang) {
+    const options = { small: true }, en = lang === 'en';
     if (icon) {
-      reset(svg, 154, 40, title || 'Key', '');
-      svg.setAttribute('viewBox', '-18 -20 154 40');
-      svg.setAttribute('preserveAspectRatio', 'none');
+      reset(svg, 206, 58, title || 'Key', '');
+      svg.setAttribute('viewBox', '-66 -29 206 58');
       const background = svg.querySelector(':scope > rect');
-      background.setAttribute('x', '-18'); background.setAttribute('y', '-20');
-      keyShape(svg, key, 0, 0, 1, 12, 2.2, options);
+      background.setAttribute('x', '-66'); background.setAttribute('y', '-29');
+      keyShape(svg, key, 0, 0, 1, options);
       return;
     }
-    reset(svg, 208, 72, title || 'Key', '');
-    keyShape(svg, key, 68, 36, 1, 22, 3.6, options);
+    reset(svg, 214, 104, title || 'Key', '');
+    keyShape(svg, key, 68, 52, 1, options);
+    text(svg, 4, 15, en ? '↑ Upper side = left edge' : '↑ 上の縁＝鍵の左の縁', { 'font-size': 11, 'font-weight': 700, fill: C.leftEdge, 'data-part': 'edge-name-left' });
+    text(svg, 4, 99, en ? '↓ Lower side = right edge' : '↓ 下の縁＝鍵の右の縁', { 'font-size': 11, 'font-weight': 700, fill: C.rightEdge, 'data-part': 'edge-name-right' });
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));
