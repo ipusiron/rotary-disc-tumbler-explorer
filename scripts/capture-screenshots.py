@@ -86,6 +86,7 @@ def main():
     parser.add_argument('--theme', default='light', choices=['light', 'dark'])
     parser.add_argument('--browser', default='chromium', choices=['chromium', 'firefox', 'webkit'])
     parser.add_argument('--no-images', action='store_true', help='Only check; do not save the PNG files.')
+    parser.add_argument('--inset', action='store_true', help='Also capture the close-up of the front view (9-inset-turning at about 45 degrees from 1024px, 9-inset otherwise).')
     parser.add_argument('--stop', action='store_true', help='Also capture key A stopped by the bar (8-wrong-key-stop).')
     parser.add_argument('--mid-turn', action='store_true', help='Also capture the plug stopped at about 5 degrees (6-mid-turn).')
     args = parser.parse_args()
@@ -180,6 +181,31 @@ def main():
                     if not args.no_images:
                         card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-6-mid-turn.png'), caret='initial')
                     print(f'mid-turn angle {angle:.1f}')
+                if args.inset:
+                    page.emulate_media(reduced_motion='no-preference')
+                    page.locator('#speed').evaluate("e => { e.value = 'slow'; e.dispatchEvent(new Event('change')); }")
+                    if panel.get_attribute('data-angle') != '0':
+                        page.locator('#turn-action').click()
+                        expect(panel).to_have_attribute('data-angle', '0', timeout=10000)
+                    page.locator('#bar-on').click()
+                    page.locator('#key-B').click()
+                    page.locator('#key-action').click()
+                    expect(panel).to_have_attribute('data-insertion', '1', timeout=10000)
+                    if wide:
+                        page.locator('#turn-action').click()
+                        while float(panel.get_attribute('data-angle')) < 45:
+                            page.wait_for_timeout(5)
+                        page.locator('#turn-action').click()
+                        name = '9-inset-turning'
+                    else:
+                        page.locator('#view-front').click()
+                        name = '9-inset'
+                    widths[name] = overflow(page)
+                    if not args.no_images:
+                        page.evaluate("document.querySelector('.tabs').style.position = 'static'")
+                        card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-{name}.png'), caret='initial')
+                        page.evaluate("document.querySelector('.tabs').style.position = ''")
+                    print('inset at', panel.get_attribute('data-angle'), 'title', page.evaluate("(() => { const t = document.querySelector('#front [data-part=inset-title]'); return +(t.getScreenCTM().a * Number(t.getAttribute('font-size'))).toFixed(1); })()"))
                 if args.stop:
                     # Key A with the bar: the plug turns a little and holds before it springs back.
                     page.emulate_media(reduced_motion='no-preference')

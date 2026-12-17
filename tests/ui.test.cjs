@@ -295,3 +295,14 @@ test('trying a key that does not fit: the drawings get the angle where the plug 
   }
   assert.ok(stop.angle > 0 && stop.angle < 15);
 });
+
+test('a wrong key that stops on the plain rim says so', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-B'); insert(page);
+  // Place 3 uncut: disc 3 (step 4) has no dummy groove under the bar at offset -4.
+  page.listeners.get('cut-2:change')({ target: { value: '0' } });
+  insert(page);
+  click(page, 'turn-action');
+  assert.equal(data(page).angle, 0);
+  assert.equal(text(page, 'reason'), '3番のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。');
+});

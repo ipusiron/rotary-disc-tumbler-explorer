@@ -45,7 +45,7 @@
   // above the centre of the plug is its distance times cos(angle): both
   // drawings use this one function of the angle.
   const PLUG_RADIUS = 12, DISC_RADIUS = 11, CUT_DEPTH = 2, DUMMY_DEPTH = .7;
-  const BAR_SIZE = 2.9, BAR_GAP = .3, BAR_TRAVEL = BAR_GAP + CUT_DEPTH;
+  const BAR_SIZE = 2.9, BAR_GAP = .45, BAR_TRAVEL = BAR_GAP + CUT_DEPTH;
   const BAR_REST_CENTER = DISC_RADIUS + BAR_GAP + BAR_SIZE / 2;
   // Where the springs of the bar sit (their other end pushes on the bar).
   const SPRING_SEAT = 7.2;
@@ -166,14 +166,17 @@
   }
 
   // The discs with the key inserted by the fraction p (0 = outside the lock,
-  // 1 = all the way in). options: { lock, bar } (bar: whether the locking bar
-  // is fitted; true when not given).
+  // 1 = all the way in). options: { lock, bar, dummy } (bar: whether the
+  // locking bar is fitted, true when not given; dummy: whether the discs have
+  // the dummy grooves A and C, false when not given, as in "Open with a key").
   function sample(key, p, options) {
     const o = options === undefined ? {} : options;
     if (!o || typeof o !== 'object') throw new TypeError('The options must be an object.');
     if (!Number.isFinite(p) || p < 0 || p > 1) throw new RangeError('Insertion must be a finite number from 0 to 1.');
     const built = validateLock(o.lock);
     const bar = o.bar === undefined ? true : o.bar;
+    const dummy = o.dummy === undefined ? false : o.dummy;
+    if (typeof dummy !== 'boolean') throw new TypeError('Dummy must be true or false.');
     if (typeof bar !== 'boolean') throw new TypeError('The bar must be true or false.');
     const profiles = { left: edgeProfile(key, 'left'), right: edgeProfile(key, 'right') };
     // The whole key moves under the discs, which stay in place. Each disc
@@ -187,7 +190,7 @@
       const depth = reached ? depthOnProfile(profiles[edge], along) : REST;
       const offset = depth - step;
       const aligned = Math.abs(offset) < ALIGNMENT_EPSILON;
-      const g = grooves(step);
+      const g = dummy ? grooves(step) : { A: false, B: true, C: false };
       // The groove under the bar: the cut when lined up, a dummy groove one
       // step either way when the disc has it, otherwise none.
       const near = function (v) { return Math.abs(offset - v) < ALIGNMENT_EPSILON; };

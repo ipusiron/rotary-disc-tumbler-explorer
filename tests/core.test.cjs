@@ -50,7 +50,9 @@ test('key A: only disc 5 is off by +1 (bitting too low); it turns only without t
   assert.equal(m.canTurn, false);
   assert.equal(C.sample(C.KEYS.A, 1, { bar: false }).canTurn, true);
   assert.equal(m.discs[4].miss, 'low');
-  assert.equal(m.discs[4].under, 'A');
+  // Without dummy grooves (Open with a key) nothing is under the bar; with them, A is.
+  assert.equal(m.discs[4].under, null);
+  assert.equal(C.sample(C.KEYS.A, 1, { dummy: true }).discs[4].under, 'A');
   assert.equal(m.discs[4].angle, 8);
 });
 
@@ -61,7 +63,8 @@ test('key C: only disc 5 is off by -1 (bitting too high); it turns only without 
   assert.equal(m.canTurn, false);
   assert.equal(C.sample(C.KEYS.C, 1, { bar: false }).canTurn, true);
   assert.equal(m.discs[4].miss, 'high');
-  assert.equal(m.discs[4].under, 'C');
+  assert.equal(m.discs[4].under, null);
+  assert.equal(C.sample(C.KEYS.C, 1, { dummy: true }).discs[4].under, 'C');
   assert.equal(m.discs[4].angle, -8);
 });
 
@@ -98,9 +101,9 @@ test('grooves: A for steps 0 to 3, C for steps 2 to 4, B always', () => {
   // Disc 3 (step 4) has no A groove: an offset of +1 leaves no groove under the bar.
   const key = { left: [...C.KEYS.B.left], right: [...C.KEYS.B.right] };
   key.right[2] = 3;
-  assert.equal(C.sample(key, 1).discs[2].under, 'C');
+  assert.equal(C.sample(key, 1, { dummy: true }).discs[2].under, 'C');
   key.right[2] = 0;
-  assert.equal(C.sample(key, 1).discs[2].under, null);
+  assert.equal(C.sample(key, 1, { dummy: true }).discs[2].under, null);
 });
 
 test('the swing angle is offset x 8 degrees, the other way for right-hand discs', () => {
@@ -200,16 +203,18 @@ test('keys and locks are checked', () => {
 
 test('a key that does not fit stops the plug where the bar meets a rim; it never enters the cut', () => {
   for (const name of ['A', 'C']) {
+    // Open with a key: no dummy grooves, so the bar stops on the plain rim of disc 5.
     const model = C.sample(C.KEYS[name], 1);
     const stop = C.stopAngle(model);
     assert.ok(stop.angle > 0 && stop.angle < C.BAR_WEDGE / 2, name + ' ' + stop.angle);
     assert.deepEqual(stop.discs, [5]);
-    // Disc 5 has a dummy groove under the bar (A for key A, C for key C): the
-    // bar goes in by the gap and the depth of that groove, and no further.
-    assert.ok(Math.abs(stop.travel - (C.BAR_GAP + C.DUMMY_DEPTH)) < 1e-12);
-    assert.ok(stop.travel < C.BAR_TRAVEL);
+    assert.ok(Math.abs(stop.travel - C.BAR_GAP) < 1e-12);
     const at = C.barCenter(stop.angle);
-    assert.ok(Math.abs(at.bottom - (C.DISC_RADIUS - C.DUMMY_DEPTH)) < 1e-9, 'the bar rests on the bottom of the dummy groove');
+    assert.ok(Math.abs(at.bottom - C.DISC_RADIUS) < 1e-9, 'the bar rests on the rim');
+    // With dummy grooves (for later), disc 5 has one under the bar and the bar goes in that far.
+    const dummy = C.stopAngle(C.sample(C.KEYS[name], 1, { dummy: true }));
+    assert.ok(Math.abs(dummy.travel - (C.BAR_GAP + C.DUMMY_DEPTH)) < 1e-12);
+    assert.ok(dummy.travel < C.BAR_TRAVEL && dummy.angle > stop.angle);
     assert.ok(at.bottom > C.DISC_RADIUS - C.CUT_DEPTH + 1e-9, 'the bar is not in the cut');
     // Its tip is still in the groove of the housing, so the plug cannot turn on.
     assert.ok(at.radius + C.BAR_SIZE / 2 > C.PLUG_RADIUS);
@@ -227,4 +232,21 @@ test('a key that does not fit stops the plug where the bar meets a rim; it never
   assert.equal(C.stopAngle(C.sample(C.KEYS.A, 1, { bar: false })), null);
   // Once in the cuts, the tip of the bar is inside the shear line.
   assert.ok(C.barCenter(C.BAR_WEDGE).radius + C.BAR_SIZE / 2 <= C.PLUG_RADIUS);
+});
+
+test('Open with a key uses discs without dummy grooves; the option keeps them for later', () => {
+  for (const p of [0, .5, 1]) for (const name of ['A', 'B', 'C']) {
+    for (const d of C.sample(C.KEYS[name], p).discs) {
+      assert.deepEqual(d.grooves, { A: false, B: true, C: false });
+      assert.ok(d.under === 'B' || d.under === null);
+    }
+    C.sample(C.KEYS[name], p, { dummy: true }).discs.forEach(d => assert.deepEqual(d.grooves, C.grooves(d.step)));
+  }
+  // Offsets and turning do not depend on the dummy grooves.
+  for (const name of ['A', 'B', 'C']) {
+    const a = C.sample(C.KEYS[name], 1), b = C.sample(C.KEYS[name], 1, { dummy: true });
+    assert.deepEqual(a.discs.map(d => d.offset), b.discs.map(d => d.offset));
+    assert.equal(a.canTurn, b.canTurn);
+  }
+  assert.throws(() => C.sample(C.KEYS.B, 1, { dummy: 'yes' }), TypeError);
 });

@@ -109,9 +109,11 @@ test('the front view turns the plug, and the bar drops by the depth of the cut',
   assert.ok(F.outer + F.barBody + F.barTip > F.plug);
 });
 
-test('the dummy grooves follow the steps of the disc', () => {
+test('the dummy grooves follow the steps of the disc (only when they are switched on)', () => {
   for (let i = 0; i < 9; i += 1) {
-    const svg = draw('renderFront', { selected: i });
+    assert.equal(draw('renderFront', { selected: i }).parts('dummy-groove-front').length, 0);
+    assert.equal(draw('renderStack', { selected: i }).parts('dummy-groove-side').length, 0);
+    const svg = draw('renderFront', { selected: i, dummy: true });
     const names = svg.parts('dummy-groove-front').map(n => n.getAttribute('data-groove')).sort();
     const g = C.grooves(C.LOCK.steps[i]);
     assert.deepEqual(names, ['A', 'C'].filter(x => g[x]));
@@ -491,4 +493,67 @@ test('the titles of the stacked drawing start inside the narrow window', () => {
     const svg = draw('renderStack', { lang });
     for (const part of ['title-side', 'title-top']) assert.ok(textBox(svg.parts(part)[0]).left >= x + 8, part);
   }
+});
+
+test('the close-up under the front view shows the same drawing, larger, centred on the bar in the frame of the plug', () => {
+  const I = D.INSET, F = D.FACE;
+  for (const [key, angle] of [['B', 0], ['B', 10], ['B', 45], ['B', 90], ['A', 0], ['A', C.stopAngle(C.sample(C.KEYS.A, 1)).angle]]) {
+    for (const tight of [false, true]) {
+      const svg = draw('renderFront', { key: C.KEYS[key], angle, tight });
+      const use = svg.parts('inset-use')[0], scene = svg.parts('front-scene')[0];
+      assert.equal(use.getAttribute('href'), '#' + scene.getAttribute('id'));
+      // The bar, the groove, the plug, the disc, the spring, and the shear line are in the scene used again.
+      for (const part of ['bar-front', 'bar-groove-front', 'plug-front', 'disc-front', 'bar-spring-front', 'shear-line-front']) assert.equal(scene.parts(part).length, 1, part);
+      // Turned back by the angle of the plug and centred on the middle of the bar.
+      const m = use.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\) translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) /).slice(1).map(Number);
+      assert.equal(m[2], I.zoom);
+      assert.equal(m[5], -Number(angle.toFixed(3)) || 0);
+      const middle = C.DISC_RADIUS + C.BAR_GAP - C.barDrop(angle) * C.BAR_TRAVEL + C.BAR_SIZE / 2;
+      assert.ok(Math.abs(-m[4] - (F.cy - middle * F.s)) < 1e-3);
+      assert.equal(m[0], I.x + I.width / 2);
+      // At least ±1.5 units around the bar fit (the cut and both dummy grooves) and 3 units up and down.
+      assert.ok(I.width / (I.zoom * F.s) / 2 >= 1.5 + C.DEGREES_PER_STEP * Math.PI / 180 * F.outer);
+      assert.ok(I.height2 / (I.zoom * F.s) / 2 >= 3);
+      // The close-up is below every label and leader of the front view, and inside the drawing.
+      const frame = rectBox(svg.parts('inset-frame')[0]);
+      const title = textBox(svg.parts('inset-title')[0]);
+      for (const node of svg.all()) {
+        const part = node.getAttribute('data-part') || '';
+        if (node.tag === 'text' && part !== 'inset-title') assert.ok(!meet(textBox(node), frame) && !meet(textBox(node), title), part);
+        if (node.tag === 'line' && /leader/.test(part)) assert.ok(Math.max(num(node, 'y1'), num(node, 'y2')) < title.top, part);
+      }
+      const view = svg.getAttribute('viewBox').split(' ').map(Number);
+      assert.ok(frame.bottom <= view[1] + view[3] && title.top >= view[1]);
+      // Big enough to read at 320px wide (the narrow drawing is drawn at about half size).
+      if (tight) assert.ok(Number(svg.parts('inset-title')[0].getAttribute('font-size')) >= 22);
+    }
+  }
+});
+
+test('the springs of the bar: pressed in, the coils get closer; turned away, they fade with the same coil spacing', () => {
+  const A = D.STACK.side;
+  const at = angle => {
+    const svg = draw('renderStack', { angle });
+    const springs = svg.parts('bar-spring-side');
+    return springs.length ? { n: springs.length, pitch: Number(springs[0].getAttribute('data-pitch')), coils: Number(springs[0].getAttribute('data-coils')), fade: Number(springs[0].getAttribute('opacity')) } : null;
+  };
+  const rest = at(0), pressed = at(C.BAR_WEDGE), turned = at(60);
+  assert.equal(rest.n, 2);
+  assert.equal(rest.coils, D.SPRING_COILS);
+  assert.equal(rest.fade, 1);
+  // The wedge presses the bar in: the same coils, closer together.
+  assert.ok(pressed.pitch < rest.pitch);
+  assert.equal(pressed.coils, Math.round(D.SPRING_COILS * Math.cos(C.BAR_WEDGE * Math.PI / 180)));
+  // Turning: the spacing stays, fewer coils show, and the springs fade.
+  assert.equal(turned.pitch, pressed.pitch);
+  assert.ok(turned.coils < pressed.coils && turned.fade < pressed.fade);
+  for (let angle = C.BAR_WEDGE; angle < 90; angle += 5) { const s = at(angle); if (s) assert.equal(s.pitch, pressed.pitch); }
+  assert.equal(at(90), null);
+  // The front view: one spring that turns with the plug; its coils get closer only while the bar is pressed in.
+  const len = angle => Number(draw('renderFront', { angle }).parts('bar-spring-front')[0].getAttribute('data-length'));
+  assert.ok(len(C.BAR_WEDGE) < len(0));
+  assert.equal(len(45), len(C.BAR_WEDGE));
+  // Drawn behind the bar.
+  const svg = draw('renderStack', { angle: 10 }), order = svg.all();
+  assert.ok(order.indexOf(svg.parts('bar-spring-side')[0]) < order.indexOf(svg.parts('bar-side')[0]));
 });
