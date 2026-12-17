@@ -33,7 +33,7 @@
       guide: 160, stripW: 20, spacerW: 8, keyThick: 6.375
     }),
     // The row of numbers between the two views: each circle has a ring in
-    // the colour of its side, and the side (左・右) written under it.
+    // the color of its side, and the side (左・右) written under it.
     numberY: 312, ring: 20, sideLabel: 366,
     // From the bar side: one model unit across the key is unit px.
     // The title sits between the side labels of the row of numbers and the
@@ -45,8 +45,13 @@
     hit: Object.freeze([52, 656])
   });
   const LABEL = 22;
-  // How many coils a bar spring is drawn with (when seen straight on).
-  const SPRING_COILS = 6;
+  // How many coils a bar spring is drawn with (when seen straight on), and
+  // half its width in px. The two springs stand at the ends of the bar,
+  // before the first disc and after the last, where nothing else is drawn
+  // between the key and the bar: SPRING_END units along the key out from
+  // the disc at each end, which leaves them inside the span of the bar and
+  // clear of the strip of the disc in the side view.
+  const SPRING_COILS = 6, SPRING_HALF = 6, SPRING_END = 5.5;
   // The drag hint left of the lock: its row (y), where the label starts, and
   // where the arrow ends (at least 20 left of the frame at x 560).
   const HINT = Object.freeze({ x: 458, y: 452, end: 540 });
@@ -289,14 +294,18 @@
       const x = X(disc.x), colors = sideColors(disc.side);
       const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
       const group = add(el(svg, 'g', { 'data-disc': i + 1, 'data-side': disc.side, 'data-offset': n(disc.offset), 'data-aligned': String(disc.aligned), 'data-blocked': String(blocked), 'pointer-events': 'none' }));
-      if (marked && i === selected) el(group, 'rect', { x: x - 20, y: n(headTop - 9), width: 40, height: n(armBottom + 10 - (headTop - 9)), rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame' });
+      // The frame of the chosen disc ends a little above the lower end of
+      // the arm, so that it never lies on the bar (whose inner face rises
+      // to the lower edges of the discs when a key that does not fit is tried).
+      if (marked && i === selected) el(group, 'rect', { x: x - 20, y: n(headTop - 9), width: 40, height: n(armBottom - 2 - (headTop - 9)), rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame' });
       // The head (on the rod) and the lower arm (over the bar), cut at the bar.
       el(group, 'rect', { x: x - w, y: n(headTop), width: A.stripW, height: n(headBottom - headTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-head' });
       el(group, 'rect', { x: x - w, y: n(armTop), width: A.stripW, height: n(armBottom - armTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-arm' });
       // The cut: a gap at the lower end of the arm, only when it is over the bar.
       if (disc.aligned) el(group, 'rect', { x: x - w, y: n(cutTop), width: A.stripW, height: n(armBottom - cutTop), fill: C.chamber, 'data-part': 'disc-cut' });
       if (disc.aligned) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
-      if (blocked) crossBadge(group, x + w + 9, (cutTop + armBottom) / 2, 9, 'blocking-mark');
+      // The mark of a disc that holds up the bar, beside the lower end of its arm, above the bar.
+      if (blocked) crossBadge(group, x + w + 9, cutTop - 3, 9, 'blocking-mark');
     });
     // The line of the cuts, through the middle of the gaps.
     if (m.bar) add(line(svg, spanX, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), spanX + spanW, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), { stroke: C.bar, 'stroke-width': 2, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'data-part': 'bar-line' }));
@@ -308,9 +317,9 @@
       const drop = barDrop(m, angle), a = angle * Math.PI / 180, cos = Math.cos(a);
       const radius = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL, height = radius * cos;
       const middle = A.guide + height * sideScale, size = barSize * sideScale;
-      // The two springs between the discs and the bar (about a quarter and
-      // three quarters along the bar), between discs. Seen from the side
-      // they turn with the plug, like the bar.
+      // The two springs between the seat and the bar, at the ends of the
+      // bar (before disc 1 and after disc 9), where they hide no disc and
+      // no spacer. Seen from the side they turn with the plug, like the bar.
       // Two separate things show on them. Pressed in by the bar (the first
       // BAR_WEDGE degrees), a spring is shorter with the same number of
       // coils, so its coils are closer. Turning away with the plug, it is
@@ -319,14 +328,16 @@
       const seat = A.guide + c.SPRING_SEAT * cos * sideScale, face = A.guide + (radius - barSize / 2) * cos * sideScale;
       const length = radius - barSize / 2 - c.SPRING_SEAT, coils = Math.max(1, Math.round(SPRING_COILS * cos));
       const pitch = length / SPRING_COILS, fade = Math.max(0, Math.min(1, (cos - .05) / .95));
-      if (fade > 0) [(c.POSITIONS[1] + c.POSITIONS[2]) / 2, (c.POSITIONS[6] + c.POSITIONS[7]) / 2].forEach(function (px) {
+      if (fade > 0) [c.POSITIONS[0] - SPRING_END, c.POSITIONS[c.COUNT - 1] + SPRING_END].forEach(function (px) {
         const x = X(px), g = add(el(svg, 'g', { 'data-part': 'bar-spring-side', 'data-length': n(length), 'data-pitch': n(pitch), 'data-coils': coils, opacity: n(fade), 'pointer-events': 'none' }));
-        line(g, x - 8, seat, x + 8, seat, { stroke: C.spring, 'stroke-width': 3, 'stroke-linecap': 'round' });
-        zigzag(g, x, face, seat, 6, { stroke: C.spring }, coils);
+        line(g, x - SPRING_HALF, seat, x + SPRING_HALF, seat, { stroke: C.spring, 'stroke-width': 3, 'stroke-linecap': 'round' });
+        zigzag(g, x, face, seat, SPRING_HALF, { stroke: C.spring }, coils);
       });
       const bar = add(el(svg, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'data-height': n(height), 'pointer-events': 'none' }));
       el(bar, 'rect', { x: n(spanX), y: n(middle - size / 2), width: n(spanW), height: n(size), rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: angle > 0 ? .92 : 1 });
-      text(bar, X(8), middle + 5.5, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': 15, 'font-weight': 700, fill: '#ffffff' });
+      // The name inside the bar (BAR_SIZE x sideScale = 32 px tall): larger on narrow screens, like the other texts.
+      const barFont = big ? 24 : 17;
+      text(bar, X(8), middle + barFont * .36, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': barFont, 'font-weight': 700, fill: '#ffffff', 'data-part': 'bar-name' });
     }
     // ---- Lower: from the bar side (from below, the bar taken off). Page y
     // = keyY - (model x) x unit: the right edge of the key is up on the page.
@@ -346,7 +357,7 @@
       // The label, then the arrow, on one row well above the tip of the key
       // and left of the lock (HINT): clear of the key, the frame, and the title.
       const hint = add(el(svg, 'g', { 'data-part': 'drag-hint', 'aria-hidden': 'true', 'pointer-events': 'none' }));
-      const words = en ? 'Drag' : '右へ', size = 20, y = HINT.y;
+      const words = en ? 'Drag' : '右へ', size = big ? 24 : 20, y = HINT.y;
       const width = en ? words.length * size * .6 : words.length * size;
       text(hint, HINT.x, y + size * .35, words, { 'font-size': size, fill: C.selected, 'font-weight': 700, 'data-part': 'drag-hint-label' });
       const from = HINT.x + width + 8, to = HINT.end;
@@ -406,14 +417,16 @@
         line(g, x1, edgeAt(fit), x1, edgeAt(own), { stroke: C.blocked, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
         line(g, x2, edgeAt(fit), x2, edgeAt(own), { stroke: C.blocked, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
         const words = en ? (i + 1) + ': ' + (low ? 'lower' : 'higher') : (i + 1) + '番：' + (low ? '低い' : '高い');
-        text(g, x, B.plug[1] - 6, words, { 'text-anchor': 'middle', 'font-size': big ? 22 : 17, 'font-weight': 700, fill: C.blocked, stroke: '#ffffff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'data-part': 'cut-mark-label' });
+        text(g, x, B.plug[1] - 6, words, { 'text-anchor': 'middle', 'font-size': big ? 26 : 17, 'font-weight': 700, fill: C.blocked, stroke: '#ffffff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'data-part': 'cut-mark-label' });
       });
     }
     if (angle > 0 && !state.hideTurnNote) {
-      // In the empty space left of the lock, in the side view.
+      // In the empty space left of the lock, in the side view: under the
+      // title and above the bow of the key (whose top is at guide - 1.6 x
+      // keyThick = 150), so that no row lies on the key.
       const note = el(svg, 'g', { 'pointer-events': 'none', 'data-part': 'turn-note' });
       (en ? ['The bar turns with the plug; here it is', 'drawn at the height seen from the side.', 'See the front view for the turn.'] : ['バーは内筒と一緒に回ります。', 'この図では、横から見た高さで描いています。', '回る様子は正面から見た図で見てください。']).forEach(function (row, i) {
-        text(note, 40, 112 + i * 26, row, { 'font-size': 18, 'font-weight': i < 2 ? 400 : 700, fill: C.text });
+        text(note, 40, 62 + i * 26, row, { 'font-size': 18, 'font-weight': i < 2 ? 400 : 700, fill: C.text });
       });
     }
   }
@@ -548,11 +561,22 @@
     };
     const tag = function (x, y, content, part, fill, anchor) { text(svg, x, y, content, Object.assign({ 'font-size': labelSize, fill: fill || C.text, 'data-part': part }, anchor ? { 'text-anchor': anchor } : {})); };
     const lead = function (x1, y1, to, part, stroke) { line(svg, x1, y1, to[0], to[1], { stroke: stroke || C.stroke, 'stroke-width': 1.4, 'data-part': part }); };
-    const springName = en ? 'Tumbler spring' : 'タンブラーバネ';
-    tag(16, 66, springName, 'label-spring');
-    // To the middle of the arc of the spring along the wall.
-    const springMid = polar(c.DISC.spring.radius, (from + to) / 2);
-    lead(20 + labelWidth(springName), 58, turned(springMid[0], springMid[1]), 'spring-leader');
+    // The tumbler spring runs along the wall on the side of the back of the
+    // disc, and the pivot rod is on the other side: for a left disc the
+    // spring is at the left and the rod at the right, for a right disc the
+    // other way round. Their two labels take the side of their part, so
+    // that the two leaders stay short and never cross: one at the top left;
+    // on the right, the rod's under the housing's, or the spring's (longer)
+    // above it, where the housing is narrower.
+    const springName = en ? 'Tumbler spring' : 'タンブラーバネ', rodName = en ? 'Pivot rod' : '回転軸';
+    const upperLeft = function (name, part) { tag(16, 66, name, part); return [20 + labelWidth(name), 58]; };
+    const atRight = function (y, name, part) { tag(484, y, name, part, null, 'end'); return [484 - labelWidth(name) - 6, y - 8]; };
+    const springFrom = disc.side === 'L' ? upperLeft(springName, 'label-spring') : atRight(60, springName, 'label-spring');
+    // To the bend of the spring, where it meets the wall of the plug near the top.
+    const springBend = polar(c.DISC.spring.radius, from);
+    lead(springFrom[0], springFrom[1], turned(springBend[0], springBend[1]), 'spring-leader');
+    const rodFrom = disc.side === 'L' ? atRight(116, rodName, 'label-rod') : upperLeft(rodName, 'label-rod');
+    lead(rodFrom[0], rodFrom[1], turned(pivot[0], pivot[1] + c.DISC.rod), 'rod-leader');
     const shear = en ? 'Shear line' : 'シアライン';
     tag(16, 104, shear, 'label-shear', C.shear);
     lead(20 + labelWidth(shear), 98, [FX(-8.6), FY(8.4)], 'shear-leader', C.shear);
@@ -568,13 +592,17 @@
       lead(20 + labelWidth(name), 364, turned(barPoint[0], barPoint[1]), 'bar-leader', C.barEdge);
     }
     const right = 484;
+    // The leader of the housing ends high on the ring (at about 56 degrees),
+    // above the leader of the pivot rod or the spring below it, so that the
+    // two never cross.
     tag(right, 88, en ? 'Housing' : '外筒', 'label-housing', null, 'end');
-    lead(right - labelWidth(en ? 'Housing' : '外筒') - 6, 80, [FX(13.2), FY(10.4)], 'housing-leader');
-    const rodName = en ? 'Pivot rod' : '回転軸';
-    tag(right, 116, rodName, 'label-rod', null, 'end');
-    lead(right - labelWidth(rodName) - 6, 108, turned(pivot[0], pivot[1] + c.DISC.rod), 'rod-leader');
+    lead(right - labelWidth(en ? 'Housing' : '外筒') - 6, 80, [FX(9.4), FY(13.9)], 'housing-leader');
+    // The plug is a ring all round: its leader ends at a fixed point of the
+    // ring (a little above the line of the key, so that it stays above the
+    // leader of the key), and does not sweep across the other leaders while
+    // the plug turns.
     tag(right, 172, en ? 'Plug' : '内筒', 'label-plug', null, 'end');
-    lead(right - labelWidth(en ? 'Plug' : '内筒') - 6, 164, turned(11.6, -1.5), 'plug-leader');
+    lead(right - labelWidth(en ? 'Plug' : '内筒') - 6, 164, [FX(11.7), FY(.5)], 'plug-leader');
     if (along >= 0 && along <= c.TIP) {
       tag(right, 256, en ? 'Key' : '鍵', 'label-key', null, 'end');
       lead(right - labelWidth(en ? 'Key' : '鍵') - 6, 248, turned(2.5, 0), 'key-leader', C.keyEdge);
@@ -582,15 +610,17 @@
     const pinName = en ? 'Backup pin' : 'バックアップピン';
     tag(right, 384, pinName, 'label-pin', null, 'end');
     lead(right - labelWidth(pinName) - 6, 376, turned(c.DISC.pin.at[0] + c.DISC.pin.r, c.DISC.pin.at[1]), 'pin-leader');
-    // The swing of the disc from its far end, small, in the lower left.
-    text(svg, 16, 398, swingWords(swing, en), { 'font-size': 18, fill: C.muted, 'data-part': 'swing-angle' });
-    if (!tight) text(svg, 250, 428, en ? 'Disc ' + (selected + 1) + ', seen from the key side' : (selected + 1) + '番のディスクの所を、鍵を入れる側から見た図', { 'font-size': 20, 'text-anchor': 'middle', fill: C.muted, 'data-part': 'front-caption' });
+    // The swing of the disc from its far end, in the lower left, as large as
+    // the labels, on its own row under the labels of the bar and the pin
+    // (whose English words reach far across); then the caption.
+    text(svg, 16, tight ? 412 : 408, swingWords(swing, en), { 'font-size': labelSize, fill: C.muted, 'data-part': 'swing-angle' });
+    if (!tight) text(svg, 250, 436, en ? 'Disc ' + (selected + 1) + ', seen from the key side' : (selected + 1) + '番のディスクの所を、鍵を入れる側から見た図', { 'font-size': 20, 'text-anchor': 'middle', fill: C.muted, 'data-part': 'front-caption' });
     // The close-up: the same drawing (the group above, used again), INSET.zoom
-    // times larger, centred on the bar at the bottom and turned back with the
+    // times larger, centered on the bar at the bottom and turned back with the
     // plug, so the bar stays in the middle and the housing and its groove
     // move away as the plug turns.
     const middle = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL;
-    // Centred a little (INSET.below) toward the disc from the middle of the
+    // Centered a little (INSET.below) toward the disc from the middle of the
     // bar, so the lower edge of the disc and the bottom of its cut are in the
     // close-up as well as the groove under the bar.
     const P = [cx, FY(-middle + INSET.below)], I = INSET, icx = I.x + I.width / 2, icy = I.y + I.height2 / 2;

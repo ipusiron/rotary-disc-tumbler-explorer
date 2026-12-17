@@ -206,9 +206,9 @@ test('keys and locks are checked', () => {
   assert.ok(Object.isFrozen(C.KEYS.B.left) && Object.isFrozen(C.LOCK.steps) && Object.isFrozen(C.POSITIONS));
 });
 
-test('a key that does not fit stops the plug where the bar meets a rim; it never enters the cut', () => {
+test('a key that does not fit stops the plug where the bar meets the lower edge of a disc; it never enters the cut', () => {
   for (const name of ['A', 'C']) {
-    // Open with a key: no dummy grooves, so the bar stops on the plain rim of disc 5.
+    // Open with a key: no dummy grooves, so the bar stops on the plain lower edge of disc 5.
     const model = C.sample(C.KEYS[name], 1);
     const stop = C.stopAngle(model);
     assert.ok(stop.angle > 0 && stop.angle < C.BAR_WEDGE / 2, name + ' ' + stop.angle);
@@ -311,9 +311,11 @@ test('the cut of each disc comes straight over the bar at depth == step, and mov
   }
 });
 
-test('in every pose from 0 to 15 degrees the disc stays inside the plug, clear of the backup pin, and over the face of the bar', () => {
+test('in every pose from 0 to 15 degrees (half a degree at a time) the disc stays inside the plug, clear of the backup pin, and over the face of the bar', () => {
   let maxRadius = 0, pinRoom = Infinity, lowest = Infinity;
-  for (const side of ['L', 'R']) for (let step = 0; step <= 4; step += 1) for (let depth = 0; depth <= C.REST; depth += .5) {
+  // A depth of 1/6 is half a degree of pose.
+  for (const side of ['L', 'R']) for (let step = 0; step <= 4; step += 1) for (let k = 0; k <= 6 * C.REST; k += 1) {
+    const depth = k / 6;
     const pose = C.discPose(side, step, depth);
     assert.ok(area(pose.points) > 0, 'counterclockwise');
     for (const p of alongSides(pose.points)) {
@@ -366,16 +368,28 @@ test('the edge of the key meets the face the disc reads, and the swing from the 
     assert.deepEqual([0, 1, 2, 3, 4, 5].map(d => C.poseAngle(side, d)), [0, 3, 6, 9, 12, 15].map(v => v * s + 0));
     for (let d = 0; d <= 4; d += 1) {
       assert.ok(near(C.swingAngle(side, d), C.poseAngle(side, d) - C.poseAngle(side, C.REST)));
-      // Where the face the key pushes crosses the height of the key, in the pose of this depth.
-      const pose = C.discPose(side, 0, d), i = pose.parts.indexOf('push'), a = pose.points[i], b = pose.points[(i + 1) % pose.points.length];
-      const x = a[0] + (b[0] - a[0]) * (0 - a[1]) / (b[1] - a[1]);
+      // Where the inside of the back crosses the height of the key (y = 0) in the pose of this
+      // depth: of the sides of the outline that cross y = 0 on the side of the back, the one
+      // nearest the middle. At depths 0 to 2 it is the face the key pushes; at 3 and 4 that
+      // face has turned below the key, and the side above it crosses.
+      const pose = C.discPose(side, 0, d), n = pose.points.length;
+      let x = null, crossed = null;
+      for (let i = 0; i < n; i += 1) {
+        const a = pose.points[i], b = pose.points[(i + 1) % n];
+        if ((a[1] <= 0) === (b[1] <= 0)) continue;
+        const at = a[0] + (b[0] - a[0]) * (0 - a[1]) / (b[1] - a[1]);
+        if (Math.sign(at) === -s && (x === null || Math.abs(at) < Math.abs(x))) { x = at; crossed = pose.parts[i]; }
+      }
+      assert.equal(crossed, d <= 2 ? 'push' : 'inner', side + ' ' + d);
       const edge = C.keyEdgeX(side, d);
       assert.ok(Math.sign(edge) === -s && Math.sign(x) === -s);
       // The key never reaches into the disc: its edge is at the face (depth 0) or a little short of
-      // it, since the face tilts as the disc turns and the step of the key follows the middle of
-      // the face (0.08 to 0.38 short at the height of the key for depths 1 to 4).
+      // it, since the face tilts as the disc turns and the step of the key (KEY.step) follows the
+      // middle of the face, which sinks below the key as the disc turns: 0.08, 0.17, 0.23, and 0.24
+      // short of the outline at the height of the key for depths 1 to 4.
       const gap = Math.abs(x) - Math.abs(edge);
-      assert.ok(gap >= -.05 && gap <= .4, side + ' ' + d + ' ' + gap);
+      assert.ok(gap >= -.05 && gap <= .25, side + ' ' + d + ' ' + gap);
+      assert.ok(Math.abs(gap - [.02, .083, .165, .23, .244][d]) < .005, side + ' ' + d + ' ' + gap);
       if (d === 0) assert.ok(Math.abs(gap) < .05);
     }
     assert.equal(C.keyEdgeX(side, C.REST), null);

@@ -61,6 +61,7 @@ input[type=range]{width:100%;min-height:44px;margin:0;accent-color:var(--accent)
 .legend .shear::before{width:16px;height:0;border:0;border-top:2px dashed #7753a3;border-radius:0;vertical-align:middle}
 .legend .aligned-mark::before{background:#087767;border-color:#087767;border-radius:50%}
 .legend .blocked-mark::before{content:"\00d7";background:#a94025;border-color:#a94025;border-radius:50%;color:#fff;font-size:11px;font-weight:700;line-height:12px;text-align:center;vertical-align:text-bottom}
+.legend .cut-mark::before{background:none;border:2px solid #c21d7d;border-radius:2px}
 :root[data-theme="dark"] .legend span::before{box-shadow:0 0 0 2px #fff;margin-left:2px}
 :root[data-theme="dark"] .legend .shear::before{background:#fff}
 details{border-top:1px solid var(--border);padding-top:.6rem}
@@ -91,8 +92,10 @@ dialog::backdrop{background:#081820a6}
 @media(hover:hover){button:not(:disabled):not([aria-disabled=true]):not([aria-pressed=true]):not([aria-selected=true]):not([role=radio][aria-checked=true]):not(.primary):hover{background:var(--soft)}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .guide{font-size:.875rem;line-height:1.45}
+/* A range of numbers (1〜4) is never broken after the wave dash. */
+.nowrap{white-space:nowrap}
 .flow{padding:.5rem;gap:.4rem}
-/* The stacked views (side above, from above below) are 640 by 664 on narrow screens. */
+/* The stacked views (the side view above, the view from the bar side below) are 640 by 664 on narrow screens. */
 .stage{position:relative;aspect-ratio:640/664;border:1px solid var(--border);border-radius:10px;background:#fff;overflow:hidden;--focus:#005eae}
 .stage svg{position:absolute;inset:0;width:100%;height:100%}
 /* Below 1024px one view at a time. */

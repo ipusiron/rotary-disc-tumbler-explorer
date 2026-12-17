@@ -37,10 +37,10 @@
     return Math.max(0, Math.min(1, angle / BAR_WEDGE));
   }
   // Seen from the key side, in units where the plug has radius PLUG_RADIUS
-  // and the housing HOUSING_RADIUS (x right, y up, the centre of the plug at
-  // the origin). The locking bar lies straight below the plug's centre, in a
+  // and the housing HOUSING_RADIUS (x right, y up, the center of the plug at
+  // the origin). The locking bar lies straight below the plug's center, in a
   // slot of the plug's wall, and the discs hang over it: the lower edge of a
-  // disc over the bar is DISC_BOTTOM from the centre. The cut in the lower
+  // disc over the bar is DISC_BOTTOM from the center. The cut in the lower
   // arm of a disc is CUT_WIDTH wide and CUT_DEPTH deep; a dummy groove
   // DUMMY_DEPTH (not drawn in "Open with a key").
   const PLUG_RADIUS = 12, HOUSING_RADIUS = 18;
@@ -48,7 +48,7 @@
   // The bar (seen end-on): a neck BAR_NECK high and 2 x BAR_NECK_HALF wide on
   // its inner side, which goes into the cuts; a body 2 x BAR_HALF wide; and
   // a pointed tip BAR_TIP long that rests in the groove of the housing. At
-  // rest two coil springs (seated SPRING_SEAT from the centre, between the
+  // rest two coil springs (seated SPRING_SEAT from the center, between the
   // seat and the inner face of the bar) push it outward, its inner face
   // BAR_GAP outside the lower edges of the discs and its tip across the
   // shear line. While the plug turns it is pressed inward by BAR_TRAVEL,
@@ -58,7 +58,7 @@
   const BAR_REST_CENTER = DISC_BOTTOM + BAR_GAP + BAR_SIZE / 2;
   const SLOT_HALF = 1.1, SPRING_SEAT = 6.2;
   // The bar turns with the plug, so seen from the side the height of its
-  // middle from the centre of the plug is its distance times cos(angle):
+  // middle from the center of the plug is its distance times cos(angle):
   // both drawings use this one function of the angle.
   function barCenter(angle) {
     const r = BAR_REST_CENTER - barDrop(angle) * BAR_TRAVEL, a = angle * Math.PI / 180;
@@ -147,7 +147,7 @@
     return side === 'L' ? 1 : -1;
   }
   function pivotOf(side) { return [PIVOT[0] * sign(side) + 0, PIVOT[1]]; }
-  // Turned about a centre, counterclockwise by degrees.
+  // Turned about a center, counterclockwise by degrees.
   function rotateAbout(p, center, degrees) {
     const a = degrees * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = p[0] - center[0], dy = p[1] - center[1];
     return [center[0] + dx * c - dy * s, center[1] + dx * s + dy * c];

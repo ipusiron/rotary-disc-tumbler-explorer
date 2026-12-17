@@ -236,11 +236,57 @@ test('four discs with spacers, two rods, the pin, and the bar below: the key tha
   assert.ok(all.indexOf(above.parts('stack-bar')[0]) < all.indexOf(above.parts('stack-disc')[0]));
 });
 
+test('the long parts of the four discs are drawn without seams: a cap only at a real end, steps on the key, a see-through bar, and faint spacers', () => {
+  // A piece keeps a cap only at an end of the part.
+  const section = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  assert.equal(V.piece(section, -3, -1, [0, 0, 0], 'bar', [-3, 3]).caps.map(c => c.normal[2]).join(), '-1');
+  assert.equal(V.piece(section, -1, 1, [0, 0, 0], 'bar', [-3, 3]).caps.length, 0);
+  assert.equal(V.piece(section, 1, 3, [0, 0, 0], 'bar', [-3, 3]).caps.map(c => c.normal[2]).join(), '1');
+  // A step of the key: the wider section owns the face, which faces the narrower one.
+  const wide = [[-4.4, -.75], [4.4, -.75], [4.4, .75], [-4.4, .75]], cut = [[-3.44, -.75], [4.4, -.75], [4.4, .75], [-3.44, .75]];
+  const steps = V.stepFaces(wide, cut, 2, [0, 0, 0], 'key');
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].normal.join(), '0,0,1');
+  assert.equal(steps[0].points.map(p => p[0] + ':' + p[2]).join(), '-4.4:2,-3.44:2,-3.44:2,-4.4:2');
+  assert.equal(V.stepFaces(cut, wide, 2, [0, 0, 0], 'key')[0].normal.join(), '0,0,-1');
+  assert.equal(V.stepFaces(wide, wide, 2, [0, 0, 0], 'key').length, 0);
+  assert.equal(V.stepFaces(wide, [[-5, -.75], [5, -.75], [5, .75], [-5, .75]], 2, [0, 0, 0], 'key').length, 2);
+  for (const key of ['fit', 'wrong']) for (const q of [V.STACK_START, V.view(-58, 30), V.turn(V.STACK_START, [0, 1, 0], 180), V.PRESETS.oblique]) {
+    const svg = draw('renderStack', { q, key, lang: 'ja' });
+    // The bar, each rod, and the pin end twice at most (only the end that faces the viewer is drawn).
+    assert.ok(svg.parts('cap-bar').length <= 1, 'bar caps ' + svg.parts('cap-bar').length);
+    assert.ok(svg.parts('cap-rod').length <= 2, 'rod caps');
+    assert.ok(svg.parts('cap-pin').length <= 1, 'pin caps');
+    // The key: its tip, its bow, and the steps at its cuts (five changes of section, seven faces), one side of each at most.
+    assert.ok(svg.parts('cap-key').length <= 9, 'key caps ' + svg.parts('cap-key').length);
+    for (const cap of svg.parts('cap-bar')) assert.equal(cap.getAttribute('stroke'), '#0a4f4c');
+    // The bar is see-through, walls and all; the spacers are faint; the discs and the key are not.
+    assert.equal(V.BAR_OPACITY, .5);
+    assert.equal(V.SPACER_OPACITY, .35);
+    for (const f of svg.partsLike('wall-bar').concat(svg.parts('cap-bar'))) assert.equal(f.getAttribute('fill-opacity'), '0.5', f.getAttribute('data-part'));
+    for (const f of svg.partsLike('wall-bar')) assert.equal(f.getAttribute('stroke-opacity'), '0.5');
+    for (const f of svg.partsLike('wall-spacer').concat(svg.parts('cap-spacer'))) assert.equal(f.getAttribute('fill-opacity'), '0.35');
+    for (const f of svg.partsLike('wall-face').concat(svg.parts('cap-face'), svg.partsLike('wall-key'), svg.parts('cap-key'))) assert.equal(f.getAttribute('fill-opacity'), null, f.getAttribute('data-part'));
+    assert.ok(svg.partsLike('wall-bar').length > 0 && svg.partsLike('wall-spacer').length > 0);
+    // The bar is one piece: drawn once, before the slabs or after them all.
+    assert.equal(svg.parts('stack-bar').length, 1);
+    // The cut of every disc is outlined in the color that marks a part (on its face and on its walls).
+    assert.equal(V.CUT_OUTLINE.color, '#c21d7d');
+    const outlines = svg.parts('outline-cut');
+    assert.ok(outlines.length >= 1 && outlines.length <= 8, 'outlines ' + outlines.length);
+    for (const o of outlines) assert.equal(o.getAttribute('stroke'), '#c21d7d');
+    for (const w of svg.parts('wall-cut')) assert.equal(w.getAttribute('stroke'), '#c21d7d');
+    assert.ok(svg.parts('wall-cut').length > 0);
+  }
+  // From the start every disc shows its face toward the entrance, with its cut outlined on it.
+  assert.equal(draw('renderStack', { q: V.STACK_START, key: 'fit', lang: 'ja' }).parts('outline-cut').length, 4);
+});
+
 test('the plate: the walls of a hole face into it, and a cap with holes is one even-odd path', () => {
   const solid = V.plate(C.discShape('L', 0), -.5, .5, [0, 0, 0], 'face');
   const n = C.discShape('L', 0).points.length;
   assert.equal(solid.walls.length, n + 32);
-  // The outer walls face outward from the centre of the outline; the walls of a hole face toward its centre.
+  // The outer walls face outward from the center of the outline; the walls of a hole face toward its center.
   const hole = C.discShape('L', 0).holes[0];
   for (const w of solid.walls.slice(n, n + 16)) {
     const mid = [(w.points[0][0] + w.points[1][0]) / 2, (w.points[0][1] + w.points[1][1]) / 2];

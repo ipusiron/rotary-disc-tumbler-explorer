@@ -12,7 +12,7 @@
   const PI = Math.PI, DEG = PI / 180, EPS = 1e-9;
   function core() { return root.RotaryCore; }
 
-  // The colours of the key tab: left disc blue, right disc orange, locking
+  // The colors of the key tab: left disc blue, right disc orange, locking
   // bar teal, key gold, spacers gray-blue, rods dark gray. The drawings sit
   // on white in both themes.
   const COLOR = Object.freeze({
@@ -90,7 +90,7 @@
 
   // ---- Plane figures.
   const polar = (r, deg) => [r * Math.cos(deg * DEG), r * Math.sin(deg * DEG)];
-  // A circle as a polygon of this many sides about a centre (counterclockwise).
+  // A circle as a polygon of this many sides about a center (counterclockwise).
   function circle(at, r, sides) { return Array.from({ length: sides }, (_, k) => [at[0] + r * Math.cos(2 * PI * k / sides), at[1] + r * Math.sin(2 * PI * k / sides)]); }
   function area(points) { return points.reduce((s, p, i) => { const q = points[(i + 1) % points.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2; }
   // The wire of the tumbler spring of a disc in a pose (model units): from
@@ -126,6 +126,33 @@
   // A prism: a cross-section (counterclockwise) from z0 to z1.
   function prism(section, z0, z1, rgb, part) {
     return plate({ points: section, parts: section.map(() => part) }, z0, z1, rgb, part);
+  }
+  // One piece of a long part (the bar, a rod, the pin, the key) between z0
+  // and z1: its walls, and a cap only where the part really ends (ends: the
+  // z of its two ends). Where the next piece carries the part on, a cap
+  // would only show as a seam across it.
+  function piece(section, z0, z1, rgb, part, ends) {
+    const solid = prism(section, z0, z1, rgb, part);
+    solid.caps = solid.caps.filter(cap => (cap.normal[2] > 0 ? z1 === ends[1] : z0 === ends[0]));
+    return solid;
+  }
+  // The faces of a step in the key at z, where its section changes from
+  // one rectangle (before: toward -z) to another (after: toward +z): the
+  // part of the wider one not covered by the narrower one, on each side,
+  // facing the narrower one.
+  function stepFaces(before, after, z, rgb, part) {
+    const faces = [], t = KEY.thick;
+    // The left side of a section is its vertex 0, the right side its vertex 1.
+    [0, 1].forEach(side => {
+      const a = before[side][0], b = after[side][0];
+      if (Math.abs(a - b) < EPS) return;
+      // The section that reaches further out on this side (on the left the
+      // smaller x, on the right the larger) owns the step, which faces the other.
+      const beforeWider = side === 0 ? a < b : a > b;
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      faces.push({ points: [[lo, -t, z], [hi, -t, z], [hi, t, z], [lo, t, z]], normal: [0, 0, beforeWider ? 1 : -1], rgb, part, cap: true });
+    });
+    return faces;
   }
 
   // ---- Projection and drawing.
@@ -175,8 +202,10 @@
   const list = pts => pts.map(p => r3(p[0]) + ',' + r3(p[1])).join(' ');
   const pathOf = (outer, holes) => [outer].concat(holes || []).map(ring => 'M ' + ring.map(p => r3(p[0]) + ' ' + r3(p[1])).join(' L ') + ' Z').join(' ');
   // One face, if it faces the viewer. Walls are drawn without a dark edge so
-  // the curved edges read as one surface; caps get the edge colour. A cap
-  // with holes is a path (the holes left open by the even-odd rule).
+  // the curved edges read as one surface; caps get the edge color. A cap
+  // with holes is a path (the holes left open by the even-odd rule). A
+  // see-through solid (options.opacity) has its walls' strokes see-through
+  // as well, so that no opaque mesh of edges shows.
   function face(parent, f, cam, options) {
     const normal = cam.normal(f.normal);
     if (normal[2] <= 1e-6) return null;
@@ -187,8 +216,13 @@
     else attrs.points = list(pts);
     if (f.cap) Object.assign(attrs, { stroke: options.edge || darker(f.rgb), 'stroke-width': options.capStroke || 1.3 });
     else Object.assign(attrs, { stroke: fill, 'stroke-width': .7 });
+    // The walls of one part outlined in a color (options.outline: { part, color, width }).
+    if (!f.cap && options.outline && f.part === options.outline.part) Object.assign(attrs, { stroke: options.outline.color, 'stroke-width': options.outline.width });
     if (options.highlight && f.part !== options.highlight) attrs.opacity = .3;
-    if (options.opacity !== undefined) attrs['fill-opacity'] = options.opacity;
+    if (options.opacity !== undefined) {
+      attrs['fill-opacity'] = options.opacity;
+      if (!f.cap) attrs['stroke-opacity'] = options.opacity;
+    }
     const node = el(parent, holed ? 'path' : 'polygon', attrs);
     // A soft sheen across a cap, as on a sheet of metal.
     if (f.cap && options.sheen) {
@@ -199,8 +233,9 @@
     return node;
   }
   // The sides of a cap that belong to one part (and the rim of a hole of
-  // that part), drawn over it.
-  function partLines(parent, f, cam, part, width) {
+  // that part), drawn over it in a color (the mark of a chosen part when
+  // none is given), named name (mark-part when none is given).
+  function partLines(parent, f, cam, part, width, color, name) {
     const fig = f.outline, n = fig.points.length, z = f.points[0][2];
     const seg = (a, b) => 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
     let d = '';
@@ -212,7 +247,7 @@
       if (fig.holes[k].part !== part) return;
       ring.forEach((p, i) => { d += seg(cam.point(p), cam.point(ring[(i + 1) % ring.length])); });
     });
-    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'data-part': 'mark-' + part });
+    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: color || COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'data-part': name || 'mark-' + part });
   }
   function depthOf(f, cam) { return f.points.reduce((s, p) => s + cam.point(p)[2], 0) / f.points.length; }
   // A plate: the walls that face the viewer (back to front), then what is
@@ -224,6 +259,7 @@
     for (const cap of solid.caps) {
       if (!face(parent, cap, cam, options)) continue;
       if (options.highlight) partLines(parent, cap, cam, options.highlight, options.markWidth || 4);
+      if (options.outline) partLines(parent, cap, cam, options.outline.part, options.outline.width + .5, options.outline.color, 'outline-' + options.outline.part);
     }
   }
   function badge(parent, x, y, radius, label, attrs, ring, filled) {
@@ -266,6 +302,12 @@
     // Along the key: the bar, the rods, and the pin run from bar[0] to bar[1]; the key from its tip to the bow.
     bar: Object.freeze([-11.5, 11.5]), tip: -12.5, blade: 14, bow: 17
   });
+  // How much of what lies behind them the spacers and the bar let through:
+  // the spacers are faint, so the discs behind them keep their colors; the
+  // bar is half see-through, so the cuts over it show. The cuts are outlined
+  // in the color that marks a part in the drawings above (the cut is part 1).
+  const SPACER_OPACITY = .35, BAR_OPACITY = .5;
+  const CUT_OUTLINE = Object.freeze({ part: 'cut', color: COLOR.mark, width: 1.6 });
   function stackKey(name) {
     if (name !== 'fit' && name !== 'wrong') throw new RangeError('The key must be fit or wrong.');
     const c = core(), right = c.KEYS.B.right.slice();
@@ -288,16 +330,17 @@
     const q = validQuaternion(state.q) ? unit(state.q) : STACK_START.slice();
     reset(svg, 480, 340, en ? 'Four discs with spacers, the rods, and the locking bar below' : '鍵を通した4枚のディスク、仕切板、回転軸の棒とロッキングバー',
       name === 'fit' ? (en ? 'With the key that fits, the cuts of all four discs are in one line right over the locking bar.' : '合う鍵では、4枚の切り欠きがロッキングバーの真上に一列に並びます。') :
-        (en ? 'With the key that does not fit, disc 3 swings one step too little: its cut is off, and its lower edge is over the locking bar.' : '合わない鍵では、3枚目のディスクの切り欠きがずれ、バーの真上にこのディスクの下端があります。'));
+        (en ? 'With the key that does not fit, disc 3 swings one step too far, because the cut of the key there is one step too shallow: its cut is off, and its lower edge is over the locking bar.' : '合わない鍵では、3枚目のディスクの切り欠きがずれ、バーの真上にこのディスクの下端があります。'));
     svg.setAttribute('data-key', name);
     svg.setAttribute('data-view', same(q, STACK_START) ? 'start' : 'custom');
     const cam = camera(q, 238, 170, 10.2);
     const discs = stackDiscs(name), key = stackKey(name), t = DISC.thick / 2, ts = DISC.spacer.thick / 2;
     // The pieces along the key, cut where anything begins or ends, so that
     // the pieces never overlap along the key: then the slab nearer the viewer
-    // is drawn later. Within a slab the bar, below everything, comes first
-    // or last by where the viewer is; the key, the rods, and the pin go
-    // between the walls and the cap of a plate (they pass through it).
+    // is drawn later. The key, the rods, and the pin go between the walls
+    // and the cap of a plate (they pass through it). The bar lies below
+    // everything, so it is one piece, drawn before all the slabs, or after
+    // them when the viewer is below (then everything shows through it).
     const cuts = new Set([STACK.tip, STACK.blade, STACK.bow, STACK.bar[0], STACK.bar[1]]);
     STACK.z.forEach(z => { cuts.add(z - t); cuts.add(z + t); });
     STACK.spacers.forEach(z => { cuts.add(z - ts); cuts.add(z + ts); });
@@ -305,56 +348,73 @@
     const slabs = bounds.slice(1).map((z1, i) => ({ z0: bounds[i], z1, mid: (bounds[i] + z1) / 2 }));
     const nearest = z => STACK.z.reduce((best, d, i) => Math.abs(d - z) < Math.abs(STACK.z[best] - z) ? i : best, 0);
     const fromAbove = cam.toward([0, 1, 0]) > 0, fromBelow = cam.toward([0, -1, 0]) > 0;
-    const order = cam.toward([0, 0, 1]) > 0 ? slabs : slabs.slice().reverse();
+    const toward = cam.toward([0, 0, 1]) > 0;
+    const order = toward ? slabs : slabs.slice().reverse();
     const barSection = c.barSection(0);
     const gloss = sheen(svg);
     const scene = el(svg, 'g', { 'data-part': 'stack-scene' });
     const along = (slab, span) => slab.mid >= span[0] && slab.mid <= span[1];
+    // The section of the key in a slab: the bow past the blade, otherwise
+    // the blade with the cuts of the nearest disc (if the slab is at a
+    // disc) or uncut. null where there is no key.
+    const keySectionIn = slab => {
+      if (slab.mid < STACK.tip || slab.mid > STACK.bow) return null;
+      if (slab.mid > STACK.blade) return [[-5, -KEY.thick], [5, -KEY.thick], [5, KEY.thick], [-5, KEY.thick]];
+      const i = nearest(slab.mid), near = Math.abs(STACK.z[i] - slab.mid) <= 3.0001;
+      return near ? keySection(key.left[i], key.right[i]) : keySection(0, 0);
+    };
+    const keySections = slabs.map(keySectionIn);
+    // The bar is see-through (BAR_OPACITY), so that the cuts of the discs
+    // over it, and the lower edge of a disc that is off, show through it;
+    // the cut of each disc is outlined (CUT_OUTLINE) so that the row of cuts
+    // over the bar, or the one that is off, is easy to find.
+    const drawBar = () => {
+      const g = el(scene, 'g', { 'data-part': 'stack-bar' });
+      drawPlate(g, prism(barSection, STACK.bar[0], STACK.bar[1], RGB.bar, 'bar'), cam, { edge: COLOR.barEdge, capStroke: 1, opacity: BAR_OPACITY });
+    };
+    if (!fromBelow) drawBar();
     for (const slab of order) {
+      const at = slabs.indexOf(slab);
       const discIndex = STACK.z.findIndex(z => Math.abs(z - slab.mid) < t);
       const spacerIndex = STACK.spacers.findIndex(z => Math.abs(z - slab.mid) < ts);
       const keyPiece = parent => {
-        if (slab.mid < STACK.tip || slab.mid > STACK.bow) return;
-        let section;
-        if (slab.mid > STACK.blade) section = [[-5, -KEY.thick], [5, -KEY.thick], [5, KEY.thick], [-5, KEY.thick]];
-        else {
-          const i = nearest(slab.mid), near = Math.abs(STACK.z[i] - slab.mid) <= 3.0001;
-          section = near ? keySection(key.left[i], key.right[i]) : keySection(0, 0);
-        }
+        const section = keySections[at];
+        if (!section) return;
         const g = el(parent || scene, 'g', { 'data-part': 'stack-key' });
-        drawPlate(g, prism(section, slab.z0, slab.z1, RGB.key, 'key'), cam, { edge: COLOR.keyEdge, capStroke: 1 });
+        const options = { edge: COLOR.keyEdge, capStroke: 1 };
+        drawPlate(g, piece(section, slab.z0, slab.z1, RGB.key, 'key', [STACK.tip, STACK.bow]), cam, options);
+        // Where the section changes at the boundary toward the viewer (the
+        // slab drawn next shares it), the step between the two sections.
+        const next = keySections[toward ? at + 1 : at - 1];
+        if (!next) return;
+        const faces = toward ? stepFaces(section, next, slab.z1, RGB.key, 'key') : stepFaces(next, section, slab.z0, RGB.key, 'key');
+        faces.forEach(f => face(g, f, cam, options));
       };
       const rodPieces = parent => {
         if (!along(slab, STACK.bar)) return;
         for (const side of ['L', 'R']) {
           const g = el(parent || scene, 'g', { 'data-part': 'stack-rod', 'data-rod': side });
-          drawPlate(g, prism(circle(c.pivotOf(side), DISC.rod, 8), slab.z0, slab.z1, RGB.rod, 'rod'), cam, { edge: darker(RGB.rod), capStroke: .8 });
+          drawPlate(g, piece(circle(c.pivotOf(side), DISC.rod, 8), slab.z0, slab.z1, RGB.rod, 'rod', STACK.bar), cam, { edge: darker(RGB.rod), capStroke: .8 });
         }
       };
       const pinPiece = parent => {
         if (!along(slab, STACK.bar)) return;
         const g = el(parent || scene, 'g', { 'data-part': 'stack-pin' });
-        drawPlate(g, prism(circle(DISC.pin.at, DISC.pin.r, 8), slab.z0, slab.z1, RGB.rod, 'pin'), cam, { edge: darker(RGB.rod), capStroke: .8 });
-      };
-      const barPiece = () => {
-        if (!along(slab, STACK.bar)) return;
-        const g = el(scene, 'g', { 'data-part': 'stack-bar' });
-        drawPlate(g, prism(barSection, slab.z0, slab.z1, RGB.bar, 'bar'), cam, { edge: COLOR.barEdge, capStroke: 1 });
+        drawPlate(g, piece(circle(DISC.pin.at, DISC.pin.r, 8), slab.z0, slab.z1, RGB.rod, 'pin', STACK.bar), cam, { edge: darker(RGB.rod), capStroke: .8 });
       };
       // Inside a plate, or in the open: what is higher is nearer when seen from above.
       const through = parent => { if (fromAbove) { pinPiece(parent); keyPiece(parent); rodPieces(parent); } else { rodPieces(parent); keyPiece(parent); pinPiece(parent); } };
-      if (!fromBelow) barPiece();
       if (discIndex >= 0) {
         const d = discs[discIndex];
         const g = el(scene, 'g', { 'data-part': 'stack-disc', 'data-disc': d.index, 'data-side': d.side, 'data-angle': r3(d.angle), 'data-pose': r3(d.pose), 'data-aligned': String(d.aligned) });
         const pose = c.discPose(d.side, d.step, d.depth);
-        drawPlate(g, plate(pose, slab.z0, slab.z1, RGB[d.side], 'face'), cam, { edge: d.side === 'L' ? COLOR.leftEdge : COLOR.rightEdge, capStroke: 1.1, sheen: gloss }, () => through(g));
+        drawPlate(g, plate(pose, slab.z0, slab.z1, RGB[d.side], 'face'), cam, { edge: d.side === 'L' ? COLOR.leftEdge : COLOR.rightEdge, capStroke: 1.1, sheen: gloss, outline: CUT_OUTLINE }, () => through(g));
       } else if (spacerIndex >= 0) {
         const g = el(scene, 'g', { 'data-part': 'stack-spacer', 'data-spacer': spacerIndex + 1 });
-        drawPlate(g, prism(circle([0, 0], DISC.spacer.radius, 24), slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: .6 }, () => through(g));
+        drawPlate(g, prism(circle([0, 0], DISC.spacer.radius, 24), slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: SPACER_OPACITY }, () => through(g));
       } else through();
-      if (fromBelow) barPiece();
     }
+    if (fromBelow) drawBar();
     // The numbers of the discs above them, where they do not crowd; the
     // disc that holds up the bar is marked below the bar.
     const placed = [];
@@ -485,8 +545,8 @@
   }
 
   root.RotaryDiscViews = Object.freeze({
-    DISC, KEY, PARTS, PRESETS, STACK, STACK_START, PART_MARKS,
-    area, plate, prism, circle, springWire, stackKey, stackDiscs,
+    DISC, KEY, PARTS, PRESETS, STACK, STACK_START, PART_MARKS, SPACER_OPACITY, BAR_OPACITY, CUT_OUTLINE,
+    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs,
     multiply, rotate, axisAngle, view, unit, turn, arcball, ballPoint, slerp, presetName, validQuaternion, same,
     renderDisc, renderStack, renderParts, renderSwing
   });

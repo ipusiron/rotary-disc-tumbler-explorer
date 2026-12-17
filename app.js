@@ -120,8 +120,8 @@
           <p class="guide">${U('4枚のディスク（左2枚・右2枚）の間に仕切板を入れ、回転軸の棒（左右で位置が違うので2本）とバックアップピンを通し、下にロッキングバーを置きました。図はドラッグで回せます。合う鍵と、1枚だけ合わない鍵を比べてください。','Four discs (two left, two right) with spacers between them, the pivot rods through them (two, since left and right discs hang on different rods), the backup pin, and the locking bar below. Drag the drawing to turn it. Compare the key that fits with a key that is off at one disc.')}</p>
           <div id="stack-key-switch" class="view-switch stack-switch" role="radiogroup" aria-label="${U('鍵','Key')}">${STACK_KEYS.map(([id,ja,en])=>`<button type="button" role="radio" id="stack-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div>
           <div class="figure figure-stack">${svg('disc-stack','solid-view')}</div>
-          <p class="small">${U('番号は鍵を入れる側から1〜4番。ドラッグか矢印キーで回せます。','Discs 1 to 4 from the side where the key goes in. Drag it, or use the arrow keys.')}</p>
-          <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span><span class="spacer">${U('灰青：仕切板','Gray-blue: spacers')}</span><span class="rod">${U('濃い灰：回転軸の棒とバックアップピン','Dark gray: pivot rods and backup pin')}</span></div>
+          <p class="small">${U('番号は鍵を入れる側から<span class="nowrap">1〜4番</span>。ロッキングバーは半透明にして、切り欠きが透けて見えるようにしています。ドラッグか矢印キーで回せます。','Discs 1 to 4 from the side where the key goes in. The locking bar is drawn half transparent, so the cuts show through it. Drag the drawing, or use the arrow keys.')}</p>
+          <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span><span class="spacer">${U('灰青：仕切板','Gray-blue: spacers')}</span><span class="rod">${U('濃い灰：回転軸の棒とバックアップピン','Dark gray: pivot rods and backup pin')}</span><span class="cut-mark">${U('赤紫の縁取り：切り欠き','Magenta outline: cut')}</span></div>
           <p id="stack-status" class="status stack-status" role="status"></p>
           <div class="preset-row">${button('stack-reset','最初の見え方に戻す','Back to the start')}</div>
           <p class="note">${U('実物のディスクは9枚です。9枚をそろえて内筒を回すのは、次の「鍵で開ける」タブです。','The real lock has nine discs. Lining up all nine and turning the plug comes next, in “Open with a key.”')}</p>
@@ -149,7 +149,7 @@
             <div class="speed-row"><label for="speed">${U('動きの速さ','Speed')}</label><select id="speed"><option value="slow">${U('ゆっくり（奥まで4秒）','Slow (4 seconds)')}</option><option value="normal">${U('ふつう（奥まで1.5秒）','Normal (1.5 seconds)')}</option><option value="fast">${U('はやい（奥まで0.7秒）','Fast (0.7 seconds)')}</option></select>${button('reset','最初に戻す','Start over')}</div>
           </div></details>
           <details id="key-edit"${state.open.edit?' open':''}><summary>${U('自分で鍵を作る', 'Make your own key')}</summary><div class="fold">
-            <p class="small">${U('9か所それぞれで、刻む縁（左・右）と深さ（1〜4）を選びます。数字が大きいほど深く削り、鍵山が低くなります。0はどちらの縁も削りません。番号は、鍵を入れる側から1番〜9番です。選び直すと、鍵は錠前の外に戻ります。', 'For each of the nine places, choose the edge (left or right) and the depth (1 to 4). A larger number is a deeper cut, that is, a lower bitting. 0 leaves both edges uncut. The places are numbered 1 to 9 from the side where the key goes in. Changing a place moves the key back outside the lock.')}</p>
+            <p class="small">${U('9か所それぞれで、刻む縁（左・右）と深さ（<span class="nowrap">1〜4</span>）を選びます。数字が大きいほど深く削り、鍵山が低くなります。0はどちらの縁も削りません。番号は、鍵を入れる側から<span class="nowrap">1番〜9番</span>です。選び直すと、鍵は錠前の外に戻ります。','For each of the nine places, choose the edge (left or right) and the depth (1 to 4). A larger number is a deeper cut, that is, a lower bitting. 0 leaves both edges uncut. The places are numbered 1 to 9 from the side where the key goes in. Changing a place moves the key back outside the lock.')}</p>
             <div class="edit-preview">${svg('key-edit-shape')}</div>
             <div class="edit-grid">${C.cutsOf(state.key).map((cut,i)=>`<label><span>${U(`${i+1}番`,`Place ${i+1}`)}</span><select id="cut-${i}">${CUT_CHOICES.map(([value,ja,en])=>`<option value="${value}">${U(ja,en)}</option>`).join('')}</select></label>`).join('')}</div>
           </div></details>
@@ -253,7 +253,7 @@
   function bindKeyDiagram() {
     const top=$('stack');
     top.setAttribute('tabindex','-1');
-    // The key (from above, or edge-on in the side view) takes a drag. The
+    // The key (from the bar side, or edge-on in the side view) takes a drag. The
     // columns of the discs lie under the key, so a touch on the key is never
     // taken for a disc.
     const onKey=target=>Boolean(target.closest('[data-key-drag]'));
@@ -443,7 +443,7 @@
     const n = DV.STACK.wrong + 1;
     return state.disc.stackKey === 'fit' ?
       U('4枚とも、切り欠きがロッキングバーの真上に一列に並んでいます。内筒を回せば、バーは切り欠きに入れます。', 'All four cuts are in one line right over the locking bar. When the plug turns, the bar can go into them.') :
-      U(`${n}番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。バーはこのディスクの下端に当たったままで、切り欠きに入れません。`, `At disc ${n} alone the cut of the key is one step too shallow, so the cut of the disc is off from over the bar. The bar stays against the lower edge of this disc and cannot go into the cuts.`);
+      U(`${n}番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。内筒を回そうとすると、バーはこのディスクの下端に当たって、切り欠きに入れません。`, `At disc ${n} alone the cut of the key is one step too shallow, so the cut of the disc is off from over the bar. When the plug tries to turn, the bar meets the lower edge of this disc and cannot go into the cuts.`);
   }
   function renderDiscTab() {
     const d = state.disc;

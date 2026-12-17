@@ -157,7 +157,7 @@ test('keys A and C stop at 8/9 with the bar, and say which way disc 5 is off', (
   assert.match(text(page, 'reason'), /^5番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの真上から1段ずれているので、ロッキングバーは入れず、ほかの8枚がそろっていても、内筒は回りません。$/);
   assert.equal(text(page, 'key-result-A'), '5番が低い');
   assert.equal(text(page, 'key-why'), '切り欠きがそろっていません。押すと、内筒がどこで止まるかを見られます。');
-  // The plug turns a little, stops where the bar meets the rim of disc 5, and comes back.
+  // The plug turns a little, stops where the bar meets the lower edge of disc 5, and comes back.
   click(page, 'turn-action');
   assert.equal(data(page).angle, 0);
   assert.equal(data(page).phase, 'inserted');
@@ -286,6 +286,23 @@ test('the English page has no Japanese characters', () => {
   assert.doesNotMatch(markup, /[ぁ-んァ-ヶ一-龠]/);
 });
 
+test('a range of numbers (1〜4) is never broken after the wave dash: wrapped in nowrap in the template, written in words in the help', () => {
+  // In the template every range is inside a nowrap span.
+  const app = read('app.js');
+  const spans = app.match(/<span class="nowrap">[^<]*<\/span>/g) || [];
+  assert.ok(spans.length >= 3);
+  for (const span of spans) assert.match(span, /[0-9]〜[0-9]|[0-9]番〜[0-9]/);
+  assert.doesNotMatch(app.replace(/<span class="nowrap">[^<]*<\/span>/g, ''), /[0-9０-９]〜/);
+  // The help is escaped text, so it says a range in words.
+  assert.doesNotMatch(read('content.js'), /[0-9０-９]〜/);
+  // The page carries the rule.
+  assert.match(read('style.css'), /\.nowrap\{white-space:nowrap\}/);
+  for (const lang of ['ja', 'en']) {
+    const markup = boot(lang).markup();
+    for (const span of markup.match(/<span class="nowrap">[^<]*<\/span>/g) || []) assert.match(span, /〜/);
+  }
+});
+
 test('the legend and the help name the parts of the real structure: spacers, the backup pin, the tumbler spring, the pivot rod', () => {
   const markup = boot('ja').markup();
   const legend = markup.slice(markup.indexOf('<details id="key-legend"'), markup.indexOf('<details id="key-slow"'));
@@ -293,6 +310,15 @@ test('the legend and the help name the parts of the real structure: spacers, the
   assert.doesNotMatch(legend, /板バネ|上から見た図/);
   for (const word of ['タンブラーバネ：', '仕切板：', 'バックアップピン：', '回転軸：', '鍵の段差1段につき3°']) assert.match(markup, new RegExp(word), word);
   assert.doesNotMatch(read('app.js') + read('content.js') + read('README.md'), /板バネ|上から見た図|落ち(て|る|ら|込|ま)|8°/);
+  // The help is opened from both tabs: its section on the controls covers both, and it says
+  // of the dummy grooves that neither tab draws them.
+  assert.match(markup, /<h3>動かし方<\/h3>/);
+  assert.doesNotMatch(markup, /鍵の動かし方|このタブのディスク/);
+  assert.match(markup, /どちらのタブのディスクにも付けていない/);
+  const en = boot('en').markup();
+  assert.match(en, /<h3>Controls<\/h3>/);
+  assert.doesNotMatch(en, /Moving the key|in this tab/);
+  assert.match(en, /The discs in these two tabs have none/);
 });
 
 test('trying a key that does not fit: the drawings get the angle where the plug stops, in step', () => {
@@ -314,7 +340,7 @@ test('trying a key that does not fit: the drawings get the angle where the plug 
   assert.ok(stop.angle > 0 && stop.angle < 15);
 });
 
-test('a wrong key that stops on the plain rim says so', () => {
+test('a wrong key that stops on the plain lower edge of a disc says so', () => {
   const page = boot('ja', { reduce: true });
   click(page, 'key-B'); insert(page);
   // Place 3 uncut: disc 3 (step 4) has no dummy groove under the bar at offset -4.
@@ -436,7 +462,9 @@ test('the four discs: the key that fits and the key off at one disc, then on to 
   click(page, 'stack-wrong');
   assert.equal(discData(page).stackKey, 'wrong');
   assert.equal(lastDrawn(page, 'stack').key, 'wrong');
-  assert.match(text(page, 'stack-status'), /^3番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。バーはこのディスクの下端に当たったままで/);
+  assert.match(text(page, 'stack-status'), /^3番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。内筒を回そうとすると、バーはこのディスクの下端に当たって、切り欠きに入れません。$/);
+  // The bar is drawn at rest, so the text says what happens when the plug tries to turn, not that the bar is already against the disc.
+  assert.doesNotMatch(text(page, 'stack-status'), /当たったまま/);
   click(page, 'stack-fit');
   assert.equal(lastDrawn(page, 'stack').key, 'fit');
   click(page, 'goto-key');
