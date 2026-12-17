@@ -112,7 +112,7 @@
               ${button('tool-turn','内筒を回す','Turn plug')}
             </div>
             <div class="status tool-status" aria-live="polite" aria-atomic="true">
-              <strong id="tool-title"></strong><p id="tool-body"></p>
+              <div class="tool-progress"><strong id="tool-title"></strong><span id="tool-ready"></span></div><p id="tool-body"></p>
               <p><span class="aha-label">${U('なるほど','Why')}</span><span id="tool-aha"></span></p>
             </div>
           </div>
@@ -152,17 +152,22 @@
   function toolFeedback(m) {
     const { mode, tension, tried } = tool.mech;
     const d = m.discs[tool.selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
+    const prep = m.discs.filter(x => x.step < C.MAX_DEPTH && x.offset <= 1).length;
+    const preparing = tension && !simple && !m.over && !m.open && !m.blocked && !tool.revealed;
+    $('tool-ready').hidden = !preparing;
+    setText('tool-ready',U(`準備：${prep}/7枚`,`First pass: ${prep}/7`));
     const needsPush = x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half';
-    const next = m.discs.find(x => needsPush(x) && x.index > tool.selected + 1) || m.discs.find(needsPush);
-    const go = next ? U(`次は${next.index}番です。`,`Try disc ${next.index} next.`) : U('内筒を回してみましょう。','Try turning the plug.');
+    const next = needsPush(d) && !d.under ? d : m.discs.find(needsPush);
+    const go = next === d ? U(`${num}番をもう1段押します。`,`Push disc ${num} once more.`) : next ? U(`次は${next.index}番です。`,`Try disc ${next.index} next.`) : U('内筒を回してみましょう。','Try turning the plug.');
     let title = m.firstPass ? U(`A溝に乗った：${m.shallow}/9枚`,`At A: ${m.shallow}/9 discs`) :
       U(`B溝にそろった：${m.apparent}/9枚`,`At B: ${m.apparent}/9 discs`);
+    if (m.firstPass && m.apparent) title += U(`　B溝：${m.apparent}/9枚`,` · B: ${m.apparent}/9`);
     let step = m.firstPass ? 'a' : 'b';
     let body, why = m.firstPass ? U('A溝は浅いので、バーが奥まで入りません。','Groove A is too shallow for the bar to enter fully.') :
       U('B溝ではディスクが少し動きます。これを遊びといいます。','At B, the disc can wiggle a little. This is called play.');
     if (!tension) {
       step = 'tension'; title = U('まずテンションをかけます','Start by applying tension');
-      body = U('レンチで内筒を少し回し、押したディスクをその位置に保ちます。','The wrench turns the plug slightly to hold each disc in place after a push.');
+      body = U('内筒は鍵と一緒に回る筒です。レンチで少し回すと、押した位置にディスクを保てます。','The plug is the cylinder that turns with the key. A slight turn with the wrench holds each disc where you push it.');
       why = trap ? U('この模型の決まりで、2枚に本物とよく似た半切り欠きがあります。','In this model, two discs have a half cut that feels like a full cut.') :
         U('テンションを切ると、9枚とも元の位置に戻ります。','Release tension to reset all nine discs.');
     } else if (m.open) {
@@ -173,7 +178,7 @@
       const x = m.over;
       title = U(`${x.index}番を押しすぎました`,`Disc ${x.index} went past B`);
       body = (x.under === 'C' ? U('C溝で止まりました。','It reached C. ') : U('B溝を通り過ぎました。','It went beyond the cut. ')) +
-        U('テンションを切ってやり直します。','Release tension to start over.');
+        U('「やり直す」でテンションを切り、最初から試せます。','Choose Restart to release tension and start again.');
       why = U('この模型では、1枚だけ戻すことはできません。','In this model, you cannot reset just one disc.');
     } else if (m.blocked || (tool.revealed && !m.canTurn)) {
       step = 'trap'; title = U('半切り欠きでバーが止まりました','A half cut stopped the bar');
@@ -190,6 +195,9 @@
       else if (d.under) body = which + U('に少し遊びが出ました。',' has a little play. ') + go;
       else if (!simple && d.step === 4) body = which + U('にはA溝がありません。',' has no A groove. ') + (m.firstPass ? go : U('1段だけ押します。','Push just once.'));
       else body = which + U('を1段ずつ押してください。',' needs another push.');
+      if (m.firstPass) why = U('まず3番と8番を除く7枚です。B溝まで進んだ分も準備に数えます。','Start with the seven discs other than 3 and 8. Discs already at B count toward this goal.');
+      if (d.under === 'A' && !m.firstPass && next !== d) body = which + U('がA溝です。7枚の準備ができました。',' reached A. All seven are ready. ') + go;
+      if (d.under === 'B' || d.under === 'half') body = which + U('は少し動くので、ここで止めます。',' has some play. Stop here. ') + go;
       if (tried) body = U('バーが止まりました。','The bar stopped. ') + go;
       if (m.tilted) why = U('カクンとバーが傾きました。まだ全部はそろっていません。','The bar tipped slightly. Some discs are still out of line.');
     }
@@ -225,9 +233,12 @@
     setText('step-trap',U('内筒を回して、半切り欠きで止まったら溝の深さを見比べます。','If a half cut stops the plug, compare the groove depths.'));
     setText('step-turn',U('9枚のB溝がそろったら内筒を回します。','Turn the plug with all nine discs at B.'));
     const next = toolFeedback(m);
-    $('tool-next').disabled = !next || next.index === tool.selected + 1 || !tension || !!m.over;
+    $('tool-next').disabled = !m.over && (!next || next.index === tool.selected + 1 || !tension);
+    $('tool-next').classList.toggle('primary',Boolean(m.over || (tension && next && next.index !== tool.selected+1)));
+    $('tool-push').classList.toggle('primary',Boolean(tension && !m.over && !m.open && (m.blocked || tool.revealed && !m.canTurn || next?.index === tool.selected+1)));
+    $('tool-turn').classList.toggle('primary',!m.over && !tried && m.apparent === C.COUNT);
     $('tool-next').dataset.index = next ? next.index - 1 : '';
-    setText('tool-next',next && next.index !== tool.selected+1 ? U(`${next.index}番へ`,`Go to ${next.index}`) : U('次の1枚','Next disc'));
+    setText('tool-next',m.over ? U('やり直す','Restart') : next && next.index !== tool.selected+1 ? U(`${next.index}番へ`,`Go to ${next.index}`) : U('次の1枚','Next disc'));
     $('tool-push').disabled = !tension || m.open || m.discs[tool.selected].depth === 0;
     $('tool-turn').disabled = !tension;
     $('tool-tension').setAttribute('aria-pressed',String(tension));
@@ -250,6 +261,9 @@
       if (action === 'tension' && !tool.mech.tension) reset(tool.mech.mode);
       if (m.open || m.blocked) tool.view = 'front';
       renderTool();
+      if(action === 'tension' && tool.mech.tension && !wide.matches) {
+        $('tool-stage').scrollIntoView({block:'start'});
+      }
     }
     function select(index) { tool.selected = index; renderTool(); }
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
@@ -263,7 +277,13 @@
     radioKeys(VIEWS.map(([id])=>'tool-view-'+id),id=>{tool.view = id.slice(10); renderTool();});
     for (const action of ['push','turn','tension']) on('tool-'+action,'click',()=>act(action));
     on('tool-disc','change',event=>select(Number(event.target.value)));
-    on('tool-next','click',()=>{select(Number($('tool-next').dataset.index)); $('tool-push').focus({preventScroll:true});});
+    on('tool-next','click',()=>{
+      if(C.sampleTool(tool.mech).over){
+        reset(tool.mech.mode);
+        act('tension');
+      } else select(Number($('tool-next').dataset.index));
+      $('tool-push').focus({preventScroll:true});
+    });
     const stack = $('tool-stack');
     on('tool-stack','click',event=>{
       const hit = event.target.closest('[data-disc-select]');
@@ -326,7 +346,7 @@
           ${select('steps',U('段差の数','Depths'),2,C.MAX_DEPTH+1)}
           ${select('discs',U('ディスクの枚数','Discs'),1,C.COUNT)}
         </div>
-        <div class="count-side"><span id="count-side-label">${U('入る側','Disc side')}</span>
+        <div class="count-side"><span id="count-side-label">${U('刻む縁','Key edge')}</span>
           <div class="view-switch" role="radiogroup" aria-labelledby="count-side-label">
             <button type="button" role="radio" id="count-both" aria-checked="false" tabindex="-1">${U('左右を選ぶ','Either side')}</button>
             <button type="button" role="radio" id="count-one" aria-checked="false" tabindex="-1">${U('片側だけ','One side')}</button>
@@ -423,6 +443,7 @@
 
   function showQuestion(index) {
     state.q = index;
+    $('quiz-recap').hidden=true;
     state.quizBack = null;
     if (state.tab !== 'quiz') switchTab('quiz');
     renderQuiz();
@@ -438,8 +459,14 @@
       if (state.q < answers.length-1) showQuestion(state.q+1);
       else if (remaining !== -1) showQuestion(remaining);
       else {
+        const retries = state.quiz.flatMap((r,i)=>r.first?[]:[i+1]);
+        setText('quiz-recap',retries.length ?
+          U(`解き直した問題は問${retries.join('・')}です。上の「問題」で番号を選ぶと解説を読み返せます。`,
+            `Questions you retried: ${retries.join(', ')}. Choose a number at the top to revisit its explanation.`) :
+          U('20問とも初回で正解しました。','You answered all 20 questions correctly on the first try.'));
+        $('quiz-recap').hidden=false;
         $('quiz-score').focus({preventScroll:true});
-        $('quiz-score').scrollIntoView({block:'nearest'});
+        $('quiz-recap').scrollIntoView({block:'nearest'});
       }
     });
     answers.forEach((answer,q)=>{
@@ -461,6 +488,12 @@
         card.focus({preventScroll:true});
         card.scrollIntoView({block:'start'});
       });
+    });
+    on('lesson-menu','change',event=>{
+      const section=$('theory-group-'+event.target.value);
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+      event.target.selectedIndex=0;
     });
     on('panel-learn','click',event=>{
       const link=event.target.closest('.quiz-back,.quiz-jump');

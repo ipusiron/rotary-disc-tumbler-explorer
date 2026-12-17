@@ -532,3 +532,18 @@ test('a retry gives credit once and the review link returns to the same question
   click(page,'quiz-reset');
   assert.equal(text(page,'quiz-progress-text'),'0 solved');
 });
+
+test('the first pass keeps credit for a full cut and a restart clears overshoot', () => {
+  const page=boot('ja');
+  click(page,'tab-tool'); click(page,'tool-tension');
+  for(let i=0;i<2;i++)click(page,'tool-push');
+  assert.equal(text(page,'tool-ready'),'準備：1/7枚');
+  click(page,'tool-push');
+  assert.equal(text(page,'tool-ready'),'準備：1/7枚');
+  assert.match(text(page,'tool-title'),/B溝：1/);
+  click(page,'tool-push');
+  assert.equal(text(page,'tool-next'),'やり直す');
+  click(page,'tool-next');
+  assert.equal(text(page,'tool-ready'),'準備：0/7枚');
+  assert.equal(page.elements.get('tool-push').disabled,false);
+});

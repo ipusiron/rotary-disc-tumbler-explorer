@@ -391,3 +391,9 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
   #stack [data-part=disc-frame],#stack [data-part=blocking-mark]{transform:translateY(-1px)}
 }
 @media(min-width:1024px) and (max-width:1080px){#stack [data-part^=edge-name-]{font-size:17px}}
+
+.tool-progress{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.2rem .5rem}
+#tool-ready{font-weight:700;color:var(--accent)}
+#lesson-menu{width:100%;max-width:24rem;justify-self:start}
+#quiz-recap{margin-top:.5rem;overflow-wrap:anywhere}
+#panel-learn h2:focus{outline-offset:.15rem}

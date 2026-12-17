@@ -49,6 +49,8 @@
       ['Words',
         ['Disc: a C-shaped plate in the plug. It swings about the pivot rod through the hole in its head. When nothing pushes it, the tumbler spring swings it to its far end',
           'Cut: the square notch in the outer edge of the lower arm of a disc. The locking bar can enter it only when it is right over the bar',
+          'Plug and housing: the plug turns with the key inside a fixed housing',
+          'Play: a little room for a disc to move',
           'B: the full cut that admits the bar. A and C are shallow dummy grooves before and after B. Only the tools tab lets you switch them on or off',
           'Tension: a slight turning force on the plug',
           'Trap: a half cut. It feels like B but stops the bar halfway into the cut',
@@ -87,6 +89,8 @@
       ['言葉',
         ['ディスク：内筒の中のC字の板。頭の穴を通る回転軸のまわりに振れる。押すものがないと、タンブラーバネで端まで振れる',
           '切り欠き：下の腕の外側の四角いくぼみ。バーの真上に来たときだけ、ロッキングバーが入り込める',
+          '内筒と外筒：鍵と一緒に回る筒が内筒。その周りにある動かない筒が外筒',
+          '遊び：ディスクをわずかに動かせる余裕',
           'B溝：バーが中に入れる本物の切り欠き',
           'ダミーの溝：B溝の手前のA溝と、その先のC溝。どちらも浅い。「道具で開ける」で有無を切り替える',
           'テンション：内筒を回そうとする力',
@@ -108,7 +112,7 @@
           'ロッキングバー：あり｜なし：模型からバーを外す。なしでは、奥まで入れたどの鍵でも内筒が回る',
           '自分で鍵を作る：9か所それぞれで、0、左の1から4、右の1から4のどれかを選ぶ',
           '道具で開ける：テンションをかけ、手前から番号を選ぶ。「1段押す」か金色の柄を上にドラッグ。「破錠」では道具を選んで力が加わる場所を比べる',
-          '鍵違いを数える：段差の数、枚数、ディスクが入る側を選ぶ。段差0は左右共通',
+          '鍵違いを数える：段差の数、枚数、鍵に刻む縁を選ぶ。段差0は左右共通',
           '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら「問に戻る」のリンクで続ける',
           'ヘルプ：Escキーで閉じる'],
         'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。'],
@@ -401,12 +405,15 @@
       const part = cardHTML.slice(first, first + group[2]).join('');
       first += group[2];
       return '<section class="theory-group" aria-labelledby="theory-group-' + (i + 1) + '">' +
-        '<h2 id="theory-group-' + (i + 1) + '">' + escape(group[0]) + '</h2>' +
+        '<h2 tabindex="-1" id="theory-group-' + (i + 1) + '">' + escape(group[0]) + '</h2>' +
         '<p class="small">' + escape(group[1]) + '</p>' +
         '<div class="cards-grid">' + part + '</div></section>';
     }).join('');
     return '<p class="guide">' + (en ? 'Explore the lock in 17 short lessons.' : '17枚のカードで錠前の仕組みを読み解きます。') +
       '<a class="quiz-jump" href="#panel-quiz">' + (en ? 'Take the 20-question quiz' : '確認問題20問へ') + '</a></p>' +
+      '<select id="lesson-menu" aria-label="' + (en ? 'Jump to a section' : '目次から選ぶ') + '">' +
+      '<option disabled selected>' + (en ? 'Jump to a section' : '目次から選ぶ') + '</option>' +
+      groups[language].map((group,i)=>'<option value="' + (i+1) + '">' + escape(group[0]) + '</option>').join('') + '</select>' +
       groupHTML +
       '<section class="card" aria-labelledby="sources-title"><h2 id="sources-title">' + (en ? 'This model and its sources' : 'この模型と参考資料') + '</h2>' +
       '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 06 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード06では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +
@@ -552,7 +559,7 @@
       groupHTML +
       '<div class="actions"><button type="button" id="quiz-prev">' + (en ? '← Previous' : '← 前の問題へ') +
       '</button><button type="button" class="primary" id="quiz-next"></button></div>' +
-      '<div class="card quiz-end"><p id="quiz-score" role="status" tabindex="-1"></p><button type="button" id="quiz-reset">' +
+      '<div class="card quiz-end"><div><p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p></div><button type="button" id="quiz-reset">' +
       (en ? 'Restart quiz' : '最初からやり直す') + '</button></div>';
   }
 
