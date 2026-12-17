@@ -174,6 +174,16 @@ def capture(browser, engine, args, width, lang, theme):
                 capture_example(page, panel, name, folder / f'screenshot{TABS.index(name)+1}.png')
             else:
                 page.screenshot(path=folder / (name + '.png'), full_page=name != 'help')
+        if name == 'tool' and width < 1024:
+            tension = page.locator('#tool-tension')
+            tension.click()
+            expect(tension).to_have_attribute('aria-pressed', 'true')
+            fixed = tabs.bounding_box()
+            controls = page.locator('#tool-controls').bounding_box()
+            if controls['y'] < fixed['y'] + fixed['height']:
+                result['overlaps'].append('Tabs cover tool controls after applying tension')
+            tension.click()
+            page.evaluate('window.scrollTo(0, 0)')
         if name == 'help':
             page.keyboard.press('Escape')
             expect(panel).not_to_be_visible()

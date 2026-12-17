@@ -39,7 +39,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 *Move one disc at a time to see how far the bar can enter a shallow groove or a deep cut.*
 
-![Left cuts, an uncut edge, and right cuts in Count key differs](assets/en/screenshot4.png)
+![Left cuts, an uncut edge, and right cuts in How many keys?](assets/en/screenshot4.png)
 
 *Four shapes on the left, one uncut shape, and four on the right give nine choices at one position.*
 
@@ -77,7 +77,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 - Switch between “None,” “All,” and “Some traps” under “Dummy grooves.” Compare the descriptions of resistance with the actual movement of the bar.
 - In “Forced entry,” compare three still drawings of where force acts when using a twisting tool, a hole saw, or a drill.
 
-### Count key differs
+### How many keys?
 
 - Choose 2 to 5 depths and 1 to 9 discs.
 - Compare the key shapes and totals when each disc can sit on either side and when all discs must sit on the same side.
@@ -124,22 +124,22 @@ Applying tension means putting a slight turning force on the plug.
 5. When all nine cuts line up at B, press “Turn plug.”
 
 At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
-If you go too far, press “Release tension” to return all nine discs to their starting positions.
+If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.
 
 Now choose “Some traps.” The bar can still stop short even if the feedback feels the same.
-Compare the depth of a half cut with that of a B cut in the front close-up.
+When the bar stops, choose a disc number. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
 Switching to “Forced entry” resets the tension and the disc positions.
 
 ### Count distinct key shapes
 
-In “Count key differs,” choose 5 depths and 1 disc.
+In “How many keys?” choose 5 depths and 1 disc.
 With “Either side,” each edge has five possible depths. At depth 0 the two edges are both uncut, so we counted the same shape twice.
 Subtract one to get 2 × 5 − 1 = 9 shapes.
 
 Choose 2 discs. Each choice for the first disc leaves nine choices for the second, giving 9 × 9 = 81.
 Now choose 9 discs and compare the two settings.
 
-| Disc side | Choices per position | Theoretical key differs for 9 discs |
+| Key edge | Choices per position | Theoretical key differs for 9 discs |
 | --- | ---: | ---: |
 | Either side | 9 | 9⁹ = 387,420,489 |
 | One side | 5 | 5⁹ = 1,953,125 |
@@ -147,7 +147,7 @@ Now choose 9 discs and compare the two settings.
 ### Review a missed question
 
 In “Quiz,” choose an answer. If you miss, read the hint and try again.
-For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram.
+For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. Once you finish, choose “See results” to review any questions you retried.
 
 ### Switch views and use the keyboard
 

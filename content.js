@@ -43,7 +43,7 @@
         ['How a disc works: one disc as a solid you can turn, the names of its parts, how a left and a right disc swing, and four discs with their spacers and rods over the locking bar',
           'Open with a key: put a key in, watch the discs swing, and turn the plug',
           'Open with tools: move one disc at a time or compare three forms of forced entry',
-          'Count key differs: compare the number of keys when one or both edges can be cut',
+          'How many keys? Compare the number of keys when one or both edges can be cut',
           'Learn: explore the parts, the tools and other types of locks in 17 cards',
           'Quiz: answer 20 questions and revisit the matching cards']],
       ['Words',
@@ -54,7 +54,7 @@
           'B: the full cut that admits the bar. A and C are shallow dummy grooves before and after B. Only the tools tab lets you switch them on or off',
           'Tension: a slight turning force on the plug',
           'Trap: a half cut. It feels like B but stops the bar halfway into the cut',
-          'Locking bar: a bar that lies at the bottom of the plug along the row of discs, on the boundary between the plug and the housing. While it is in the groove of the housing, the plug cannot turn',
+          'Locking bar: a bar that lies at the bottom of the plug along the row of discs, on the boundary between the plug and the housing. While it is in the groove of the housing, the plug cannot turn. In the front view, the bar moves up into the cuts as the plug turns',
           'Tumbler spring: a wire from the head of a disc that presses on the wall of the plug. It sets where the disc rests with no key',
           'Spacer: a thin plate between two discs',
           'Backup pin: a round rod that runs under the key. The lower arm of each disc is scooped out to clear it',
@@ -71,7 +71,7 @@
           'Locking bar: With | Without: takes the bar out of the model. Without it, any key all the way in turns the plug',
           'Make your own key: choose 0, left 1 to 4, or right 1 to 4 for each of the nine places',
           'Open with tools: apply tension, choose a disc and press Push once or drag the gold handle up. In Forced entry, select a tool to see where it applies force',
-          'Count key differs: choose the number of depths, the number of discs and the edges available. Both edges share depth zero',
+          'How many keys? Choose the number of depths, the number of discs and the edges available. Both edges share depth zero',
           'Learn and Quiz: select an answer for a hint or an explanation. Review a card and follow its return link to resume the quiz',
           'Help: press Esc to close'],
         'Rules of this model: Each push reduces the depth by one, from 5 to 0. Releasing tension resets all nine discs to 5. You cannot reset a single disc. Text describes the play at B. The bar tips when three discs reach B. With Some traps, two A grooves are replaced by cuts half as deep as B.'],
@@ -95,7 +95,7 @@
           'ダミーの溝：B溝の手前のA溝と、その先のC溝。どちらも浅い。「道具で開ける」で有無を切り替える',
           'テンション：内筒を回そうとする力',
           'トラップ：本物と似た手応えの半切り欠き。バーが途中で止まる',
-          'ロッキングバー：内筒の下で、ディスクの列に沿って内筒と外筒の境目に横たわる棒。外筒の溝に入っている間、内筒は回らない',
+          'ロッキングバー：内筒の下で、ディスクの列に沿って内筒と外筒の境目に横たわる棒。外筒の溝に入っている間、内筒は回らない。正面図では、内筒を回すとバーが下から切り欠きに入る',
           'タンブラーバネ：ディスクの頭から出て内筒の壁を押す針金。鍵がないときの位置を決める',
           '仕切板：ディスクとディスクの間の薄い板',
           'バックアップピン：鍵の下を通る丸い棒。ディスクの下の腕はこれを避けてえぐれている',
@@ -113,7 +113,7 @@
           '自分で鍵を作る：9か所それぞれで、0、左の1から4、右の1から4のどれかを選ぶ',
           '道具で開ける：テンションをかけ、手前から番号を選ぶ。「1段押す」か金色の柄を上にドラッグ。「破錠」では道具を選んで力が加わる場所を比べる',
           '鍵違いを数える：段差の数、枚数、鍵に刻む縁を選ぶ。段差0は左右共通',
-          '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら「問に戻る」のリンクで続ける',
+          '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら問題番号のリンクで続ける',
           'ヘルプ：Escキーで閉じる'],
         'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。'],
       ['扱わないこと',
@@ -514,7 +514,7 @@
 
   const quizGroups = {
     ja: [['錠前の作り', 7], ['道具と防犯性能', 7], ['鍵違いを数える', 3], ['ほかの錠前との違い', 3]],
-    en: [['Inside the lock', 7], ['Tools and ratings', 7], ['Counting key differs', 3], ['Comparing locks', 3]]
+    en: [['Inside the lock', 7], ['Tools and ratings', 7], ['Counting key patterns', 3], ['Comparing locks', 3]]
   };
 
   function quiz(lang) {

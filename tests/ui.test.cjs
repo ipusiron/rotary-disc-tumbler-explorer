@@ -547,3 +547,13 @@ test('the first pass keeps credit for a full cut and a restart clears overshoot'
   assert.equal(text(page,'tool-ready'),'準備：0/7枚');
   assert.equal(page.elements.get('tool-push').disabled,false);
 });
+
+test('the first push gives feedback before reaching a groove in either language', () => {
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-tool'); click(page,'tool-tension');
+    assert.match(text(page,'tool-body'),lang==='ja'?/「1段押す」/:/Press “Push once” to move disc 1/);
+    click(page,'tool-push');
+    assert.match(text(page,'tool-body'),lang==='ja'?/1段押しました/:/moved 1 step\./);
+  }
+});

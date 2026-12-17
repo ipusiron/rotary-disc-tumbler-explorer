@@ -905,3 +905,12 @@ test('each learning figure has its own drawing in both languages', () => {
     for (const e of svg.all()) for (const value of e.attrs.values()) assert.doesNotMatch(value,/NaN|undefined/);
   }
 });
+
+test('the depth comparison keeps the reference fixed and draws the second cut to scale', () => {
+  const svg = new Node('svg');
+  D.renderCuts(svg,{ index:4, room:C.CUT_DEPTH/2 },'ja');
+  const profiles = svg.all().filter(e=>e.tag==='path');
+  assert.equal(profiles.length,2);
+  const depths = profiles.map(e=>71-Number(e.getAttribute('d').match(/V71H[.0-9]+V([.0-9]+)/)[1]));
+  assert.ok(Math.abs(depths[0]-2*depths[1])<1e-6);
+});

@@ -739,6 +739,20 @@
     text(svg, 136, 239, names[kind], { 'font-size': 21, 'font-weight': 700, 'text-anchor': 'middle' });
   }
 
+  // An enlarged profile: both grooves use exactly the same scale.
+  function renderCuts(svg, d, lang) {
+    const en = lang === 'en', c = core();
+    const title = en ? 'Compare the depth of the cut' : '溝の深さを比べる図';
+    reset(svg, 310, 100, title, en ? 'The reference cut is on the left. The selected disc is on the right.' : '左が見本、右が選んだディスクです。');
+    const unit=46, half=c.CUT_HALF*unit;
+    for(const [x,h,name] of [[77,c.CUT_DEPTH,en?'Full cut B':'見本のB溝'],[233,d.room,en?'Disc '+d.index:d.index+'番の溝']]){
+      const top=71-h*unit;
+      el(svg,'path',{d:'M'+(x-62)+' 9h124V71H'+(x+half)+'V'+top+'H'+(x-half)+'V71H'+(x-62)+'Z',fill:C.left,stroke:C.leftEdge,'stroke-width':2});
+      text(svg,x,93,name,{'font-size':17,'text-anchor':'middle','font-weight':700});
+    }
+    line(svg,25,71-unit*c.CUT_DEPTH,285,71-unit*c.CUT_DEPTH,{stroke:C.keyEdge,'stroke-width':2,'stroke-dasharray':'5 4'});
+  }
+
   const LEARNING_FIGURES = Object.freeze(['pins','parts','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
   function renderLearning(svg, kind, lang) {
     const c = core(), en = lang === 'en';
@@ -838,5 +852,5 @@
     }
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));
