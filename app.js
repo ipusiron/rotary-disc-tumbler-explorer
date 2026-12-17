@@ -1,0 +1,463 @@
+(function () {
+  'use strict';
+  const C = globalThis.RotaryCore, D = globalThis.RotaryDiagrams, T = globalThis.RotaryContent;
+  const $ = (id) => document.getElementById(id);
+  const presets = C.KEYS;
+  const copy = key => ({ left: [...key.left], right: [...key.right] });
+  // The tabs: id, name (Japanese, English), and the short name shown below
+  // 415px wide (Japanese, English). The full name is always read aloud.
+  const TABS = [['key','鍵で<wbr>開ける','Open with a&nbsp;key','鍵','Key'],['tool','道具で<wbr>開ける','Open with tools','道具','Tools'],['compare','鍵を<wbr>比べる','Compare keys','比べる','Compare'],['count','鍵違いを<wbr>数える','Count key&nbsp;differs','数える','Count'],['learn','座学','Learn','座学','Learn'],['quiz','確認問題','Quiz','問題','Quiz']];
+  // The views of the drawing: id, name (Japanese, English). From 1024px both
+  // are shown side by side and the switch is not offered.
+  const VIEWS = [['top','上から','Top'],['front','正面から','Front']];
+  // The locking bar: fitted or taken out.
+  const BAR = [['on','あり','With'],['off','なし','Without']];
+  // The choices for one place of a key you make: no cut, or a cut on the
+  // left or the right edge from 1 to 4 deep.
+  const CUT_CHOICES = [['0','0','0']].concat(['L','R'].flatMap(side => [1,2,3,4].map(d => [side + d, (side === 'L' ? '左' : '右') + d, (side === 'L' ? 'L' : 'R') + d])));
+  const cutValue = cut => cut.depth === 0 ? '0' : cut.side + cut.depth;
+  // Only the language and the theme are saved.
+  const read = (key, allowed, fallback) => {
+    try { const value = localStorage.getItem('rotary-disc-' + key); return allowed.includes(value) ? value : fallback; }
+    catch (_) { return fallback; }
+  };
+  const query = new URLSearchParams(location.search).get('lang');
+  const state = {
+    lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
+    theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+    speed: 'normal', tab: 'key',
+    // No key is chosen at first: the three keys are there to try. Disc 5
+    // (where keys A and C differ from B) is shown from the front at first.
+    key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
+    phase: 'insert', playing: false, bar: true,
+    view: 'top', frontSeen: false, tried: { A: false, B: false, C: false },
+    open: { edit: false, slow: false, legend: false }
+  };
+  let raf = 0, last = null, keyDrag = null;
+  // A drag has just ended: the click that may follow must not choose a disc.
+  let keyGesture = false;
+  // The front view was opened by "Turn the plug", so turning back returns
+  // to the top view.
+  let autoFront = false;
+  let previewKey = '', iconsDrawn = false;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // From this width the top and front views sit next to each other.
+  const wide = matchMedia('(min-width: 1024px)');
+  // Below this width the front view leaves out its caption.
+  const narrow = matchMedia('(max-width: 389px)');
+  // Below this width the top view gets a taller strip for the numbers.
+  const small = matchMedia('(max-width: 359px)');
+  const U = (ja, en) => state.lang === 'ja' ? ja : en;
+  const save = (name) => { try { localStorage.setItem('rotary-disc-' + name, state[name]); } catch (_) {} };
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const on = (id, event, fn) => $(id).addEventListener(event, fn);
+  const button = (id, ja, en, cls = '') => `<button type="button" id="${id}" class="${cls}">${U(ja, en)}</button>`;
+  const svg = (id, cls = '') => `<svg id="${id}" class="${cls}" role="img"></svg>`;
+  const setText = (id, value) => { const node = $(id); if (node.textContent !== value) node.textContent = value; };
+  const discNames = (indexes) => {
+    const numbers = indexes.map(i => i + 1);
+    if (state.lang === 'ja') return numbers.map(v => v + '番').join(numbers.length > 2 ? '、' : 'と');
+    if (numbers.length === 1) return 'disc ' + numbers[0];
+    if (numbers.length === 2) return 'discs ' + numbers.join(' and ');
+    return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
+  };
+  const pending = () => `<div class="card"><p class="pending">${U('このタブは準備中です。','This tab is in preparation.')}</p></div>`;
+
+  function shell() {
+    document.documentElement.lang = state.lang;
+    document.title = 'Rotary Disc Tumbler Explorer — ' + U('左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops');
+    document.querySelector('meta[name="description"]').content = U('ロータリーディスクタンブラー錠の仕組みを、左右に振れるディスクとロッキングバーの動きで確かめるシミュレーターです。図の中の鍵を自分で動かせます。', 'A simulator of how a rotary disc tumbler lock works, shown by how a key swings its discs until the locking bar drops. Move the key in the drawing yourself.');
+    document.documentElement.dataset.theme = state.theme;
+    $('app').innerHTML = `
+      <header><div class="header-inner"><div class="header-copy"><h1>Rotary Disc Tumbler Explorer</h1><p class="subtitle">${U('左右に振れるディスクと<wbr>ロッキングバーでわかる<wbr>ロータリーディスク<wbr>タンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops')}</p></div><div class="header-actions">${button('language', state.lang === 'ja' ? 'EN' : 'JA', state.lang === 'ja' ? 'EN' : 'JA')}${button('theme', state.theme === 'dark' ? '☀' : '☾', state.theme === 'dark' ? '☀' : '☾', 'icon-button')}${button('help-open', '?', '?', 'icon-button')}</div></div></header>
+      <main>
+      <nav class="tabs" role="tablist" aria-label="${U('学習内容', 'Explore')}">${TABS.map(([id,ja,en,shortJa,shortEn])=>`<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${state.tab===id}" tabindex="${state.tab===id?0:-1}" aria-label="${U(ja,en).replace(/<wbr>/g,'').replace(/&nbsp;/g,' ')}"><span class="tab-long" aria-hidden="true">${U(ja,en)}</span><span class="tab-short" aria-hidden="true">${U(shortJa,shortEn)}</span></button>`).join('')}</nav>
+      <section id="panel-key" class="panel" role="tabpanel" aria-labelledby="tab-key">
+        <div class="card flow">
+          <p class="guide">${U('合う鍵を入れると、なぜ錠前は開くのでしょうか。図の鍵を右へ動かして、ディスクが左右に振れる様子を見てください。各ディスクの外周には切り欠きがあり、9枚の切り欠きがロッキングバーの下に一列にそろうと、バーが落ちて内筒が回ります。', 'Why does a lock open with the right key? Move the key in the drawing to the right and watch the discs swing left and right. Each disc has a cut in its rim. When the cuts of all nine discs line up under the locking bar, the bar drops into them and the plug turns.')}</p>
+          <div class="key-grid" role="radiogroup" aria-label="${U('試す鍵', 'Key to try')}">${Object.keys(presets).map(name=>`<button type="button" role="radio" id="key-${name}" class="key-choice" aria-checked="${state.preset===name}" tabindex="-1"><span class="key-choice-top">${svg('key-shape-'+name)}<span>${U('鍵','Key ')}${name}</span></span><small id="key-result-${name}"></small></button>`).join('')}</div>
+          <div class="view-row"><div class="bar-row"><span id="bar-name" class="bar-name">${U('ロッキングバー','Locking bar')}</span><div id="bar-switch" class="view-switch" role="radiogroup" aria-labelledby="bar-name">${BAR.map(([id,ja,en])=>`<button type="button" role="radio" id="bar-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div><div id="view-switch" class="view-switch" role="radiogroup" aria-label="${U('表示する図', 'Drawing')}">${VIEWS.map(([id,ja,en])=>`<button type="button" role="radio" id="view-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div>
+          <div id="stage" class="stage" data-view="${state.view}">
+            ${svg('top','stage-top')}${svg('front','stage-front')}${svg('key-mini','key-mini')}
+          </div>
+          <div id="key-status" class="status status-fixed" role="status"><div class="status-head"><strong id="alignment"></strong><span id="key-custom" class="custom-key" hidden></span></div><p id="reason"></p><p id="aha" class="aha"><b class="aha-label">${U('なるほど', 'Aha')}</b><span id="aha-text"></span></p></div>
+          <div class="actions">${button('key-action','鍵を入れる','Insert key')}<button type="button" id="turn-action" aria-describedby="key-why">${U('内筒を回す','Turn the plug')}</button></div>
+          <p id="key-why" class="why"></p>
+          <details id="key-legend"${state.open.legend?' open':''}><summary>${U('凡例（色と印）', 'Legend (colors and marks)')}</summary><div class="fold">
+            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む）','Blue: left disc (reads the left edge of the key)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む）','Orange: right disc (reads the right edge of the key)')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵（上から見た図では、上の縁が左の縁、下の縁が右の縁）','Gold: key (in the top view, the upper edge is the left edge and the lower edge the right edge)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの下にそろったディスク','Green: disc with its cut under the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを支えて、落ちないようにしているディスク','Red-brown ×: disc holding up the bar')}</span></div>
+            <p class="small">${U('ディスクのすき間が切り欠きです。その上下の薄い所は浅いダミーの溝で、バーは落ち込めません。','The gap in a disc is its cut. The pale marks one step either side are shallow dummy grooves, too shallow for the bar.')}</p>
+          </div></details>
+          <details id="key-slow"${state.open.slow?' open':''}><summary>${U('鍵の位置と速さ', 'Key position and speed')}</summary><div class="fold">
+            <div class="progress-control"><label class="progress-label" for="insertion"><span>${U('鍵の位置','Key position')}</span><output id="insertion-value">0%</output></label><input id="insertion" type="range" min="0" max="1000" step="1" value="0"></div>
+            <div class="speed-row"><label for="speed">${U('動きの速さ','Speed')}</label><select id="speed"><option value="slow">${U('ゆっくり（奥まで4秒）','Slow (4 seconds)')}</option><option value="normal">${U('ふつう（奥まで1.5秒）','Normal (1.5 seconds)')}</option><option value="fast">${U('はやい（奥まで0.7秒）','Fast (0.7 seconds)')}</option></select>${button('reset','最初に戻す','Start over')}</div>
+          </div></details>
+          <details id="key-edit"${state.open.edit?' open':''}><summary>${U('自分で鍵を作る', 'Make your own key')}</summary><div class="fold">
+            <p class="small">${U('9か所それぞれで、刻む縁（左・右）と深さ（1〜4）を選びます。数字が大きいほど深く削り、鍵山が低くなります。0はどちらの縁も削りません。番号は、鍵を入れる側から1番〜9番です。選び直すと、鍵は錠前の外に戻ります。', 'For each of the nine places, choose the edge (left or right) and the depth (1 to 4). A larger number is a deeper cut, that is, a lower bitting. 0 leaves both edges uncut. The places are numbered 1 to 9 from the side where the key goes in. Changing a place moves the key back outside the lock.')}</p>
+            <div class="edit-preview">${svg('key-edit-shape')}</div>
+            <div class="edit-grid">${C.cutsOf(state.key).map((cut,i)=>`<label><span>${U(`${i+1}番`,`Place ${i+1}`)}</span><select id="cut-${i}">${CUT_CHOICES.map(([value,ja,en])=>`<option value="${value}">${U(ja,en)}</option>`).join('')}</select></label>`).join('')}</div>
+          </div></details>
+          <p class="small">${U('図の番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a numbered circle in the drawing to see that disc from the front.')}</p>
+        </div>
+      </section>
+      ${TABS.slice(1).map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${pending()}</section>`).join('')}
+      </main><footer><p>© 2026 IPUSIRON</p><div class="footer-links"><a href="https://hackinglab.online/" target="_blank" rel="noopener noreferrer">${U('ハッキング・ラボ・オンライン','Hacking Lab Online')}</a><span class="footer-separator" aria-hidden="true"></span><a href="https://github.com/ipusiron/rotary-disc-tumbler-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></div></footer>
+      <dialog id="help" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">${U('使い方','Help')}</h2><button id="help-close" type="button" class="icon-button" aria-label="${U('ヘルプを閉じる','Close help')}">×</button></div>${T.help(state.lang)}</dialog>`;
+    $('theme').setAttribute('aria-label', U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));
+    $('help-open').setAttribute('aria-label', U('ヘルプを開く','Open help'));
+    $('language').setAttribute('aria-label',state.lang==='ja'?'Switch to English':'日本語に切り替える');
+    $('speed').value = state.speed;previewKey = '';iconsDrawn = false;
+    // The button already says which key it is; the small picture adds nothing to read aloud.
+    for (const name of Object.keys(presets)) $('key-shape-'+name).setAttribute('aria-hidden','true');
+    bind(); render();
+  }
+
+  function pause() {
+    finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null; state.playing=false;
+  }
+  function start(phase) {
+    pause(); state.phase=phase; state.playing=true;
+    if (reducedMotion.matches) { advance(100000); render(); return; }
+    render(); raf=requestAnimationFrame(tick);
+  }
+  function tick(time) {
+    if (!state.playing) return;
+    const dt=last===null?0:Math.min(time-last,80); last=time;
+    advance(dt); render();
+    if(state.playing) raf=requestAnimationFrame(tick); else last=null;
+  }
+  function advance(dt) {
+    const duration={slow:4000,normal:1500,fast:700}[state.speed], turnDuration={slow:1600,normal:800,fast:400}[state.speed];
+    if(state.phase==='insert') {
+      state.insertion=clamp(state.insertion+dt/duration,0,1);
+      if(state.insertion===1) { pause();state.phase='inserted';markTried(); }
+    } else if(state.phase==='withdraw') {
+      state.insertion=clamp(state.insertion-dt/duration,0,1);
+      if(state.insertion===0){pause();state.phase='insert';}
+    } else if(state.phase==='rotate') {
+      state.angle=clamp(state.angle+C.TURN*dt/turnDuration,0,C.TURN);
+      if(state.angle===C.TURN) pause();
+    } else if(state.phase==='return') {
+      state.angle=clamp(state.angle-C.TURN*dt/turnDuration,0,C.TURN);
+      if(state.angle===0){pause();state.phase='ready';if(autoFront)state.view='top';autoFront=false;}
+    }
+    if(reducedMotion.matches&&state.playing) advance(dt);
+  }
+  function resetKey() { pause();state.insertion=0;state.angle=0;state.phase='insert';state.view='top';autoFront=false; }
+  // A preset counts as tried once it has reached the back of the lock.
+  function markTried() { if(state.insertion===1&&Object.hasOwn(state.tried,state.preset))state.tried[state.preset]=true; }
+  function canMoveKey() { return state.angle===0&&!(state.playing&&['rotate','return'].includes(state.phase)); }
+  // A key is chosen (A, B, C, or one made by hand).
+  const keyChosen=()=>state.preset!==null;
+  function finishKeyDrag() {
+    if(!keyDrag)return;
+    const drag=keyDrag;keyDrag=null;
+    // The click that ends this gesture arrives before the timer; later
+    // clicks, such as one from assistive technology, are let through.
+    setTimeout(()=>{keyGesture=false;},0);
+    drag.svg.classList.remove('is-dragging');
+    if(drag.svg.hasPointerCapture(drag.pointerId))drag.svg.releasePointerCapture(drag.pointerId);
+  }
+  function setKeyInsertion(value) {
+    state.insertion=clamp(Math.round(value*1000)/1000,0,1);
+    state.phase=state.insertion===1?'inserted':'insert';
+    markTried();
+  }
+  function selectDisc(index) {
+    if(!Number.isInteger(index)||index<0||index>=C.COUNT)return;
+    state.selected=index;
+    if(!wide.matches){state.view='front';state.frontSeen=true;}
+    render();
+    if(state.view==='front'&&!wide.matches)$('view-front').focus({preventScroll:true});
+  }
+  function svgPoint(target,event) {
+    const matrix=target.getScreenCTM();
+    return matrix?new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()):null;
+  }
+  function bindKeyDiagram() {
+    const top=$('top');
+    top.setAttribute('tabindex','-1');
+    // A touch near the key can be reported on a number below it. The
+    // position decides: above the strip of numbers, and within the length of
+    // the key, it is the key.
+    const onKey=(target,point)=>{
+      if(target.closest('[data-key-drag]'))return true;
+      if(!point||!target.closest('[data-disc-select]'))return false;
+      const left=Number(top.dataset.keyX),scale=Number(top.dataset.keyScaleX);
+      return point.y<Number(top.dataset.keyBottom)&&point.x>=left-62*scale&&point.x<=left+C.TIP*scale+13;
+    };
+    top.addEventListener('click',event=>{
+      if(keyGesture){keyGesture=false;return;}
+      const target=event.target.closest('[data-disc-select]');
+      if(target)selectDisc(Number(target.dataset.discSelect));
+    });
+    top.addEventListener('keydown',event=>{
+      const disc=event.target.closest('[data-disc-select]');
+      if(disc){
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDisc(Number(disc.dataset.discSelect));}
+        return;
+      }
+      if(!event.target.closest('[data-key-drag]')||!canMoveKey()||!keyChosen())return;
+      // The key works as a slider: 5% per arrow key, Home and End for the ends.
+      const twentieths=state.insertion*20;
+      const value=event.key==='ArrowRight'?(Math.floor(twentieths+1e-7)+1)/20:
+        event.key==='ArrowLeft'?(Math.ceil(twentieths-1e-7)-1)/20:
+        event.key==='Home'?0:event.key==='End'?1:null;
+      if(value===null)return;
+      event.preventDefault();pause();setKeyInsertion(value);render();
+    });
+    top.addEventListener('touchstart',event=>{
+      if(event.cancelable&&canMoveKey()&&keyChosen()&&event.touches.length===1&&onKey(event.target,svgPoint(top,event.touches[0])))event.preventDefault();
+    },{passive:false});
+    top.addEventListener('pointerdown',event=>{
+      keyGesture=false;
+      if(keyDrag||!canMoveKey()||!keyChosen()||event.button!==0||event.isPrimary===false)return;
+      const point=svgPoint(top,event);if(!point||!onKey(event.target,point))return;
+      event.preventDefault();pause();keyGesture=true;
+      setKeyInsertion(state.insertion);
+      keyDrag={svg:top,pointerId:event.pointerId,startX:point.x,startInsertion:state.insertion};
+      top.setPointerCapture(event.pointerId);top.focus({preventScroll:true});render();
+    });
+    top.addEventListener('pointermove',event=>{
+      const drag=keyDrag;if(!drag||drag.pointerId!==event.pointerId)return;
+      if(!canMoveKey()){finishKeyDrag();render();return;}
+      const point=svgPoint(top,event);if(!point)return;
+      event.preventDefault();
+      // Only the horizontal movement of the pointer moves the key.
+      const travel=C.TIP*Number(top.dataset.keyScaleX);
+      if(!Number.isFinite(travel)||travel<=0)return;
+      setKeyInsertion(drag.startInsertion+(point.x-drag.startX)/travel);
+      render();
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])top.addEventListener(type,event=>{
+      if(keyDrag&&keyDrag.pointerId===event.pointerId){finishKeyDrag();render();}
+    });
+  }
+
+  // A group of radio buttons: a click chooses one; the arrow keys (and Home
+  // and End) move to another and choose it.
+  function radioKeys(ids,choose) {
+    ids.forEach((id,i)=>{
+      on(id,'click',()=>choose(id));
+      on(id,'keydown',e=>{
+        const step=['ArrowRight','ArrowDown'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0;
+        const target=e.key==='Home'?0:e.key==='End'?ids.length-1:step?(i+step+ids.length)%ids.length:null;
+        if(target===null)return;
+        e.preventDefault();
+        if($(ids[target]).disabled)return;
+        choose(ids[target]);$(ids[target]).focus();
+      });
+    });
+  }
+  function selectKey(name,key) { if(!canMoveKey())return;resetKey();state.key=copy(key);state.preset=name;render(); }
+  // After a tab change, start reading from the top of the new panel. The tab
+  // row is sticky, so only a page scrolled past the header needs to move.
+  function showPanelTop() {
+    const top=document.querySelector('header').offsetHeight;
+    if(window.scrollY>top)window.scrollTo(0,top);
+  }
+  function switchTab(tab,focus=false) {
+    pause();state.tab=tab;
+    render();showPanelTop();if(focus)$('tab-'+tab).focus({preventScroll:true});
+  }
+  function fullInsertion() { if(!canMoveKey())return;pause();setKeyInsertion(state.insertion);render(); }
+  function keyDirection() {
+    // Which way the left button moves the key when it is not moving.
+    return state.insertion===1||(state.phase==='withdraw'&&state.insertion>0)?'withdraw':'insert';
+  }
+  function moveKey() {
+    if(!canMoveKey())return;
+    // No key yet: the button says why, and the first key takes the focus.
+    if(!keyChosen()){render();$('key-A').focus();return;}
+    if(state.playing){pause();render();return;}
+    state.view='top';autoFront=false;start(keyDirection());
+  }
+  const sampled=()=>C.sample(state.key,state.insertion,{bar:state.bar});
+  function turnPlug() {
+    if(state.playing){if(['rotate','return'].includes(state.phase)){pause();render();}return;}
+    if(state.insertion!==1||!sampled().canTurn)return;
+    const back=state.angle===C.TURN||(state.angle>0&&state.phase==='return');
+    // The turn is seen from the front.
+    if(state.view==='top'&&!wide.matches){state.view='front';state.frontSeen=true;autoFront=true;}
+    start(back?'return':'rotate');
+  }
+  function setBar(value) {
+    if(!canMoveKey()||state.bar===value)return;
+    pause();state.bar=value;
+    if(state.phase==='ready')state.phase=state.insertion===1?'inserted':'insert';
+    render();
+  }
+  function bind() {
+    on('language','click',()=>{pause();state.lang=state.lang==='ja'?'en':'ja';save('lang');shell();$('language').focus();});
+    on('theme','click',()=>{if(keyDrag){finishKeyDrag();render();}state.theme=state.theme==='light'?'dark':'light';save('theme');document.documentElement.dataset.theme=state.theme;$('theme').textContent=state.theme==='dark'?'☀':'☾';$('theme').setAttribute('aria-label',U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));});
+    on('help-open','click',()=>{pause();render();$('help').showModal();$('help-close').focus();});
+    on('help-close','click',()=>$('help').close());on('help','close',()=>$('help-open').focus());
+    // A press on the dimmed page around the help closes it as well.
+    on('help','click',e=>{const box=$('help').getBoundingClientRect();if(e.target===$('help')&&(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom))$('help').close();});
+    const tabs=TABS.map(tab=>tab[0]);
+    tabs.forEach((tab,i)=>{on('tab-'+tab,'click',()=>switchTab(tab));on('tab-'+tab,'keydown',e=>{let target;if(e.key==='ArrowRight')target=tabs[(i+1)%tabs.length];if(e.key==='ArrowLeft')target=tabs[(i+tabs.length-1)%tabs.length];if(e.key==='Home')target=tabs[0];if(e.key==='End')target=tabs[tabs.length-1];if(target){e.preventDefault();switchTab(target,true);}});});
+    // Keys A, B, C are one group: one stop for the Tab key, and the arrow
+    // keys move to the next key and choose it.
+    radioKeys(Object.keys(presets).map(name=>'key-'+name),id=>selectKey(id.slice(4),presets[id.slice(4)]));
+    radioKeys(BAR.map(([id])=>'bar-'+id),id=>setBar(id==='bar-on'));
+    for(let i=0;i<C.COUNT;i++){
+      on('cut-'+i,'focus',()=>{if(state.playing){pause();render();}});
+      on('cut-'+i,'change',e=>{
+        const value=String(e.target.value),choice=CUT_CHOICES.find(([v])=>v===value);
+        if(!choice||!canMoveKey()){e.target.value=cutValue(C.cutsOf(state.key)[i]);return;}
+        const cuts=C.cutsOf(state.key);
+        cuts[i]=value==='0'?{side:null,depth:0}:{side:value[0],depth:Number(value[1])};
+        selectKey('custom',C.keyFromCuts(cuts));
+      });
+    }
+    on('key-action','click',moveKey);
+    on('turn-action','click',turnPlug);
+    // One stop for the Tab key; the arrow keys move between the two views.
+    radioKeys(VIEWS.map(([id])=>'view-'+id),id=>{state.view=id.slice(5);autoFront=false;if(state.view==='front')state.frontSeen=true;render();});
+    on('insertion','input',e=>{if(!canMoveKey()||!keyChosen())return;pause();setKeyInsertion(Number(e.target.value)/1000);render();});
+    on('insertion','change',fullInsertion);
+    on('reset','click',()=>{resetKey();render();});
+    // The speed is not saved.
+    on('speed','change',e=>{state.speed=e.target.value;});
+    on('key-edit','toggle',e=>{state.open.edit=e.target.open;});
+    on('key-slow','toggle',e=>{state.open.slow=e.target.open;});
+    on('key-legend','toggle',e=>{state.open.legend=e.target.open;});
+    bindKeyDiagram();
+  }
+
+  // What a key did when it was tried (with the bar fitted).
+  function keyResult(key) {
+    const wrong=C.sample(key,1).discs.filter(d=>!d.aligned);
+    if(!wrong.length)return U('合う鍵','Fits');
+    const low=wrong.filter(d=>d.miss==='low').map(d=>d.index-1),high=wrong.filter(d=>d.miss==='high').map(d=>d.index-1);
+    if(!high.length)return U(`${discNames(low)}が低い`,`Low at ${low.map(i=>i+1).join(', ')}`);
+    if(!low.length)return U(`${discNames(high)}が高い`,`High at ${high.map(i=>i+1).join(', ')}`);
+    return U('合わない鍵','Does not fit');
+  }
+  const stepWord=(k)=>U(`${k}段`,`${k} ${k===1?'step':'steps'}`);
+  const contrast=()=>U('ディスクタンブラー錠では、板そのものが外筒の溝に入って回転を止めます。この錠前では、ロッキングバーがその役をします。','In a wafer tumbler lock, the wafers themselves go into the grooves of the housing and stop the plug. In this lock, the locking bar does that job.');
+  // Title, body, and an optional "aha" note for the key tab.
+  function keyStatus(model) {
+    const title=U(`そろった切り欠き：${model.alignedCount}/9枚`,`Cuts lined up: ${model.alignedCount}/9`);
+    if(!keyChosen())return {tone:'',title:U('鍵を選んでください','Choose a key'),
+      body:U('鍵A・B・Cの3本を試して、合う鍵を探します。まず上の3本から1本選んでください。','Try keys A, B, and C to find the one that fits. First choose one of the three above.'),aha:''};
+    if(state.angle===C.TURN){
+      if(!state.bar)return {tone:'open',title:U('回りました','The plug has turned'),
+        body:model.allAligned?U('バーがないので、内筒を止める部品はありません。ディスクは内筒の中で振れるだけで、外筒には出ていません。','With no bar, nothing stops the plug. The discs only swing inside the plug and never reach the housing.'):
+          U('バーがないので、切り欠きがそろっていなくても内筒が回りました。ディスクは内筒の中で振れるだけで、外筒には出ていません。','With no bar, the plug turned even though the cuts are not lined up. The discs only swing inside the plug and never reach the housing.'),
+        aha:contrast()};
+      return {tone:'open',title:U('開きました','Unlocked'),
+        body:U('内筒が回りました（この模型では90°まで回ります）。ロッキングバーは切り欠きに入ったまま、ディスクや鍵と一緒に回っています。外筒と溝は動きません。','The plug has turned (90° at most in this model). The locking bar stays in the cuts and turns with the discs and the key. The housing and its groove do not move.'),
+        aha:U('いまは鍵を抜けません。バーが切り欠きに入っていて、ディスクが振れないからです。','The key cannot come out now. The bar is in the cuts, so the discs cannot swing.')};
+    }
+    if(state.angle>0)return {tone:'',title:state.playing?U('内筒が回っています','The plug is turning'):U('内筒を途中で止めました','The plug is stopped partway'),
+      body:state.bar?U('回し始めると、ロッキングバーが外筒の溝の斜面に押されて、切り欠きへ下がります。そのあとは、バー・ディスク・鍵が内筒と一緒に回ります。','As the plug starts to turn, the slopes of the groove in the housing push the locking bar down into the cuts. Then the bar, the discs, and the key turn with the plug.'):
+        U('ディスクと鍵は、内筒と一緒に回ります。','The discs and the key turn with the plug.'),aha:''};
+    if(state.insertion===0)return {tone:'',title,
+      body:state.bar?U('鍵がないとき、9枚のディスクはばねに押されて端まで振れています。切り欠きがバーの下にないので、ロッキングバーは外筒の溝に入ったままで、内筒は回りません。','With no key, springs swing all nine discs to their far ends. No cut is under the bar, so the locking bar stays in the groove of the housing and the plug cannot turn.'):
+        U('ロッキングバーを外しています。ディスクはばねに押されて端まで振れていますが、内筒の中で振れているだけです。','The locking bar is taken out. Springs swing the discs to their far ends, but they only swing inside the plug.'),
+      aha:state.bar?U('ディスクは外筒には出ません。内筒を止めているのはロッキングバーです。','The discs never reach the housing. What stops the plug is the locking bar.'):
+        U('鍵を奥まで入れると、どの鍵でも内筒を回せます。','With any key all the way in, the plug can turn.')};
+    if(state.insertion<1)return {tone:'',title,
+      body:U('鍵の縁に沿って、ディスクが左右に振れています。切り欠きもバーの下を行き来します。','The discs swing left and right along the edges of the key. Their cuts move back and forth under the bar.'),
+      aha:U('青のディスクは鍵の左の縁を、橙のディスクは右の縁を読みます。','The blue discs read the left edge of the key, and the orange discs the right edge.')};
+    if(model.allAligned){
+      if(state.phase==='ready'){
+        const rest=['A','C'].filter(name=>!state.tried[name]);
+        return {tone:'',title,body:U('元の位置に戻りました。鍵を抜けます。','The plug is back where it started. You can pull the key out.'),
+          aha:!rest.length?(state.bar?U('3本とも試しました。「ロッキングバー：なし」にして、鍵Aや鍵Cでも回してみてください。','You have tried all three keys. Switch the locking bar to “Without” and turn the plug with key A or C.'):U('「自分で鍵を作る」で、刻みを変えて確かめられます。','Under “Make your own key,” you can change the cuts and check.')):
+            U(`次は${rest.map(name=>'鍵'+name).join('と')}を試してください。どのディスクがバーを支えるでしょうか。`,`Try ${rest.map(name=>'key '+name).join(' and ')} next. Which disc will hold up the bar?`)};
+      }
+      if(!state.bar)return {tone:'',title,
+        body:U('9枚とも切り欠きがそろっています。いまはバーがないので、そろっていなくても内筒を回せます。','All nine cuts are lined up. With no bar, the plug would turn even if they were not.'),
+        aha:U('「ロッキングバー：なし」のまま、鍵Aや鍵Cでも回してみてください。','Keep the bar out and try turning the plug with key A or C.')};
+      return {tone:'',title,
+        body:U('9枚とも、切り欠きがバーの下に一列にそろいました。内筒を回すと、ロッキングバーが切り欠きに落ちて、内筒が回ります。','All nine cuts are in one line under the bar. When you turn the plug, the locking bar drops into the cuts and the plug turns.'),
+        aha:U('切り欠きが1枚でもずれていると、バーは落ちません。','If even one cut is off, the bar cannot drop.')};
+    }
+    const wrong=model.discs.filter(d=>!d.aligned);
+    if(!state.bar)return {tone:'',title,
+      body:U(`${discNames(wrong.map(d=>d.index-1))}の切り欠きがずれていますが、バーがないので内筒を回せます。`,`The ${wrong.length>1?'cuts':'cut'} of ${discNames(wrong.map(d=>d.index-1))} ${wrong.length>1?'are':'is'} off, but with no bar the plug can turn.`),
+      aha:contrast()};
+    const count=model.alignedCount;
+    const still=count>1?U(`ほかの${count}枚がそろっていても、内筒は回りません。`,`The plug cannot turn, even with the other ${['','one','two','three','four','five','six','seven','eight'][count]} lined up.`):U('内筒は回りません。','The plug cannot turn.');
+    let body,aha;
+    if(wrong.length===1){
+      const d=wrong[0],n=d.index,k=Math.round(Math.abs(d.offset));
+      body=d.miss==='low'?U(`${n}番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの下から${stepWord(k)}ずれているので、ロッキングバーは落ちず、${still}`,`Cut ${n} is too low and does not push the disc far enough. Its cut is ${stepWord(k)} away from the bar, so the bar cannot drop. ${still}`):
+        U(`${n}番の鍵山が高く、ディスクを押しすぎています。切り欠きがバーの下から${stepWord(k)}ずれているので、ロッキングバーは落ちず、${still}`,`Cut ${n} is too high and pushes the disc too far. Its cut is ${stepWord(k)} away from the bar, so the bar cannot drop. ${still}`);
+      aha=d.miss==='low'?U(`${n}番のディスクは、あと${stepWord(k)}押すとそろいます。`,`Disc ${n} lines up if it is pushed ${stepWord(k)} further.`):
+        U('押しすぎても、切り欠きはバーの下からずれます。','Pushed too far, the cut also moves away from the bar.');
+    }else{
+      body=U(`${discNames(wrong.map(d=>d.index-1))}の切り欠きがバーの下からずれています。ロッキングバーは落ちず、${still}`,`The cuts of ${discNames(wrong.map(d=>d.index-1))} are away from the bar, so the bar cannot drop. ${still}`);
+      aha=U('鍵山が低くても高くても、切り欠きがずれてバーは落ちません。','Whether a cut is too low or too high, the cut of the disc moves away and the bar cannot drop.');
+    }
+    return {tone:'warn',title,body,aha};
+  }
+  function render() {
+    const model=sampled(), turning=state.angle>0, keyMovable=canMoveKey();
+    const draw={key:state.key,insertion:state.insertion,angle:state.angle,selected:state.selected,lang:state.lang,bar:state.bar,keyInteractive:keyMovable&&keyChosen(),
+      crop:!wide.matches,tall:small.matches,tight:narrow.matches,markSelected:wide.matches||state.frontSeen,showBlockers:state.insertion===1,markCuts:state.preset==='A'||state.preset==='C',hint:state.insertion===0&&keyMovable&&keyChosen()&&!state.playing,hideTurnNote:!wide.matches};
+    const panel=$('panel-key');
+    Object.assign(panel.dataset,{insertion:state.insertion,angle:state.angle,phase:state.phase,playing:state.playing,aligned:model.alignedCount,bar:state.bar?'on':'off',preset:state.preset||'',selected:state.selected+1});
+    TABS.forEach(([tab])=>{$('panel-'+tab).hidden=tab!==state.tab;$('tab-'+tab).setAttribute('aria-selected',state.tab===tab);$('tab-'+tab).tabIndex=state.tab===tab?0:-1;});
+    // Keys A, B, C: one is chosen (none for a key made by hand, and then
+    // the first one takes the Tab key).
+    for(const name of Object.keys(presets)){
+      $('key-'+name).setAttribute('aria-checked',String(state.preset===name));$('key-'+name).disabled=!keyMovable;
+      $('key-'+name).tabIndex=state.preset===name||((state.preset==='custom'||state.preset===null)&&name==='A')?0:-1;
+      setText('key-result-'+name,state.tried[name]?keyResult(presets[name]):U('まだ試して​いません','Not tried yet'));
+      $('key-'+name).dataset.tried=state.tried[name];
+    }
+    if(!iconsDrawn){iconsDrawn=true;for(const name of Object.keys(presets))D.renderKey($('key-shape-'+name),presets[name],'',true);}
+    $('key-custom').hidden=state.preset!=='custom';setText('key-custom',state.preset==='custom'?U('作った鍵','Your key'):'');
+    const shape=state.key.left.join()+'/'+state.key.right.join();
+    if(previewKey!==shape){previewKey=shape;D.renderKey($('key-edit-shape'),state.key,U('いまの鍵の形','The shape of the key now'),false);
+      // On narrow screens the top view shows only the tip of the key: a small
+      // picture of the whole key sits in the corner of the drawing.
+      D.renderKey($('key-mini'),state.key,U('鍵の全体の形','The whole key'),false);}
+    C.cutsOf(state.key).forEach((cut,i)=>{$('cut-'+i).value=cutValue(cut);$('cut-'+i).disabled=!keyMovable;});
+    BAR.forEach(([id])=>{const chosen=(id==='on')===state.bar;$('bar-'+id).setAttribute('aria-checked',String(chosen));$('bar-'+id).tabIndex=chosen?0:-1;$('bar-'+id).disabled=!keyMovable;});
+    $('insertion').value=Math.round(state.insertion*1000);$('insertion').disabled=!keyMovable||!keyChosen();
+    $('insertion-value').textContent=Math.round(state.insertion*100)+'%';
+    $('speed').value=state.speed;
+    const status=keyStatus(model);
+    // While the key or the plug is moving the text changes many times; it is
+    // read aloud once, when the movement has stopped.
+    $('key-status').setAttribute('aria-live',state.playing||keyDrag?'off':'polite');
+    setText('alignment',status.title);setText('reason',status.body);setText('aha-text',status.aha);$('aha').hidden=!status.aha;
+    $('key-status').classList.toggle('warn',status.tone==='warn');$('key-status').classList.toggle('open',status.tone==='open');
+    // Two buttons carry the whole sequence. While something moves, the button
+    // that started it becomes "Stop"; the next step is the filled button.
+    const moving=state.playing&&['insert','withdraw'].includes(state.phase),rotating=state.playing&&['rotate','return'].includes(state.phase);
+    const turnBack=state.angle===C.TURN||(turning&&state.phase==='return');
+    setText('key-action',moving?U('止める','Stop'):keyDirection()==='withdraw'?U('鍵を抜く','Pull key out'):U('鍵を入れる','Insert key'));
+    $('key-action').disabled=!keyMovable;
+    // Before a key is chosen the button stays focusable and says why under it.
+    $('key-action').setAttribute('aria-disabled',String(!keyChosen()));
+    setText('turn-action',rotating?U('止める','Stop'):turnBack?U('元に戻す','Turn back'):U('内筒を回す','Turn the plug'));
+    // The button stays focusable while it cannot be used, so the reason
+    // under it is read together with its name.
+    const turnLocked=!model.canTurn||moving;
+    $('turn-action').setAttribute('aria-disabled',String(turnLocked));$('turn-action').dataset.locked=turnLocked;
+    const turnNext=turning||rotating||(model.canTurn&&state.phase!=='ready');
+    $('turn-action').classList.toggle('primary',turnNext);$('key-action').classList.toggle('primary',!turnNext);
+    setText('key-why',!keyChosen()?U('まず鍵A・B・Cから1本選んでください。','First choose key A, B, or C.'):!keyMovable?(turnBack||state.angle===0?U('元に戻すと、鍵を抜けます。','Turn the plug back to pull the key out.'):U('最後まで回してから元に戻すと、鍵を抜けます。','Finish turning, then turn back to pull the key out.')):state.insertion<1?U('鍵を奥まで入れると回せます。','Insert the key all the way to turn the plug.'):!model.canTurn?U('切り欠きがそろっていないので回せません。','The cuts are not lined up, so the plug cannot turn.'):'');
+    $('stage').dataset.view=state.view;
+    VIEWS.forEach(([id])=>{$('view-'+id).setAttribute('aria-checked',String(state.view===id));$('view-'+id).tabIndex=state.view===id?0:-1;});
+    $('top').classList.toggle('is-dragging',!!keyDrag);$('top').dataset.keyInteractive=keyMovable;
+    if(state.tab==='key'){
+      // Number circles are rebuilt on each draw; keep keyboard focus on them.
+      const active=document.activeElement,focused=$('top').contains(active)?active.closest('[data-disc-select]'):null;
+      D.renderTop($('top'),draw);D.renderFront($('front'),draw);
+      if(focused&&(wide.matches||state.view==='top'))$('top').querySelector(`[data-disc-select="${focused.dataset.discSelect}"]`).focus({preventScroll:true});
+    }
+  }
+
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();render();}});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&keyDrag){event.preventDefault();finishKeyDrag();render();}});
+  window.addEventListener('blur',()=>{if(keyDrag){finishKeyDrag();render();}});
+  reducedMotion.addEventListener('change',()=>{if(state.playing){pause();render();}});
+  // Switching between narrow and wide layouts redraws the windows of the drawings.
+  for(const media of [wide,narrow,small])media.addEventListener('change',()=>{finishKeyDrag();render();});
+  shell();
+})();

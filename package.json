@@ -1,0 +1,9 @@
+{
+  "name": "rotary-disc-tumbler-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Explore how a key swings the discs of a rotary disc tumbler lock until the locking bar drops.",
+  "scripts": { "test": "node --test tests/*.test.cjs" },
+  "engines": { "node": ">=22" },
+  "license": "MIT"
+}

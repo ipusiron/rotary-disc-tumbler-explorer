@@ -1,0 +1,232 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const root = path.resolve(__dirname, '..');
+const read = name => fs.readFileSync(path.join(root, name), 'utf8');
+
+// app.js reads elements by id without null checks, so an id that is missing
+// from the template stops the whole page. This runs the real script against
+// a stand-in document, records every id it asks for, and compares that list
+// with the ids in the markup it produced.
+function standIn(extra) {
+  const target = function () {};
+  const node = new Proxy(target, {
+    get(_, key) {
+      if (extra && key in extra) return extra[key];
+      if (key === Symbol.toPrimitive) return () => '';
+      if (key === Symbol.iterator) return undefined;
+      return node;
+    },
+    set(_, key, value) { if (extra && key in extra) extra[key] = value; return true; },
+    apply() { return node; },
+    construct() { return node; }
+  });
+  return node;
+}
+
+function boot(lang, options = {}) {
+  const requested = new Set();
+  const listeners = new Map();
+  const saved = {};
+  let markup = '';
+  const element = id => {
+    const own = {
+      addEventListener(type, handler) { listeners.set(id + ':' + type, handler); },
+      contains() { return false; },
+      get innerHTML() { return id === 'app' ? markup : ''; },
+      set innerHTML(value) { if (id === 'app') markup = String(value); },
+      textContent: '', dataset: {}, hidden: false, disabled: false, value: ''
+    };
+    return standIn(own);
+  };
+  const elements = new Map();
+  const document = standIn({
+    getElementById(id) {
+      requested.add(id);
+      if (!elements.has(id)) elements.set(id, element(id));
+      return elements.get(id);
+    },
+    querySelectorAll() { return []; },
+    addEventListener() {},
+    hidden: false
+  });
+  const context = {
+    document, URLSearchParams,
+    location: { search: '?lang=' + lang },
+    localStorage: { getItem() { return null; }, setItem(key, value) { saved[key] = value; } },
+    // With reduce, movements jump straight to where they end.
+    matchMedia(query) { return { matches: (Boolean(options.reduce) && query.includes('reduced-motion')) || (Boolean(options.wide) && query.includes('min-width: 1024px')), addEventListener() {} }; },
+    requestAnimationFrame() { return 0; }, cancelAnimationFrame() {}, setTimeout() { return 0; },
+    addEventListener() {}, scrollTo() {}, scrollY: 0, DOMPoint: standIn()
+  };
+  context.window = context;
+  vm.createContext(context);
+  for (const name of ['core.js', 'content.js']) vm.runInContext(read(name), context, { filename: name });
+  // Drawing is not under test here; the drawing functions only need to exist.
+  const drawn = [];
+  context.RotaryDiagrams = { renderTop(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
+  vm.runInContext(read('app.js'), context, { filename: 'app.js' });
+  return { requested, listeners, elements, saved, markup: () => markup, drawn };
+}
+
+const idsIn = markup => [...markup.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
+const click = (page, id) => page.listeners.get(id + ':click')({ target: { closest() { return null; } } });
+const text = (page, id) => page.elements.get(id).textContent;
+const data = (page) => page.elements.get('panel-key').dataset;
+const insert = page => { page.listeners.get('insertion:input')({ target: { value: '1000' } }); };
+const keyPanel = markup => markup.slice(markup.indexOf('<section id="panel-key"'), markup.indexOf('<section id="panel-tool"'));
+// Controls inside <details> are folded away: a fold counts once when it
+// holds controls; one with only text is not counted. A radio group is one
+// stop for the Tab key and counts once.
+const shownControls = panel => {
+  const controls = /<(button|input|select)\b/;
+  const shown = panel.replace(/<details[\s\S]*?<\/details>/g, match => controls.test(match.slice(match.indexOf('</summary>'))) ? match.slice(match.indexOf('<summary'), match.indexOf('</summary>')) : '')
+    .replace(/<div\b[^>]*role="radiogroup"[^>]*>[\s\S]*?<\/div>/g, '<button>');
+  return (shown.match(/<(button|input|select|summary)\b/g) || []).length;
+};
+
+for (const lang of ['ja', 'en']) {
+  test('every element id used by app.js exists in the ' + lang + ' template', () => {
+    const page = boot(lang, { reduce: true });
+    for (const tab of ['tool', 'compare', 'count', 'learn', 'quiz', 'key']) click(page, 'tab-' + tab);
+    for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
+    click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-top');
+    const ids = new Set(idsIn(page.markup()));
+    for (const id of page.requested) if (id !== 'app') assert.ok(ids.has(id), 'missing id ' + id);
+    // No id appears twice.
+    assert.equal(idsIn(page.markup()).length, ids.size);
+  });
+
+  test('the key tab shows at most ten controls (' + lang + ')', () => {
+    const page = boot(lang);
+    // Keys, the bar, the views, insert, turn, two folds with controls. The
+    // key and the numbered circles in the drawing make two more.
+    assert.equal(shownControls(keyPanel(page.markup())) + 2, 9);
+  });
+
+  test('the five other tabs say they are in preparation (' + lang + ')', () => {
+    const markup = boot(lang).markup();
+    for (const tab of ['tool', 'compare', 'count', 'learn', 'quiz']) {
+      const start = markup.indexOf('<section id="panel-' + tab + '"');
+      const panel = markup.slice(start, markup.indexOf('</section>', start));
+      assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);
+      assert.doesNotMatch(panel, /<(button|input|select)\b/);
+    }
+  });
+}
+
+test('no key is chosen at first; the buttons say why nothing moves', () => {
+  const page = boot('ja');
+  assert.equal(text(page, 'alignment'), '鍵を選んでください');
+  assert.equal(text(page, 'key-why'), 'まず鍵A・B・Cから1本選んでください。');
+  for (const name of ['A', 'B', 'C']) assert.equal(text(page, 'key-result-' + name), 'まだ試して​いません');
+});
+
+test('key B: 9/9 cuts, the plug turns 90°, and the bar is in the cuts', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-B'); insert(page);
+  assert.equal(text(page, 'alignment'), 'そろった切り欠き：9/9枚');
+  assert.match(text(page, 'reason'), /9枚とも、切り欠きがバーの下に一列にそろいました。/);
+  assert.equal(text(page, 'key-result-B'), '合う鍵');
+  click(page, 'turn-action');
+  assert.equal(data(page).angle, 90);
+  assert.equal(text(page, 'alignment'), '開きました');
+  assert.match(text(page, 'reason'), /ロッキングバーは切り欠きに入ったまま/);
+  // Turned back: the key can come out again.
+  click(page, 'turn-action');
+  assert.equal(data(page).angle, 0);
+  assert.equal(text(page, 'reason'), '元の位置に戻りました。鍵を抜けます。');
+});
+
+test('keys A and C stop at 8/9 with the bar, and say which way disc 5 is off', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-A'); insert(page);
+  assert.equal(text(page, 'alignment'), 'そろった切り欠き：8/9枚');
+  assert.match(text(page, 'reason'), /^5番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの下から1段ずれているので、ロッキングバーは落ちず、ほかの8枚がそろっていても、内筒は回りません。$/);
+  assert.equal(text(page, 'key-result-A'), '5番が低い');
+  assert.equal(text(page, 'key-why'), '切り欠きがそろっていないので回せません。');
+  click(page, 'turn-action');
+  assert.equal(data(page).angle, 0);
+  click(page, 'key-C'); insert(page);
+  assert.match(text(page, 'reason'), /^5番の鍵山が高く、ディスクを押しすぎています。/);
+  assert.equal(text(page, 'key-result-C'), '5番が高い');
+});
+
+test('without the bar, key A turns the plug and the text explains why', () => {
+  for (const lang of ['ja', 'en']) {
+    const page = boot(lang, { reduce: true });
+    click(page, 'bar-off');
+    assert.equal(data(page).bar, 'off');
+    click(page, 'key-A'); insert(page);
+    assert.equal(text(page, 'key-why'), '');
+    click(page, 'turn-action');
+    assert.equal(data(page).angle, 90);
+    if (lang === 'ja') {
+      assert.equal(text(page, 'reason'), 'バーがないので、切り欠きがそろっていなくても内筒が回りました。ディスクは内筒の中で振れるだけで、外筒には出ていません。');
+      assert.equal(text(page, 'aha-text'), 'ディスクタンブラー錠では、板そのものが外筒の溝に入って回転を止めます。この錠前では、ロッキングバーがその役をします。');
+    } else {
+      assert.match(text(page, 'reason'), /With no bar, the plug turned even though the cuts are not lined up\./);
+    }
+    // The bar cannot be put back while the plug is turned.
+    click(page, 'bar-on');
+    assert.equal(data(page).bar, 'off');
+  }
+});
+
+test('a key made by hand: 0 has no side, and a change takes the key out of the lock', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-B'); insert(page);
+  page.listeners.get('cut-4:change')({ target: { value: 'L4' } });
+  assert.equal(data(page).preset, 'custom');
+  assert.equal(data(page).insertion, 0);
+  insert(page);
+  assert.equal(text(page, 'alignment'), 'そろった切り欠き：8/9枚');
+  page.listeners.get('cut-4:change')({ target: { value: 'L3' } });
+  insert(page);
+  assert.equal(text(page, 'alignment'), 'そろった切り欠き：9/9枚');
+  // A value that is not one of the choices changes nothing.
+  page.listeners.get('cut-4:change')({ target: { value: 'L9' } });
+  assert.equal(data(page).insertion, 1);
+  // Each place offers 0, left 1 to 4, and right 1 to 4.
+  const select = page.markup().match(/<select id="cut-0">([\s\S]*?)<\/select>/)[1];
+  assert.deepEqual([...select.matchAll(/value="([^"]+)">([^<]+)</g)].map(m => m[2]), ['0', '左1', '左2', '左3', '左4', '右1', '右2', '右3', '右4']);
+});
+
+test('the drawing gets the bar, the chosen disc, and the cuts to mark', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-A'); insert(page);
+  const last = page.drawn[page.drawn.length - 1];
+  assert.equal(last.bar, true);
+  assert.equal(last.selected, 4);
+  assert.equal(last.markCuts, true);
+  assert.equal(last.showBlockers, true);
+  click(page, 'bar-off');
+  assert.equal(page.drawn[page.drawn.length - 1].bar, false);
+});
+
+test('only the language and the theme are saved', () => {
+  const page = boot('ja', { reduce: true });
+  click(page, 'key-B'); insert(page); click(page, 'bar-off');
+  click(page, 'theme');
+  assert.deepEqual(Object.keys(page.saved), ['rotary-disc-theme']);
+  click(page, 'language');
+  assert.deepEqual(Object.keys(page.saved).sort(), ['rotary-disc-lang', 'rotary-disc-theme']);
+});
+
+test('Japanese text keeps the writing rules: no space between Japanese and ASCII, no words to avoid', () => {
+  const sources = read('app.js') + read('content.js') + read('diagrams.js');
+  const japanese = [...sources.matchAll(/'([^'\n]*[ぁ-んァ-ヶ一-龠][^'\n]*)'/g)].map(m => m[1]);
+  assert.ok(japanese.length > 50);
+  for (const s of japanese) {
+    assert.doesNotMatch(s, /[ぁ-んァ-ヶ一-龠ー、。][ ][A-Za-z0-9]|[A-Za-z0-9][ ][ぁ-んァ-ヶ一-龠]/, s);
+    assert.doesNotMatch(s, /効く|走る|照合|突き合わせ|断定|構図|落とし穴|潰す|向き|おすすめ/, s);
+  }
+});
+
+test('the English page has no Japanese characters', () => {
+  const markup = boot('en').markup();
+  assert.doesNotMatch(markup, /[ぁ-んァ-ヶ一-龠]/);
+});
