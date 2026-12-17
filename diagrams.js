@@ -36,7 +36,10 @@
     // the colour of its side, and the side (左・右) written under it.
     numberY: 312, ring: 20, sideLabel: 366,
     // From the bar side: one model unit across the key is unit px.
-    top: Object.freeze({ title: 400, housing: [416, 656], plug: [428, 644], keyY: 536, unit: 10, discW: 14 }),
+    // The title sits between the side labels of the row of numbers and the
+    // frame: the boxes of the text (up to 1.11 em above the baseline and
+    // 0.49 em below it in the browsers) must not touch either.
+    top: Object.freeze({ title: 406, housing: [420, 656], plug: [428, 644], keyY: 536, unit: 10, discW: 14 }),
     // Each disc is chosen by its whole column, from the top of the side view
     // to the bottom of the view from the bar side.
     hit: Object.freeze([52, 656])
@@ -236,7 +239,7 @@
     const left = cropped ? 462 : 40;
     // Narrow screens show the drawing small: larger text there.
     const big = cropped, numberR = big ? 19 : 17;
-    const title = { 'font-size': big ? 25 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
+    const title = { 'font-size': big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
     // The columns: one per disc, the whole height of both views. They lie
     // under everything else, so a touch on the key still moves the key.
     m.sample.discs.forEach(function (disc, i) {
@@ -332,10 +335,13 @@
     add(el(svg, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
     add(el(svg, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
     for (let i = 0; i < c.COUNT - 1; i += 1) add(el(svg, 'rect', { x: n(spacerX(i)), y: B.plug[0] + 2, width: A.spacerW, height: B.plug[1] - B.plug[0] - 4, fill: C.spacer, opacity: .8, 'pointer-events': 'none', 'data-part': 'spacer-top' }));
-    // Which side of the blade is which edge: at the back of the lock, above
-    // and below the discs (the legend says it in full).
-    add(text(svg, S.end - 7, B.plug[0] + 24, en ? '↑R' : '↑右', { 'font-size': big ? 20 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
-    add(text(svg, S.end - 7, B.plug[1] - 4, en ? '↓L' : '↓左', { 'font-size': big ? 20 : 16, 'font-weight': 700, fill: C.leftEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
+    // Which side of the blade is which edge (the legend says it in full):
+    // the right edge above the discs at the back of the lock, where the arm
+    // of the last disc (a right disc) never reaches; the left edge below the
+    // discs at the entrance, where the arm of the first disc (a left disc)
+    // never reaches.
+    add(text(svg, S.end - 7, B.plug[0] + 24, en ? '↑R' : '↑右', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
+    add(text(svg, S.x0 + 7, B.plug[1] - 4, en ? '↓L' : '↓左', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.leftEdge, 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
     if (state.hint) {
       // The label, then the arrow, on one row well above the tip of the key
       // and left of the lock (HINT): clear of the key, the frame, and the title.

@@ -213,7 +213,11 @@ def main():
                     page.emulate_media(reduced_motion='no-preference')
                     page.locator('#speed').evaluate("e => { e.value = 'slow'; e.dispatchEvent(new Event('change')); }")
                     if panel.get_attribute('data-angle') != '0':
+                        # Stopped partway by the close-up: finish the turn, then turn back.
                         page.locator('#turn-action').click()
+                        expect(panel).to_have_attribute('data-angle', '90', timeout=10000)
+                        page.locator('#turn-action').click()
+                        expect(panel).to_have_attribute('data-angle', '0', timeout=10000)
                     page.locator('#bar-on').click()
                     page.locator('#key-A').click()
                     page.locator('#key-action').click()

@@ -289,9 +289,10 @@ test('from the bar side, the lower arm of each disc lies across the key with its
     assert.equal(num(track, 'y1'), B.keyY);
     if (name === 'B' && p === 1) for (const cut of svg.parts('disc-cut-top')) assert.equal(num(cut, 'data-dx'), 0);
   }
-  // The notes on the edges: the right edge above the key, the left edge below.
+  // The notes on the edges: the right edge above the key (at the back), the left edge below (at the entrance).
   const svg = draw('renderStack', {});
   assert.ok(num(svg.parts('edge-name-right')[0], 'y') < B.keyY && num(svg.parts('edge-name-left')[0], 'y') > B.keyY);
+  assert.ok(num(svg.parts('edge-name-right')[0], 'x') > D.STACK.x0 + 400 && num(svg.parts('edge-name-left')[0], 'x') < D.STACK.x0 + 20);
   assert.equal(svg.parts('edge-name-right')[0].textContent, '↑右');
   assert.equal(svg.parts('edge-name-left')[0].textContent, '↓左');
   assert.equal(svg.parts('spacer-top').length, 8);
@@ -421,7 +422,12 @@ test('turning: the bar in the side view and in the front view follow the same an
 test('geometry of the stacked drawing: titles, frames, numbers, and the margin on the right', () => {
   const S = D.STACK, A = S.side, B = S.top;
   const box = view => { const v = view.split(' ').map(Number); return { x: v[0], y: v[1], right: v[0] + v[2], bottom: v[1] + v[3] }; };
-  assert.deepEqual(JSON.parse(JSON.stringify([A.title, A.housing, B.title, B.housing, S.numberY])), [32, [52, 284], 400, [416, 656], 312]);
+  assert.deepEqual(JSON.parse(JSON.stringify([A.title, A.housing, B.title, B.housing, S.numberY])), [32, [52, 284], 406, [420, 656], 312]);
+  // The title of the lower view keeps apart from the side labels above it and the frame below it, with the boxes the
+  // browsers give the text (up to 1.11 em above the baseline, 0.49 em below; the frame's stroke counts too).
+  const titleSize = Number(draw('renderStack', {}).parts('title-top')[0].getAttribute('font-size')), labelSize = Number(draw('renderStack', {}).parts('side-label')[0].getAttribute('font-size'));
+  assert.ok(B.title - titleSize * 1.11 > S.sideLabel + labelSize * .49 + 1);
+  assert.ok(B.title + titleSize * .49 < B.housing[0] - 1 - 1);
   for (const name of ['crop', 'full']) {
     const v = box(D.STACK_VIEW[name]);
     // Both lock frames sit inside the window with a margin on every side.
@@ -669,12 +675,18 @@ test('the labels of the front view stay clear of the housing and of each other, 
     const swing = textBox(svg.parts('swing-angle')[0]);
     for (const t of svg.parts('front-caption')) assert.ok(!meet(swing, textBox(t)));
   }
-  // The texts of the bar side view (the notes on the edges, the hint) are clear of the arms of the discs.
-  for (const [key, insertion, hint] of [['B', 1, false], ['B', 0, true], ['A', 1, false]]) {
-    const svg = draw('renderStack', { key: C.KEYS[key], insertion, hint, markCuts: key === 'A' });
+  // The texts of the bar side view (the notes on the edges, the hint, the label of a cut) are clear of the arms of the
+  // discs and of the key, at every position of the key.
+  for (const key of ['A', 'B', 'C']) for (let insertion = 0; insertion <= 1; insertion += .05) for (const crop of [true, false]) {
+    const svg = draw('renderStack', { key: C.KEYS[key], insertion, hint: insertion === 0, markCuts: key !== 'B', crop });
     const arms = svg.parts('disc-across').map(rectBox);
-    for (const part of ['edge-name-right', 'edge-name-left', 'drag-hint-label']) for (const t of svg.parts(part)) {
-      for (const arm of arms) assert.ok(!meet(textBox(t), arm), part + ' on an arm');
+    const blade = svg.parts('key-blade')[0], nums = blade.getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+    const shoulder = Number(blade.getAttribute('data-origin-x'));
+    for (const part of ['edge-name-right', 'edge-name-left', 'drag-hint-label', 'cut-mark-label']) for (const t of svg.parts(part)) {
+      const box = textBox(t);
+      for (const arm of arms) assert.ok(!meet(box, arm), part + ' on an arm at ' + insertion);
+      // No point of the blade (from the shoulder on) inside the box of the note.
+      for (let i = 0; i < nums.length; i += 2) if (nums[i] >= shoulder) assert.ok(!(nums[i] > box.left && nums[i] < box.right && nums[i + 1] > box.top && nums[i + 1] < box.bottom), part + ' on the key at ' + insertion);
     }
   }
 });
