@@ -5,7 +5,9 @@ degrees, key A turned without the locking bar, and "Make your own key" opened.
 For each state it also reports how far the page scrolls sideways (0 is expected), any
 errors from the page, and problems in the layout of the drawings (frames that run past the
 stacked drawing or into the front view, titles on a frame). With --mid-turn it also captures
-the plug stopped at about 5 degrees, while the locking bar is going down. Requires an existing Python Playwright installation and its browsers.
+the plug stopped at about 5 degrees, while the locking bar is going down; with --stop, key A
+tried with the bar, held where the bar meets the rim of disc 5. It also reports the size the
+text of the stacked drawing is drawn at (px). Requires an existing Python Playwright installation and its browsers.
 No dependencies are installed and no external requests are allowed.
 Usage: python scripts/capture-screenshots.py --out assets [--width 1280] [--lang ja en]
        [--theme light] [--browser chromium]
@@ -84,6 +86,7 @@ def main():
     parser.add_argument('--theme', default='light', choices=['light', 'dark'])
     parser.add_argument('--browser', default='chromium', choices=['chromium', 'firefox', 'webkit'])
     parser.add_argument('--no-images', action='store_true', help='Only check; do not save the PNG files.')
+    parser.add_argument('--stop', action='store_true', help='Also capture key A stopped by the bar (8-wrong-key-stop).')
     parser.add_argument('--mid-turn', action='store_true', help='Also capture the plug stopped at about 5 degrees (6-mid-turn).')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
@@ -127,8 +130,7 @@ def main():
                 page.locator('#key-action').click()
                 expect(panel).to_have_attribute('data-insertion', '1')
                 expect(page.locator('#alignment')).to_contain_text('8/9')
-                if not wide:
-                    page.locator('#view-front').click()
+                # Narrow screens keep the stacked drawing here, to show where cut 5 differs.
                 expect(panel).to_have_attribute('data-selected', '5')
                 shot(3, STATES[2])
                 page.locator('#key-B').click()
@@ -178,7 +180,34 @@ def main():
                     if not args.no_images:
                         card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-6-mid-turn.png'), caret='initial')
                     print(f'mid-turn angle {angle:.1f}')
-                report.append({'browser': args.browser, 'width': args.width, 'lang': lang, 'theme': args.theme,
+                if args.stop:
+                    # Key A with the bar: the plug turns a little and holds before it springs back.
+                    page.emulate_media(reduced_motion='no-preference')
+                    page.locator('#speed').evaluate("e => { e.value = 'slow'; e.dispatchEvent(new Event('change')); }")
+                    if panel.get_attribute('data-angle') != '0':
+                        page.locator('#turn-action').click()
+                    page.locator('#bar-on').click()
+                    page.locator('#key-A').click()
+                    page.locator('#key-action').click()
+                    expect(panel).to_have_attribute('data-insertion', '1', timeout=10000)
+                    page.locator('#turn-action').click()
+                    expect(panel).to_have_attribute('data-phase', 'tryHold', timeout=10000)
+                    widths['wrong-key-stop'] = overflow(page)
+                    if not args.no_images:
+                        page.evaluate("document.querySelector('.tabs').style.position = 'static'")
+                        card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-8-wrong-key-stop.png'), caret='initial')
+                        page.evaluate("document.querySelector('.tabs').style.position = ''")
+                    print('stopped at', panel.get_attribute('data-angle'))
+                    expect(panel).to_have_attribute('data-phase', 'inserted', timeout=10000)
+                    expect(page.locator('#reason')).to_contain_text('5')
+                # The size the text of the stacked drawing is drawn at.
+                if page.locator('#view-stack').is_visible():
+                    page.locator('#view-stack').click()
+                fonts = page.evaluate("""() => { const s = document.getElementById('stack'); if (!s.getClientRects().length) return null;
+                  const size = el => +(el.getScreenCTM().a * Number(el.getAttribute('font-size'))).toFixed(1);
+                  return { title: size(s.querySelector('[data-part=title-side]')), side: size(s.querySelector('[data-part=side-label]')),
+                    number: size(s.querySelector('[data-disc-select] text')), note: size(s.querySelector('[data-part=edge-name-left]')) }; }""")
+                report.append({'browser': args.browser, 'fonts': fonts, 'width': args.width, 'lang': lang, 'theme': args.theme,
                                'overflow': max(widths.values()), 'errors': len(errors), 'layout': layout, 'messages': errors})
                 context.close()
         finally:

@@ -31,6 +31,9 @@
     key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
     phase: 'insert', playing: false, bar: true,
     view: 'stack', frontSeen: false, tried: { A: false, B: false, C: false },
+    // A key that does not fit was tried with the bar (the plug turned a
+    // little and came back): which discs held up the bar. Not saved.
+    stopped: null,
     open: { edit: false, slow: false, legend: false }
   };
   let raf = 0, last = null, keyDrag = null;
@@ -82,7 +85,7 @@
           <div class="actions">${button('key-action','鍵を入れる','Insert key')}<button type="button" id="turn-action" aria-describedby="key-why">${U('内筒を回す','Turn the plug')}</button></div>
           <p id="key-why" class="why"></p>
           <details id="key-legend"${state.open.legend?' open':''}><summary>${U('凡例（色と印）', 'Legend (colors and marks)')}</summary><div class="fold">
-            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む。番号の丸の青い輪と、番号の下の「左」）','Blue: left disc (reads the left edge of the key; blue ring around its number, and “L” under it)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む。番号の丸の橙の輪と、番号の下の「右」）','Orange: right disc (reads the right edge of the key; orange ring around its number, and “R” under it)')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵（上から見た図では、刃の上の縁が鍵の左の縁、下の縁が右の縁。入口を左に置いて上から見るので、鍵の左が紙の上になる。真横から見た図では、鍵は厚みだけの細い帯）','Gold: key (in the view from above, the upper side of the blade is the left edge of the key and the lower side its right edge: seen from above with the entrance on the left, the left of the key is up on the page. In the side view the key is a thin strip, its thickness)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの下にそろったディスク','Green: disc with its cut under the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを支えて、落ちないようにしているディスク','Red-brown ×: disc holding up the bar')}</span></div>
+            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む。番号の丸の青い輪と、番号の下の「左」）','Blue: left disc (reads the left edge of the key; blue ring around its number, and “L” under it)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む。番号の丸の橙の輪と、番号の下の「右」）','Orange: right disc (reads the right edge of the key; orange ring around its number, and “R” under it)')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵（上から見た図では、刃の上の縁が鍵の左の縁、下の縁が右の縁。入口を左に置いて上から見るので、鍵の左が紙の上になる。真横から見た図では、鍵は厚みだけの細い帯）','Gold: key (in the view from above, the upper side of the blade is the left edge of the key and the lower side its right edge: seen from above with the entrance on the left, the left of the key is up on the page. In the side view the key is a thin strip, its thickness)')}</span><span class="spring">${U('灰色のばね（2本）：ロッキングバーを外筒の溝へ押しつけるばね（ディスクの板バネとは別のもの。正面から見た図では、ディスクの奥にあるので点線）','Gray springs (two): push the locking bar out into the groove of the housing (not the leaf spring of a disc; in the front view they are behind the disc, so dashed)')}</span><span class="fit-mark">${U('赤茶の点線：合う鍵（鍵B）の刻みの位置。「5番：低い」は、5番の刻みが鍵Bより深い（鍵山が低い）こと','Red-brown dashes: where the cut of the key that fits (key B) is. “5: lower” means cut 5 is deeper than on key B (a lower bitting)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの下にそろったディスク','Green: disc with its cut under the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを支えて、落ちないようにしているディスク','Red-brown ×: disc holding up the bar')}</span></div>
             <p class="small">${U('番号の下の左・右は、ディスクが入っている側です。','L and R under the numbers: the side each disc sits on.')}</p>
             <p class="small">${U('ディスクのすき間が切り欠きです。その上下の薄い所は浅いダミーの溝で、バーは落ち込めません。','The gap in a disc is its cut. The pale marks one step either side are shallow dummy grooves, too shallow for the bar.')}</p>
           </div></details>
@@ -111,7 +114,10 @@
   }
 
   function pause() {
-    finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null; state.playing=false;
+    finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null;
+    // An attempt with a key that does not fit never stays partway.
+    if(state.playing&&['try','tryHold','tryBack'].includes(state.phase)){state.angle=0;state.phase='inserted';}
+    state.playing=false;
   }
   function start(phase) {
     pause(); state.phase=phase; state.playing=true;
@@ -138,13 +144,26 @@
     } else if(state.phase==='return') {
       state.angle=clamp(state.angle-C.TURN*dt/turnDuration,0,C.TURN);
       if(state.angle===0){pause();state.phase='ready';if(autoFront)state.view='stack';autoFront=false;}
+    } else if(state.phase==='try') {
+      // A key that does not fit: the plug turns until the bar meets a rim,
+      // holds there a moment, then springs back.
+      const stop=C.stopAngle(sampled());
+      state.angle=clamp(state.angle+C.TURN*dt/turnDuration,0,stop.angle);
+      if(state.angle===stop.angle){state.phase='tryHold';state.hold={slow:1400,normal:800,fast:400}[state.speed];}
+    } else if(state.phase==='tryHold') {
+      state.hold-=dt;
+      if(state.hold<=0)state.phase='tryBack';
+    } else if(state.phase==='tryBack') {
+      state.angle=clamp(state.angle-C.TURN*dt/turnDuration,0,C.TURN);
+      if(state.angle===0){state.stopped=C.stopAngle(sampled());pause();state.phase='inserted';if(autoFront)state.view='stack';autoFront=false;}
     }
     if(reducedMotion.matches&&state.playing) advance(dt);
   }
-  function resetKey() { pause();state.insertion=0;state.angle=0;state.phase='insert';state.view='stack';autoFront=false; }
+  const TRY=['try','tryHold','tryBack'];
+  function resetKey() { pause();state.insertion=0;state.angle=0;state.phase='insert';state.view='stack';autoFront=false;state.stopped=null; }
   // A preset counts as tried once it has reached the back of the lock.
   function markTried() { if(state.insertion===1&&Object.hasOwn(state.tried,state.preset))state.tried[state.preset]=true; }
-  function canMoveKey() { return state.angle===0&&!(state.playing&&['rotate','return'].includes(state.phase)); }
+  function canMoveKey() { return state.angle===0&&!(state.playing&&['rotate','return'].concat(TRY).includes(state.phase)); }
   // A key is chosen (A, B, C, or one made by hand).
   const keyChosen=()=>state.preset!==null;
   function finishKeyDrag() {
@@ -157,6 +176,7 @@
     if(drag.svg.hasPointerCapture(drag.pointerId))drag.svg.releasePointerCapture(drag.pointerId);
   }
   function setKeyInsertion(value) {
+    state.stopped=null;
     state.insertion=clamp(Math.round(value*1000)/1000,0,1);
     state.phase=state.insertion===1?'inserted':'insert';
     markTried();
@@ -266,9 +286,18 @@
     state.view='stack';autoFront=false;start(keyDirection());
   }
   const sampled=()=>C.sample(state.key,state.insertion,{bar:state.bar});
+  // With the bar and the key all the way in, a key that does not fit can be
+  // tried: the plug turns a little and comes back (core stopAngle).
+  const canTry=model=>state.bar&&state.insertion===1&&!model.canTurn&&!!C.stopAngle(model);
   function turnPlug() {
     if(state.playing){if(['rotate','return'].includes(state.phase)){pause();render();}return;}
-    if(state.insertion!==1||!sampled().canTurn)return;
+    const model=sampled();
+    if(state.insertion===1&&canTry(model)){
+      state.stopped=null;
+      if(state.view==='stack'&&!wide.matches){state.view='front';state.frontSeen=true;autoFront=true;}
+      start('try');return;
+    }
+    if(state.insertion!==1||!model.canTurn)return;
     const back=state.angle===C.TURN||(state.angle>0&&state.phase==='return');
     // The turn is seen from the front.
     if(state.view==='stack'&&!wide.matches){state.view='front';state.frontSeen=true;autoFront=true;}
@@ -276,7 +305,7 @@
   }
   function setBar(value) {
     if(!canMoveKey()||state.bar===value)return;
-    pause();state.bar=value;
+    pause();state.bar=value;state.stopped=null;
     if(state.phase==='ready')state.phase=state.insertion===1?'inserted':'insert';
     render();
   }
@@ -343,6 +372,8 @@
         body:U('内筒が回りました（この模型では90°まで回ります）。ロッキングバーは切り欠きに入ったまま、ディスクや鍵と一緒に回っています。外筒と溝は動きません。','The plug has turned (90° at most in this model). The locking bar stays in the cuts and turns with the discs and the key. The housing and its groove do not move.'),
         aha:U('いまは鍵を抜けません。バーが切り欠きに入っていて、ディスクが振れないからです。','The key cannot come out now. The bar is in the cuts, so the discs cannot swing.')};
     }
+    if(state.playing&&TRY.includes(state.phase))return {tone:'warn',title:U('内筒を回そうとしています','Trying to turn the plug'),
+      body:U('ロッキングバーが外筒の溝の斜面に押されて下がりかけますが、切り欠きがそろっていないディスクの外周に当たります。','The slopes of the groove push the locking bar down, but it meets the rim of a disc whose cut is not under it.'),aha:''};
     if(state.angle>0)return {tone:'',title:state.playing?U('内筒が回っています','The plug is turning'):U('内筒を途中で止めました','The plug is stopped partway'),
       body:state.bar?U('回し始めると、ロッキングバーが外筒の溝の斜面に押されて、切り欠きへ下がります。そのあとは、バー・ディスク・鍵が内筒と一緒に回ります。','As the plug starts to turn, the slopes of the groove in the housing push the locking bar down into the cuts. Then the bar, the discs, and the key turn with the plug.'):
         U('ディスクと鍵は、内筒と一緒に回ります。','The discs and the key turn with the plug.'),aha:''};
@@ -372,6 +403,12 @@
     if(!state.bar)return {tone:'',title,
       body:U(`${discNames(wrong.map(d=>d.index-1))}の切り欠きがずれていますが、バーがないので内筒を回せます。`,`The ${wrong.length>1?'cuts':'cut'} of ${discNames(wrong.map(d=>d.index-1))} ${wrong.length>1?'are':'is'} off, but with no bar the plug can turn.`),
       aha:contrast()};
+    if(state.stopped){
+      const held=discNames(state.stopped.discs.map(n=>n-1));
+      return {tone:'warn',title,
+        body:U(`${held}のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。`,`The rim of ${held} held up the locking bar, so the bar could not drop and the plug stopped after turning only a little.`),
+        aha:U('バーが落ちるには、9枚の切り欠きがそろっている必要があります。','For the bar to drop, the cuts of all nine discs must be lined up.')};
+    }
     const count=model.alignedCount;
     const still=count>1?U(`ほかの${count}枚がそろっていても、内筒は回りません。`,`The plug cannot turn, even with the other ${['','one','two','three','four','five','six','seven','eight'][count]} lined up.`):U('内筒は回りません。','The plug cannot turn.');
     let body,aha;
@@ -420,20 +457,20 @@
     $('key-status').classList.toggle('warn',status.tone==='warn');$('key-status').classList.toggle('open',status.tone==='open');
     // Two buttons carry the whole sequence. While something moves, the button
     // that started it becomes "Stop"; the next step is the filled button.
-    const moving=state.playing&&['insert','withdraw'].includes(state.phase),rotating=state.playing&&['rotate','return'].includes(state.phase);
+    const moving=state.playing&&['insert','withdraw'].includes(state.phase),rotating=state.playing&&['rotate','return'].includes(state.phase),trying=state.playing&&TRY.includes(state.phase);
     const turnBack=state.angle===C.TURN||(turning&&state.phase==='return');
     setText('key-action',moving?U('止める','Stop'):keyDirection()==='withdraw'?U('鍵を抜く','Pull key out'):U('鍵を入れる','Insert key'));
     $('key-action').disabled=!keyMovable;
     // Before a key is chosen the button stays focusable and says why under it.
     $('key-action').setAttribute('aria-disabled',String(!keyChosen()));
-    setText('turn-action',rotating?U('止める','Stop'):turnBack?U('元に戻す','Turn back'):U('内筒を回す','Turn the plug'));
+    setText('turn-action',rotating?U('止める','Stop'):trying?U('内筒を回す','Turn the plug'):turnBack?U('元に戻す','Turn back'):U('内筒を回す','Turn the plug'));
     // The button stays focusable while it cannot be used, so the reason
     // under it is read together with its name.
-    const turnLocked=!model.canTurn||moving;
+    const turnLocked=(!model.canTurn&&!canTry(model))||moving||trying;
     $('turn-action').setAttribute('aria-disabled',String(turnLocked));$('turn-action').dataset.locked=turnLocked;
     const turnNext=turning||rotating||(model.canTurn&&state.phase!=='ready');
     $('turn-action').classList.toggle('primary',turnNext);$('key-action').classList.toggle('primary',!turnNext);
-    setText('key-why',!keyChosen()?U('まず鍵A・B・Cから1本選んでください。','First choose key A, B, or C.'):!keyMovable?(turnBack||state.angle===0?U('元に戻すと、鍵を抜けます。','Turn the plug back to pull the key out.'):U('最後まで回してから元に戻すと、鍵を抜けます。','Finish turning, then turn back to pull the key out.')):state.insertion<1?U('鍵を奥まで入れると回せます。','Insert the key all the way to turn the plug.'):!model.canTurn?U('切り欠きがそろっていないので回せません。','The cuts are not lined up, so the plug cannot turn.'):'');
+    setText('key-why',!keyChosen()?U('まず鍵A・B・Cから1本選んでください。','First choose key A, B, or C.'):trying?U('合わない鍵で回そうとしています。','Trying to turn with a key that does not fit.'):!keyMovable?(turnBack||state.angle===0?U('元に戻すと、鍵を抜けます。','Turn the plug back to pull the key out.'):U('最後まで回してから元に戻すと、鍵を抜けます。','Finish turning, then turn back to pull the key out.')):state.insertion<1?U('鍵を奥まで入れると回せます。','Insert the key all the way to turn the plug.'):!model.canTurn?U('切り欠きがそろっていません。押すと、内筒がどこで止まるかを見られます。','The cuts are not lined up. Press to see where the plug stops.'):'');
     $('stage').dataset.view=state.view;
     VIEWS.forEach(([id])=>{$('view-'+id).setAttribute('aria-checked',String(state.view===id));$('view-'+id).tabIndex=state.view===id?0:-1;});
     $('stack').classList.toggle('is-dragging',!!keyDrag);$('stack').dataset.keyInteractive=keyMovable;

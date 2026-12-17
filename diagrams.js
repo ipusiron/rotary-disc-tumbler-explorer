@@ -19,7 +19,7 @@
   // tip of the key; wide ones the whole key as well.
   // Both windows leave a margin right of the lock (which ends at x 1064), so
   // the frames never reach the edge of the drawing.
-  const STACK_VIEW = Object.freeze({ crop: '440 0 650 646', full: '20 0 1070 646' });
+  const STACK_VIEW = Object.freeze({ crop: '450 0 640 664', full: '20 0 1070 664' });
   const STACK = Object.freeze({
     x0: 560, sx: 3.6, end: 1064,
     side: Object.freeze({
@@ -30,16 +30,16 @@
     }),
     // The row of numbers between the two views: each circle has a ring in
     // the colour of its side, and the side (左・右) written under it.
-    numberY: 312, ring: 20, sideLabel: 362,
-    top: Object.freeze({ title: 394, housing: [410, 638], plug: [422, 626], keyY: 524, keyHalf: 40, keyStep: 6, discHalf: 62, discW: 14 }),
+    numberY: 312, ring: 20, sideLabel: 366,
+    top: Object.freeze({ title: 412, housing: [428, 656], plug: [440, 644], keyY: 542, keyHalf: 40, keyStep: 6, discHalf: 62, discW: 14 }),
     // Each disc is chosen by its whole column, from the top of the side view
     // to the bottom of the view from above.
-    hit: Object.freeze([52, 638])
+    hit: Object.freeze([52, 656])
   });
   const LABEL = 22;
   // The drag hint left of the lock: its row (y), where the label starts, and
   // where the arrow ends (at least 20 left of the frame at x 560).
-  const HINT = Object.freeze({ x: 452, y: 442, end: 540 });
+  const HINT = Object.freeze({ x: 458, y: 462, end: 540 });
   let titleSequence = 0;
 
   function core() { return root.RotaryCore; }
@@ -101,8 +101,18 @@
   // every cut is under it, while the first 10 degrees of the turn press it
   // down the slopes of the groove.
   // The same function of the angle of the plug in both drawings (core).
+  // With a key that does not fit, the plug never turns past the angle where
+  // the bar meets a rim (core stopAngle), so the same function holds.
   function barDrop(m, angle) {
-    return m.bar && m.sample.allAligned && m.insertion === 1 ? core().barDrop(angle) : 0;
+    return m.bar && m.insertion === 1 ? core().barDrop(angle) : 0;
+  }
+
+  // A coil spring drawn as a zigzag between top and bottom (either order).
+  function zigzag(parent, x, from, to, half, extra) {
+    const pts = [[x, from]], turns = 8;
+    for (let i = 1; i < turns; i += 1) pts.push([x + (i % 2 ? -half : half), from + (to - from) * i / turns]);
+    pts.push([x, to]);
+    return el(parent, 'polyline', Object.assign({ points: points(pts), fill: 'none', stroke: C.spring, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, extra || {}));
   }
 
   // The key seen from above: the left edge on the upper side of the blade,
@@ -200,8 +210,10 @@
     const translation = c.TIP * (m.insertion - 1);
     const keyX = X(translation);
     const interactive = state.keyInteractive !== false && angle === 0;
-    const left = cropped ? 448 : 40;
-    const title = { 'font-size': 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
+    const left = cropped ? 462 : 40;
+    // Narrow screens show the drawing small: larger text there.
+    const big = cropped, numberR = big ? 19 : 17;
+    const title = { 'font-size': big ? 25 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
     // The columns: one per disc, the whole height of both views. They lie
     // under everything else, so a touch on the key still moves the key.
     m.sample.discs.forEach(function (disc, i) {
@@ -214,20 +226,20 @@
       }));
       el(target, 'rect', { x: n(x - 25), y: S.hit[0], width: 50, height: S.hit[1] - S.hit[0], fill: 'transparent', 'pointer-events': 'all', 'data-part': 'disc-column', 'aria-hidden': 'true' });
       const sideColor = sideColors(disc.side);
-      el(target, 'circle', { cx: n(x), cy: S.numberY, r: S.ring, fill: 'none', stroke: sideColor[0], 'stroke-width': 3.5, 'data-part': 'side-ring', 'data-side': disc.side });
-      el(target, 'circle', { cx: n(x), cy: S.numberY, r: 17, fill: disc.aligned ? C.good : C.bg, stroke: blocked ? C.blocked : disc.aligned ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
-      text(target, x, S.numberY + 8, String(i + 1), { 'text-anchor': 'middle', 'font-size': LABEL, 'font-weight': 700, fill: disc.aligned ? '#ffffff' : blocked ? C.blocked : C.text, 'pointer-events': 'none' });
-      text(target, x, S.sideLabel, disc.side === 'L' ? (en ? 'L' : '左') : (en ? 'R' : '右'), { 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: sideColor[1], 'pointer-events': 'none', 'data-part': 'side-label', 'data-side': disc.side });
+      el(target, 'circle', { cx: n(x), cy: S.numberY, r: big ? S.ring + 2 : S.ring, fill: 'none', stroke: sideColor[0], 'stroke-width': 3.5, 'data-part': 'side-ring', 'data-side': disc.side });
+      el(target, 'circle', { cx: n(x), cy: S.numberY, r: numberR, fill: disc.aligned ? C.good : C.bg, stroke: blocked ? C.blocked : disc.aligned ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
+      text(target, x, S.numberY + (big ? 9 : 8), String(i + 1), { 'text-anchor': 'middle', 'font-size': big ? 27 : LABEL, 'font-weight': 700, fill: disc.aligned ? '#ffffff' : blocked ? C.blocked : C.text, 'pointer-events': 'none' });
+      text(target, x, S.sideLabel, disc.side === 'L' ? (en ? 'L' : '左') : (en ? 'R' : '右'), { 'text-anchor': 'middle', 'font-size': big ? 25 : 18, 'font-weight': 700, fill: sideColor[1], 'pointer-events': 'none', 'data-part': 'side-label', 'data-side': disc.side });
     });
     // ---- Upper: from the side.
-    add(text(svg, left, A.title, en ? 'From the side (the bar and the row of cuts)' : '真横から見た図（バーと切り欠きの列）', Object.assign({ 'data-part': 'title-side' }, title)));
+    add(text(svg, left, A.title, en ? 'Side view: the bar and the cuts' : '真横から見た図（バーと切り欠きの列）', Object.assign({ 'data-part': 'title-side' }, title)));
     add(el(svg, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
     add(el(svg, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
     // One unit of the front view in this drawing: the plug of the side view is
     // the same plug (radius PLUG_RADIUS), from the line of the key to its top.
-    const sideScale = (A.guide - A.plug[0]) / c.PLUG_RADIUS, barSize = FACE.barBody + FACE.barTip;
+    const sideScale = (A.guide - A.plug[0]) / c.PLUG_RADIUS, barSize = c.BAR_SIZE;
     // The groove of the housing, from the shear line out to the apex of the V.
-    if (m.bar) add(el(svg, 'rect', { x: n(X(4)), y: n(A.guide - (FACE.outer + barSize + .25) * sideScale), width: n((c.TIP - 8) * S.sx), height: n((FACE.outer + barSize + .25 - c.PLUG_RADIUS) * sideScale), fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
+    if (m.bar) add(el(svg, 'rect', { x: n(X(4)), y: n(A.guide - (c.BAR_REST_CENTER + barSize / 2 + .2) * sideScale), width: n((c.TIP - 8) * S.sx), height: n((c.BAR_REST_CENTER + barSize / 2 + .2 - c.PLUG_RADIUS) * sideScale), fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
     else add(text(svg, X(6), A.barY + 15, en ? 'No locking bar' : 'ロッキングバーなし', { 'font-size': LABEL, fill: C.muted, 'pointer-events': 'none', 'data-part': 'no-bar-side' }));
     add(keyEdgeOn(svg, keyX, A.guide, S.sx, A.keyThick, interactive));
     const guide = A.guide, half = A.stripHalf, w = A.stripW / 2;
@@ -260,21 +272,30 @@
       // height the front view gives (core barCenter), on the same scale as
       // the plug of this drawing. It goes down over the discs toward the line
       // of the key while the plug turns, and back up when it turns back.
-      const drop = barDrop(m, angle), a = angle * Math.PI / 180;
-      const height = (c.BAR_REST_CENTER - drop * c.CUT_DEPTH) * Math.cos(a);
+      const drop = barDrop(m, angle), a = angle * Math.PI / 180, cos = Math.cos(a);
+      const radius = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL, height = radius * cos;
       const middle = guide - height * sideScale, size = barSize * sideScale;
+      // The two springs under the bar, in holes in the plug between discs
+      // (about a quarter and three quarters along the bar). Seen from the
+      // side they turn with the plug, like the bar.
+      const seat = guide - c.SPRING_SEAT * cos * sideScale, under = guide - (radius - barSize / 2) * cos * sideScale;
+      [(c.POSITIONS[1] + c.POSITIONS[2]) / 2, (c.POSITIONS[6] + c.POSITIONS[7]) / 2].forEach(function (px) {
+        const x = X(px), g = add(el(svg, 'g', { 'data-part': 'bar-spring-side', 'data-length': n((radius - barSize / 2 - c.SPRING_SEAT)), 'pointer-events': 'none' }));
+        line(g, x - 8, seat, x + 8, seat, { stroke: C.spring, 'stroke-width': 3, 'stroke-linecap': 'round' });
+        zigzag(g, x, under, seat, 6, { stroke: C.spring });
+      });
       const bar = add(el(svg, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'data-height': n(height), 'pointer-events': 'none' }));
       el(bar, 'rect', { x: n(X(4)), y: n(middle - size / 2), width: n((c.TIP - 8) * S.sx), height: n(size), rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: angle > 0 ? .92 : 1 });
       text(bar, X(8), middle + 5.5, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': 15, 'font-weight': 700, fill: '#ffffff' });
     }
     // ---- Lower: from above.
-    add(text(svg, left, B.title, en ? 'From above (the key and the left and right discs)' : '上から見た図（鍵と左右のディスク）', Object.assign({ 'data-part': 'title-top' }, title)));
+    add(text(svg, left, B.title, en ? 'Top view: the key and the discs' : '上から見た図（鍵と左右のディスク）', Object.assign({ 'data-part': 'title-top' }, title)));
     add(el(svg, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
     add(el(svg, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
-    // Which side of the blade is which edge: in the plug, above and below
-    // the discs (the head of the key never comes inside the lock).
-    add(text(svg, S.x0 + 8, B.plug[0] + 26, en ? '↑ Upper side = left edge of the key' : '↑ 上の縁＝鍵の左の縁', { 'font-size': 16, 'font-weight': 700, fill: C.leftEdge, 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
-    add(text(svg, S.end - 10, B.plug[1] - 4, en ? '↓ Lower side = right edge of the key' : '↓ 下の縁＝鍵の右の縁', { 'font-size': 15, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
+    // Which side of the blade is which edge: at the back of the lock, above
+    // and below the discs (the legend says it in full).
+    add(text(svg, S.end - 10, B.plug[0] + 24, en ? '↑ left edge' : '↑ 左の縁', { 'font-size': big ? 20 : 16, 'font-weight': 700, fill: C.leftEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
+    add(text(svg, S.end - 10, B.plug[1] - 4, en ? '↓ right edge' : '↓ 右の縁', { 'font-size': big ? 20 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
     if (state.hint) {
       // The label, then the arrow, on one row well above the tip of the key
       // and left of the lock (HINT): clear of the key, the frame, and the title.
@@ -310,16 +331,26 @@
       if (disc.touching) el(g, 'circle', { cx: n(x), cy: n(edgeY), r: 5, fill: colors[1], stroke: '#ffffff', 'stroke-width': 1.4, 'data-part': 'key-contact' });
       if (marked && i === selected) el(g, 'rect', { x: x - 20, y: top - 8, width: 40, height: bottom - top + 16, rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame-top' });
     });
-    // Keys A and C: the cut that differs from key B, marked where it is now.
+    // Keys A and C: the cut that differs from key B, marked where it is now:
+    // on the edge its disc reads (upper side for a left disc, lower side for
+    // a right disc), the cut of key B drawn there as a dashed line, and the
+    // number with lower or higher just outside the discs on that side.
     if (state.markCuts) {
-      const right = c.KEYS.B;
+      const right = c.KEYS.B, side = c.LOCK.sides;
       c.POSITIONS.forEach(function (px, i) {
-        const ownL = m.key.left[i], ownR = m.key.right[i];
-        if (ownL === right.left[i] && ownR === right.right[i]) return;
-        const low = ownL + ownR > right.left[i] + right.right[i];
-        const x = X(px + translation);
-        if (x < (cropped ? 440 : 20) + 20) return;
-        text(svg, x, B.keyY + B.discHalf + 20, low ? (en ? 'Low' : '低い') : (en ? 'High' : '高い'), { 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: C.blocked, 'data-part': 'cut-mark', 'data-kind': low ? 'low' : 'high', 'pointer-events': 'none' });
+        const edge = side[i] === 'L' ? 'left' : 'right';
+        const own = m.key[edge][i], fit = right[edge][i];
+        if (own === fit) return;
+        const low = own > fit, x = X(px + translation);
+        if (x < (cropped ? 450 : 20) + 40) return;
+        const sign = edge === 'left' ? -1 : 1, edgeAt = function (d) { return B.keyY + sign * (B.keyHalf - d * B.keyStep); };
+        const g = el(svg, 'g', { 'data-part': 'cut-mark', 'data-kind': low ? 'low' : 'high', 'data-disc': i + 1, 'data-edge': edge, 'pointer-events': 'none' });
+        const x1 = X(px - c.CUT_FLAT + translation), x2 = X(px + c.CUT_FLAT + translation);
+        line(g, x1, edgeAt(fit), x2, edgeAt(fit), { stroke: C.blocked, 'stroke-width': 3, 'stroke-dasharray': '5 3', 'data-part': 'cut-mark-fit' });
+        line(g, x1, edgeAt(fit), x1, edgeAt(own), { stroke: C.blocked, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
+        line(g, x2, edgeAt(fit), x2, edgeAt(own), { stroke: C.blocked, 'stroke-width': 1.5, 'stroke-dasharray': '3 3' });
+        const words = en ? (i + 1) + ': ' + (low ? 'lower' : 'higher') : (i + 1) + '番：' + (low ? '低い' : '高い');
+        text(g, x, edge === 'left' ? B.keyY - B.discHalf - 10 : B.keyY + B.discHalf + 26, words, { 'text-anchor': 'middle', 'font-size': big ? 22 : 17, 'font-weight': 700, fill: C.blocked, stroke: '#ffffff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'data-part': 'cut-mark-label' });
       });
     }
     if (angle > 0 && !state.hideTurnNote) {
@@ -339,7 +370,7 @@
   // The V-shaped groove for the bar in the housing (model units, y up). Its
   // walls are where the tip of the bar is while the plug turns from 0 to
   // BAR_WEDGE degrees: the tip slides down the wall as it drops into the cut.
-  function barTipRadius(drop) { return FACE.outer + FACE.barBody + FACE.barTip - drop * FACE.cutDepth; }
+  function barTipRadius(drop) { return core().DISC_RADIUS + core().BAR_GAP + core().BAR_SIZE - drop * core().BAR_TRAVEL; }
   function grooveOutline() {
     const c = core(), right = [];
     for (let a = 0; a <= c.BAR_WEDGE; a += 1) {
@@ -430,13 +461,18 @@
     // housing; it drops into the cut as the plug starts to turn.
     let barPoint = null;
     if (m.bar) {
-      const drop = barDrop(m, angle) * F.cutDepth;
-      const yb = F.outer - drop, h = F.barHalf;
+      const drop = barDrop(m, angle) * c.BAR_TRAVEL;
+      const yb = c.DISC_RADIUS + c.BAR_GAP - drop, h = F.barHalf;
+      // The spring under the bar sits in a hole between the discs, so here it
+      // is behind the disc: dashed. It is shorter as the bar goes in.
+      const spring = el(moving, 'g', { 'data-part': 'bar-spring-front', 'data-length': n(yb - c.SPRING_SEAT) });
+      line(spring, FX(-.8), FY(c.SPRING_SEAT), FX(.8), FY(c.SPRING_SEAT), { stroke: C.spring, 'stroke-width': 2.5, 'stroke-linecap': 'round' });
+      zigzag(spring, FX(0), FY(yb), FY(c.SPRING_SEAT), .45 * s, { 'stroke-dasharray': '3 2', 'stroke-width': 1.8 });
       el(moving, 'polygon', { points: points([[FX(-h), FY(yb)], [FX(h), FY(yb)], [FX(h), FY(yb + F.barBody)], [FX(0), FY(yb + F.barBody + F.barTip)], [FX(-h), FY(yb + F.barBody)]]), fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'data-part': 'bar-front', 'data-drop': n(drop) });
       barPoint = [-h, yb + F.barBody / 2];
     }
     el(svg, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: 'none', stroke: C.shear, 'stroke-width': 2.4, 'stroke-dasharray': '4 4', 'pointer-events': 'none', 'data-part': 'shear-line-front' });
-    if (state.showBlockers && m.bar && !disc.aligned && !angle) crossBadge(svg, FX(2.6), FY(13.4), 11, 'blocking-mark');
+    if (state.showBlockers && m.bar && !disc.aligned) crossBadge(svg, FX(2.6), FY(13.4), 11, 'blocking-mark');
     // Labels with leaders: on the left the bar, the shear line, and the
     // disc; on the right the housing, the plug, the key, and the spring.
     const turned = function (x, y) {

@@ -147,9 +147,17 @@ test('keys A and C stop at 8/9 with the bar, and say which way disc 5 is off', (
   assert.equal(text(page, 'alignment'), 'そろった切り欠き：8/9枚');
   assert.match(text(page, 'reason'), /^5番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの下から1段ずれているので、ロッキングバーは落ちず、ほかの8枚がそろっていても、内筒は回りません。$/);
   assert.equal(text(page, 'key-result-A'), '5番が低い');
-  assert.equal(text(page, 'key-why'), '切り欠きがそろっていないので回せません。');
+  assert.equal(text(page, 'key-why'), '切り欠きがそろっていません。押すと、内筒がどこで止まるかを見られます。');
+  // The plug turns a little, stops where the bar meets the rim of disc 5, and comes back.
   click(page, 'turn-action');
   assert.equal(data(page).angle, 0);
+  assert.equal(data(page).phase, 'inserted');
+  assert.equal(text(page, 'reason'), '5番のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。');
+  assert.equal(text(page, 'aha-text'), 'バーが落ちるには、9枚の切り欠きがそろっている必要があります。');
+  assert.equal(text(page, 'turn-action'), '内筒を回す');
+  // Moving the key clears it.
+  page.listeners.get('insertion:input')({ target: { value: '900' } });
+  assert.doesNotMatch(text(page, 'reason'), /受け止めた/);
   click(page, 'key-C'); insert(page);
   assert.match(text(page, 'reason'), /^5番の鍵山が高く、ディスクを押しすぎています。/);
   assert.equal(text(page, 'key-result-C'), '5番が高い');
@@ -267,4 +275,23 @@ test('Japanese text keeps the writing rules: no space between Japanese and ASCII
 test('the English page has no Japanese characters', () => {
   const markup = boot('en').markup();
   assert.doesNotMatch(markup, /[ぁ-んァ-ヶ一-龠]/);
+});
+
+test('trying a key that does not fit: the drawings get the angle where the plug stops, in step', () => {
+  // Without reduced motion the attempt is played frame by frame; here each
+  // frame is stepped by hand through the stand-in animation clock.
+  const frames = [];
+  const page = boot('ja');
+  click(page, 'key-A'); insert(page);
+  const before = page.drawn.length;
+  click(page, 'turn-action');
+  assert.equal(data(page).phase, 'try');
+  const C = require('../core.js');
+  const stop = C.stopAngle(C.sample(C.KEYS.A, 1));
+  // Every drawing of the attempt stays between 0 and the stop angle.
+  for (const state of page.drawn.slice(before)) {
+    assert.ok(state.angle >= 0 && state.angle <= stop.angle + 1e-9);
+    frames.push(state.angle);
+  }
+  assert.ok(stop.angle > 0 && stop.angle < 15);
 });

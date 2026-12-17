@@ -197,3 +197,34 @@ test('keys and locks are checked', () => {
   // The frozen values cannot be changed by a caller.
   assert.ok(Object.isFrozen(C.KEYS.B.left) && Object.isFrozen(C.LOCK.steps) && Object.isFrozen(C.POSITIONS));
 });
+
+test('a key that does not fit stops the plug where the bar meets a rim; it never enters the cut', () => {
+  for (const name of ['A', 'C']) {
+    const model = C.sample(C.KEYS[name], 1);
+    const stop = C.stopAngle(model);
+    assert.ok(stop.angle > 0 && stop.angle < C.BAR_WEDGE / 2, name + ' ' + stop.angle);
+    assert.deepEqual(stop.discs, [5]);
+    // Disc 5 has a dummy groove under the bar (A for key A, C for key C): the
+    // bar goes in by the gap and the depth of that groove, and no further.
+    assert.ok(Math.abs(stop.travel - (C.BAR_GAP + C.DUMMY_DEPTH)) < 1e-12);
+    assert.ok(stop.travel < C.BAR_TRAVEL);
+    const at = C.barCenter(stop.angle);
+    assert.ok(Math.abs(at.bottom - (C.DISC_RADIUS - C.DUMMY_DEPTH)) < 1e-9, 'the bar rests on the bottom of the dummy groove');
+    assert.ok(at.bottom > C.DISC_RADIUS - C.CUT_DEPTH + 1e-9, 'the bar is not in the cut');
+    // Its tip is still in the groove of the housing, so the plug cannot turn on.
+    assert.ok(at.radius + C.BAR_SIZE / 2 > C.PLUG_RADIUS);
+    // The springs are shorter while the bar is pressed in, and as long again at 0.
+    assert.ok(at.spring < C.barCenter(0).spring);
+  }
+  // A disc with no dummy groove under the bar lets the bar in only by the gap.
+  const key = { left: [...C.KEYS.B.left], right: [...C.KEYS.B.right] };
+  key.right[2] = 0;
+  const stop = C.stopAngle(C.sample(key, 1));
+  assert.ok(Math.abs(stop.travel - C.BAR_GAP) < 1e-12);
+  assert.deepEqual(stop.discs, [3]);
+  // Nothing to stop: the right key, or no bar.
+  assert.equal(C.stopAngle(C.sample(C.KEYS.B, 1)), null);
+  assert.equal(C.stopAngle(C.sample(C.KEYS.A, 1, { bar: false })), null);
+  // Once in the cuts, the tip of the bar is inside the shear line.
+  assert.ok(C.barCenter(C.BAR_WEDGE).radius + C.BAR_SIZE / 2 <= C.PLUG_RADIUS);
+});

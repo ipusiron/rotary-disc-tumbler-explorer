@@ -36,18 +36,23 @@
     if (!Number.isFinite(angle)) throw new TypeError('The angle must be finite.');
     return Math.max(0, Math.min(1, angle / BAR_WEDGE));
   }
-  // Seen from the front, in units where the plug has radius PLUG_RADIUS: the
-  // middle of the bar is BAR_REST_CENTER from the centre of the plug at rest
-  // (half in the groove of the housing), and CUT_DEPTH less once it is in the
-  // cuts. It turns with the plug, so seen from the side its height above the
-  // centre of the plug is that distance times cos(angle): both drawings use
-  // this one function of the angle.
-  const PLUG_RADIUS = 12, BAR_REST_CENTER = 12.45, CUT_DEPTH = 2;
+  // Seen from the front, in units where the plug has radius PLUG_RADIUS. The
+  // rim of each disc is at DISC_RADIUS; its cut is CUT_DEPTH deep, the dummy
+  // grooves DUMMY_DEPTH. The bar is BAR_SIZE high; at rest two springs push
+  // it out into the groove of the housing, BAR_GAP above the rims. While the
+  // plug turns it is pressed in by BAR_TRAVEL in all (the gap and the cut).
+  // It turns with the plug, so seen from the side the height of its middle
+  // above the centre of the plug is its distance times cos(angle): both
+  // drawings use this one function of the angle.
+  const PLUG_RADIUS = 12, DISC_RADIUS = 11, CUT_DEPTH = 2, DUMMY_DEPTH = .7;
+  const BAR_SIZE = 2.9, BAR_GAP = .3, BAR_TRAVEL = BAR_GAP + CUT_DEPTH;
+  const BAR_REST_CENTER = DISC_RADIUS + BAR_GAP + BAR_SIZE / 2;
+  // Where the springs of the bar sit (their other end pushes on the bar).
+  const SPRING_SEAT = 7.2;
   function barCenter(angle) {
-    const r = BAR_REST_CENTER - barDrop(angle) * CUT_DEPTH, a = angle * Math.PI / 180;
-    return { radius: r, x: r * Math.sin(a), height: r * Math.cos(a) };
-  }
-  // Along the key (shoulder 0, tip TIP): where each disc sits, half the width
+    const r = BAR_REST_CENTER - barDrop(angle) * BAR_TRAVEL, a = angle * Math.PI / 180;
+    return { radius: r, bottom: r - BAR_SIZE / 2, x: r * Math.sin(a), height: r * Math.cos(a), spring: r - BAR_SIZE / 2 - SPRING_SEAT };
+  }  // Along the key (shoulder 0, tip TIP): where each disc sits, half the width
   // of the flat bottom of every cut, and the length over which the blade
   // narrows to its tip.
   const POSITIONS = Object.freeze(Array.from({ length: COUNT }, function (_, i) { return 12 + 14 * i; }));
@@ -209,9 +214,26 @@
     };
   }
 
+  // A key that does not fit, with the bar fitted and the key all the way in:
+  // the plug can still turn a little. The slopes of the groove press the bar
+  // in until it touches the rim of a disc whose cut is not under it (or the
+  // bottom of a dummy groove that is). It cannot go further, so the plug
+  // stops there. Returns null when nothing stops the plug.
+  function stopAngle(model) {
+    if (!model || !Array.isArray(model.discs)) throw new TypeError('A sample is required.');
+    if (!model.bar || model.allAligned) return null;
+    const room = function (d) { return BAR_GAP + (d.under === 'A' || d.under === 'C' ? DUMMY_DEPTH : 0); };
+    const wrong = model.discs.filter(function (d) { return !d.aligned; });
+    const travel = Math.min.apply(null, wrong.map(room));
+    return {
+      angle: BAR_WEDGE * travel / BAR_TRAVEL, travel: travel,
+      // The discs whose rim holds up the bar.
+      discs: wrong.filter(function (d) { return Math.abs(room(d) - travel) < ALIGNMENT_EPSILON; }).map(function (d) { return d.index; })
+    };
+  }
   return Object.freeze({
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
-    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, PLUG_RADIUS: PLUG_RADIUS, BAR_REST_CENTER: BAR_REST_CENTER, CUT_DEPTH: CUT_DEPTH, POSITIONS: POSITIONS,
+    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, stopAngle: stopAngle, PLUG_RADIUS: PLUG_RADIUS, DISC_RADIUS: DISC_RADIUS, BAR_REST_CENTER: BAR_REST_CENTER, CUT_DEPTH: CUT_DEPTH, DUMMY_DEPTH: DUMMY_DEPTH, BAR_SIZE: BAR_SIZE, BAR_GAP: BAR_GAP, BAR_TRAVEL: BAR_TRAVEL, SPRING_SEAT: SPRING_SEAT, POSITIONS: POSITIONS,
     CUT_FLAT: CUT_FLAT, TIP_TAPER: TIP_TAPER, TIP: TIP, ALIGNMENT_EPSILON: ALIGNMENT_EPSILON,
     validateKey: validateKey, validateLock: validateLock, cutsOf: cutsOf, keyFromCuts: keyFromCuts,
     edgeProfile: edgeProfile, depthOnProfile: depthOnProfile, depthAt: depthAt,
