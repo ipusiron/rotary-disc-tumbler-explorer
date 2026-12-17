@@ -211,6 +211,20 @@ test('labels switch with the language', () => {
   }
 });
 
+// The front view: the middle of the bar polygon (drawn in the turning plug),
+// turned by the angle, as a height above the centre of the plug in model units.
+const frontHeight = angle => {
+  const F = D.FACE, svg = draw('renderFront', { angle });
+  const pts = svg.parts('bar-front')[0].getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+  const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]);
+  const mx = (Math.min(...xs) + Math.max(...xs)) / 2 - F.cx, my = (Math.min(...ys) + Math.max(...ys)) / 2 - F.cy;
+  const rot = svg.parts('plug-turning')[0].getAttribute('transform');
+  assert.equal(rot, 'rotate(' + Number(angle.toFixed(3)) + ' ' + F.cx + ' ' + F.cy + ')');
+  const a = angle * Math.PI / 180;
+  const y = mx * Math.sin(a) + my * Math.cos(a);
+  return -y / F.s;
+};
+
 test('turning: the bar in the side view and in the front view follow the same angle of the plug', () => {
   const A = D.STACK.side, F = D.FACE;
   assert.equal(C.BAR_WEDGE, 20);
@@ -229,11 +243,16 @@ test('turning: the bar in the side view and in the front view follow the same an
     const front = draw('renderFront', { angle }).parts('bar-front')[0];
     assert.equal(Number(side.getAttribute('data-drop')), Number(drop.toFixed(3)));
     assert.equal(Number(front.getAttribute('data-drop')), Number((drop * F.cutDepth).toFixed(3)));
-    // The side view moves the bar from its groove to the line of cuts in proportion.
-    const y = num(side.childNodes[0], 'y');
-    assert.ok(Math.abs(y - (A.barY + (A.guide - A.barH / 2 - A.barY) * drop)) < 1e-6);
-    // Both only go down while the plug turns forward, and stop once in the cuts.
-    assert.ok(y >= lastSide - 1e-9 && drop * F.cutDepth >= lastFront - 1e-9);
+    // The side view shows the height of the middle of the bar that the front
+    // view draws (proportional, each on the scale of its own plug).
+    const sideScale = (A.guide - A.plug[0]) / F.plug;
+    const y = num(side.childNodes[0], 'y') + num(side.childNodes[0], 'height') / 2;
+    const sideHeight = (A.guide - y) / sideScale;
+    assert.ok(Math.abs(sideHeight - frontHeight(angle)) < 1e-3, 'heights at ' + angle);
+    assert.ok(Math.abs(sideHeight - C.barCenter(angle).height) < 1e-3);
+    // Going forward both only go down, and they keep going down to 90 degrees.
+    assert.ok(y >= lastSide - 1e-9);
+    if (angle > 0) assert.ok(y > lastSide, 'still moving at ' + angle);
     lastSide = y; lastFront = drop * F.cutDepth;
     // In the front view the tip of the bar slides down the wall of the V-shaped
     // groove (it does not jump): while it is still in the groove, it is on the wall.
@@ -243,8 +262,16 @@ test('turning: the bar in the side view and in the front view follow the same an
   // At the end of the wedge the tip is inside the shear line; before that it is not.
   assert.ok(D.barTipRadius(1) <= F.plug);
   assert.ok(D.barTipRadius(C.barDrop(C.BAR_WEDGE - 2)) > F.plug);
-  // Turning back retraces the same positions.
-  for (const angle of [15, 10, 5, 0]) assert.equal(draw('renderStack', { angle }).parts('bar-side')[0].getAttribute('data-drop'), String(Number(C.barDrop(angle).toFixed(3))));
+  // Turning back retraces the same positions, in both drawings.
+  for (let angle = 90; angle >= 0; angle -= 2.5) {
+    const side = draw('renderStack', { angle }).parts('bar-side')[0];
+    assert.ok(Math.abs(Number(side.getAttribute('data-height')) - Number(frontHeight(angle).toFixed(3))) < 2e-3);
+  }
+  // At 90 degrees the bar is level with the middle of the plug (the line of the key) in both.
+  assert.ok(Math.abs(frontHeight(90)) < 1e-9);
+  // The bar of the front view has its middle at BAR_REST_CENTER at rest.
+  assert.ok(Math.abs(F.outer + (F.barBody + F.barTip) / 2 - C.BAR_REST_CENTER) < 1e-12);
+  assert.equal(F.cutDepth, C.CUT_DEPTH);
 });
 
 test('geometry of the stacked drawing: titles, frames, numbers, and the margin on the right', () => {

@@ -36,6 +36,17 @@
     if (!Number.isFinite(angle)) throw new TypeError('The angle must be finite.');
     return Math.max(0, Math.min(1, angle / BAR_WEDGE));
   }
+  // Seen from the front, in units where the plug has radius PLUG_RADIUS: the
+  // middle of the bar is BAR_REST_CENTER from the centre of the plug at rest
+  // (half in the groove of the housing), and CUT_DEPTH less once it is in the
+  // cuts. It turns with the plug, so seen from the side its height above the
+  // centre of the plug is that distance times cos(angle): both drawings use
+  // this one function of the angle.
+  const PLUG_RADIUS = 12, BAR_REST_CENTER = 12.45, CUT_DEPTH = 2;
+  function barCenter(angle) {
+    const r = BAR_REST_CENTER - barDrop(angle) * CUT_DEPTH, a = angle * Math.PI / 180;
+    return { radius: r, x: r * Math.sin(a), height: r * Math.cos(a) };
+  }
   // Along the key (shoulder 0, tip TIP): where each disc sits, half the width
   // of the flat bottom of every cut, and the length over which the blade
   // narrows to its tip.
@@ -200,7 +211,7 @@
 
   return Object.freeze({
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
-    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, POSITIONS: POSITIONS,
+    DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, PLUG_RADIUS: PLUG_RADIUS, BAR_REST_CENTER: BAR_REST_CENTER, CUT_DEPTH: CUT_DEPTH, POSITIONS: POSITIONS,
     CUT_FLAT: CUT_FLAT, TIP_TAPER: TIP_TAPER, TIP: TIP, ALIGNMENT_EPSILON: ALIGNMENT_EPSILON,
     validateKey: validateKey, validateLock: validateLock, cutsOf: cutsOf, keyFromCuts: keyFromCuts,
     edgeProfile: edgeProfile, depthOnProfile: depthOnProfile, depthAt: depthAt,

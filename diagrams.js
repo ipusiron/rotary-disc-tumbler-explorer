@@ -209,7 +209,11 @@
     add(text(svg, left, A.title, en ? 'From the side (the bar and the row of cuts)' : '真横から見た図（バーと切り欠きの列）', Object.assign({ 'data-part': 'title-side' }, title)));
     add(el(svg, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
     add(el(svg, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
-    if (m.bar) add(el(svg, 'rect', { x: n(X(4)), y: A.barY - 4, width: n((c.TIP - 8) * S.sx), height: A.barH + 8, fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
+    // One unit of the front view in this drawing: the plug of the side view is
+    // the same plug (radius PLUG_RADIUS), from the line of the key to its top.
+    const sideScale = (A.guide - A.plug[0]) / c.PLUG_RADIUS, barSize = FACE.barBody + FACE.barTip;
+    // The groove of the housing, from the shear line out to the apex of the V.
+    if (m.bar) add(el(svg, 'rect', { x: n(X(4)), y: n(A.guide - (FACE.outer + barSize + .25) * sideScale), width: n((c.TIP - 8) * S.sx), height: n((FACE.outer + barSize + .25 - c.PLUG_RADIUS) * sideScale), fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
     else add(text(svg, X(6), A.barY + 15, en ? 'No locking bar' : 'ロッキングバーなし', { 'font-size': LABEL, fill: C.muted, 'pointer-events': 'none', 'data-part': 'no-bar-side' }));
     add(keyEdgeOn(svg, keyX, A.guide, S.sx, A.keyThick, interactive));
     const guide = A.guide, half = A.stripHalf, w = A.stripW / 2;
@@ -239,11 +243,16 @@
     });
     if (m.bar) add(line(svg, X(4), guide, X(c.TIP - 4), guide, { stroke: C.bar, 'stroke-width': 2, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'data-part': 'bar-line' }));
     if (m.bar) {
-      const drop = barDrop(m, angle);
-      const y = A.barY + (guide - A.barH / 2 - A.barY) * drop;
-      const bar = add(el(svg, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'pointer-events': 'none' }));
-      el(bar, 'rect', { x: n(X(4)), y: n(y), width: n((c.TIP - 8) * S.sx), height: A.barH, rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: drop > 0 ? .92 : 1 });
-      text(bar, X(8), y + 14, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': 15, 'font-weight': 700, fill: '#ffffff' });
+      // The bar turns with the plug: seen from the side, its middle is at the
+      // height the front view gives (core barCenter), on the same scale as
+      // the plug of this drawing. It goes down over the discs toward the line
+      // of the key while the plug turns, and back up when it turns back.
+      const drop = barDrop(m, angle), a = angle * Math.PI / 180;
+      const height = (c.BAR_REST_CENTER - drop * c.CUT_DEPTH) * Math.cos(a);
+      const middle = guide - height * sideScale, size = barSize * sideScale;
+      const bar = add(el(svg, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'data-height': n(height), 'pointer-events': 'none' }));
+      el(bar, 'rect', { x: n(X(4)), y: n(middle - size / 2), width: n((c.TIP - 8) * S.sx), height: n(size), rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: angle > 0 ? .92 : 1 });
+      text(bar, X(8), middle + 5.5, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': 15, 'font-weight': 700, fill: '#ffffff' });
     }
     // ---- Lower: from above.
     add(text(svg, left, B.title, en ? 'From above (the key and the left and right discs)' : '上から見た図（鍵と左右のディスク）', Object.assign({ 'data-part': 'title-top' }, title)));
@@ -297,7 +306,10 @@
     }
     if (angle > 0 && !state.hideTurnNote) {
       // In the empty space left of the lock, in the side view.
-      text(svg, 40, 140, en ? 'See the front view for the turn.' : '回る様子は正面から見た図で見てください。', { 'font-size': 20, 'font-weight': 700, fill: C.text, 'pointer-events': 'none', 'data-part': 'turn-note' });
+      const note = el(svg, 'g', { 'pointer-events': 'none', 'data-part': 'turn-note' });
+      (en ? ['The bar turns with the plug; here it is', 'drawn at the height seen from the side.', 'See the front view for the turn.'] : ['バーは内筒と一緒に回ります。', 'この図では、横から見た高さで描いています。', '回る様子は正面から見た図で見てください。']).forEach(function (row, i) {
+        text(note, 40, 112 + i * 26, row, { 'font-size': 18, 'font-weight': i < 2 ? 400 : 700, fill: C.text });
+      });
     }
   }
 
@@ -305,7 +317,7 @@
   // with the V-shaped groove for the bar, the plug, the shear line, the C-
   // shaped disc with its cut and its two dummy grooves, the leaf spring,
   // the key cut across, and the locking bar on top.
-  const FACE = Object.freeze({ cx: 250, cy: 222, s: 8, housing: 18, plug: 12, outer: 11, inner: 7.9, cutDepth: 2, dummyDepth: .7, cutHalf: .65, dummyHalf: .55, gap: 26, barHalf: .55, barBody: 2, barTip: .9, keyHalf: 7, keyStep: 1.1, keyThick: 1.3 });
+  const FACE = Object.freeze({ cx: 250, cy: 222, s: 8, housing: 18, plug: 12, outer: 11, inner: 7.9, cutDepth: root.RotaryCore.CUT_DEPTH, dummyDepth: .7, cutHalf: .65, dummyHalf: .55, gap: 26, barHalf: .55, barBody: 2, barTip: .9, keyHalf: 7, keyStep: 1.1, keyThick: 1.3 });
   // The V-shaped groove for the bar in the housing (model units, y up). Its
   // walls are where the tip of the bar is while the plug turns from 0 to
   // BAR_WEDGE degrees: the tip slides down the wall as it drops into the cut.
