@@ -35,6 +35,11 @@ const C = context.RotaryCore, D = context.RotaryDiagrams;
 const base = { key: C.KEYS.B, insertion: 1, angle: 0, selected: 4, lang: 'ja', bar: true };
 const draw = (fn, state) => { const svg = new Node('svg'); D[fn](svg, Object.assign({}, base, state)); return svg; };
 const num = (node, k) => Number(node.getAttribute(k));
+const round3 = v => Number(v.toFixed(3)) + 0;
+// The scale of the side view: one model unit in px.
+const sideScale = () => (D.STACK.side.guide - D.STACK.side.plug[0]) / C.PLUG_RADIUS;
+const sideY = y => D.STACK.side.guide - y * sideScale();
+const polygon = node => node.getAttribute('points').split(' ').map(p => p.split(',').map(Number));
 
 test('the side view draws nine discs with the offsets of the core', () => {
   for (const [name, p] of [['A', 1], ['B', 1], ['C', 1], ['B', 0], ['A', .43]]) {
@@ -49,64 +54,168 @@ test('the side view draws nine discs with the offsets of the core', () => {
   }
 });
 
-test('in the side view the gap of each disc sits one unit per step from the line under the bar', () => {
-  const T = D.STACK.side;
-  for (const name of ['A', 'B', 'C']) {
+test('in the side view each disc is a head on the rod and a lower arm over the bar; only a lined-up disc has the gap of its cut', () => {
+  const A = D.STACK.side;
+  for (const [name, cuts] of [['A', 8], ['B', 9], ['C', 8]]) {
     const svg = draw('renderStack', { key: C.KEYS[name] });
     const model = C.sample(C.KEYS[name], 1);
+    assert.equal(svg.parts('disc-head').length, 9);
+    assert.equal(svg.parts('disc-arm').length, 9);
+    assert.equal(svg.parts('disc-cut').length, cuts);
+    assert.equal(svg.parts('disc-strip').length, 0);
     svg.all().filter(n => n.getAttribute('data-disc')).forEach((g, i) => {
-      const strips = g.parts('disc-strip');
-      assert.equal(strips.length, 2);
-      const gapTop = num(strips[0], 'y') + num(strips[0], 'height'), gapBottom = num(strips[1], 'y');
-      const sign = C.LOCK.sides[i] === 'L' ? 1 : -1;
-      assert.ok(Math.abs((gapTop + gapBottom) / 2 - (T.guide + sign * model.discs[i].offset * T.unit)) < 1e-6);
-      assert.ok(Math.abs(gapBottom - gapTop - T.notch) < 1e-6);
+      const head = g.parts('disc-head')[0], arm = g.parts('disc-arm')[0], cut = g.parts('disc-cut');
+      // The head from the top of the disc to the upper lip of the mouth; the arm from the relief to the lower edge.
+      assert.ok(Math.abs(num(head, 'y') - sideY(C.DISC.section.head[1])) < 1e-6);
+      assert.ok(Math.abs(num(head, 'y') + num(head, 'height') - sideY(C.DISC.section.head[0])) < 1e-6);
+      assert.ok(Math.abs(num(arm, 'y') - sideY(C.DISC.section.arm[1])) < 1e-6);
+      assert.ok(Math.abs(num(arm, 'y') + num(arm, 'height') - sideY(-C.DISC_BOTTOM)) < 1e-6);
+      // The key passes through the mouth, between the head and the arm.
+      assert.ok(num(head, 'y') + num(head, 'height') < A.guide - A.keyThick && num(arm, 'y') > A.guide + A.keyThick);
+      assert.equal(cut.length, model.discs[i].aligned ? 1 : 0);
+      if (cut.length) {
+        assert.ok(Math.abs(num(cut[0], 'y') - sideY(-(C.DISC_BOTTOM - C.CUT_DEPTH))) < 1e-6);
+        assert.ok(Math.abs(num(cut[0], 'y') + num(cut[0], 'height') - sideY(-C.DISC_BOTTOM)) < 1e-6);
+        assert.ok(Math.abs(num(cut[0], 'y') - 225.6) < .1 && Math.abs(num(cut[0], 'y') + num(cut[0], 'height') - 233.7) < .1);
+      }
+      assert.equal(g.parts('aligned-mark').length, model.discs[i].aligned ? 2 : 0);
     });
   }
+  // The line of the cuts runs through the middle of the gaps.
+  const line = draw('renderStack', {}).parts('bar-line')[0];
+  assert.ok(Math.abs(num(line, 'y1') - sideY(-(C.DISC_BOTTOM - C.CUT_DEPTH / 2))) < 1e-3);
 });
 
-test('the bar and the groove of the housing are drawn only with the bar; the bar drops only into lined-up cuts', () => {
+test('the side view is a section at the bar: spacers, the pivot rod, the tumbler springs, the backup pin, the two coil springs, and the bar below the discs', () => {
+  const A = D.STACK.side, S = D.STACK;
+  const svg = draw('renderStack', {});
+  assert.equal(svg.parts('spacer-side').length, 8);
+  assert.equal(svg.parts('rod-side').length, 1);
+  assert.equal(svg.parts('pin-side').length, 1);
+  assert.equal(svg.parts('tumbler-spring-side').length, 9);
+  assert.equal(svg.parts('bar-spring-side').length, 2);
+  // The spacers sit between the discs, from the top of the plug down to the slot of the bar.
+  svg.parts('spacer-side').forEach((r, i) => {
+    assert.ok(Math.abs(num(r, 'x') + num(r, 'width') / 2 - (S.x0 + (C.POSITIONS[i] + 7) * S.sx)) < 1e-6);
+    assert.ok(Math.abs(num(r, 'y') - sideY(C.DISC.spacer.radius)) < 1e-6);
+    assert.ok(Math.abs(num(r, 'y') + num(r, 'height') - sideY(-C.DISC_BOTTOM)) < 1e-6);
+    assert.ok(num(r, 'y') > A.plug[0]);
+  });
+  // The rod at the height of the pivot, through the heads; the pin under the key.
+  const rod = svg.parts('rod-side')[0];
+  assert.ok(Math.abs(num(rod, 'y1') - sideY(C.DISC.pivot[1])) < 1e-6 && num(rod, 'y1') === num(rod, 'y2'));
+  const head = svg.parts('disc-head')[0];
+  assert.ok(num(rod, 'y1') > num(head, 'y') && num(rod, 'y1') < num(head, 'y') + num(head, 'height'));
+  const pin = svg.parts('pin-side')[0];
+  assert.ok(num(pin, 'y') > A.guide + A.keyThick && num(pin, 'y') + num(pin, 'height') < num(svg.parts('disc-arm')[0], 'y'));
+  // The bar lies below the discs (the lower half of the plug), its inner face BAR_GAP under the lower edges.
+  const bar = svg.parts('bar-side')[0].childNodes[0];
+  assert.ok(num(bar, 'y') > A.guide);
+  assert.ok(Math.abs(num(bar, 'y') - sideY(-(C.DISC_BOTTOM + C.BAR_GAP))) < 1e-6);
+  assert.ok(Math.abs(num(bar, 'y') + num(bar, 'height') - sideY(-(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE))) < 1e-6);
+  // The groove of the housing is beyond the plug, under the tip of the bar.
+  const groove = svg.parts('bar-groove-side')[0];
+  assert.equal(num(groove, 'y'), A.plug[1]);
+  assert.ok(num(groove, 'y') + num(groove, 'height') <= A.housing[1]);
+  // The coil springs stand between the arms and the bar.
+  for (const spring of svg.parts('bar-spring-side')) {
+    const seat = num(spring.childNodes[0], 'y1');
+    assert.ok(Math.abs(seat - sideY(-C.SPRING_SEAT)) < 1e-6 && seat > A.guide && seat < num(bar, 'y'));
+  }
+  // Without the bar: no bar, no groove, no springs, no line, a note instead.
+  const off = draw('renderStack', { bar: false });
+  assert.equal(off.parts('bar-spring-side').length, 0);
+  assert.equal(off.parts('spacer-side').length, 8);
+  assert.equal(off.parts('no-bar-side').length, 1);
+});
+
+test('the bar and the groove of the housing are drawn only with the bar; the bar goes in only when the cuts are lined up', () => {
   const on = draw('renderStack', {});
   assert.equal(on.parts('bar-side').length, 1);
   assert.equal(on.parts('bar-groove-side').length, 1);
   assert.equal(on.parts('bar-side')[0].getAttribute('data-drop'), '0');
   assert.equal(draw('renderStack', { angle: C.BAR_WEDGE / 2 }).parts('bar-side')[0].getAttribute('data-drop'), '0.5');
   assert.equal(draw('renderStack', { angle: 90 }).parts('bar-side')[0].getAttribute('data-drop'), '1');
-  // Key A turns the plug only to where the bar meets the rim of disc 5.
+  // Key A turns the plug only to where the bar meets the lower edge of disc 5.
   const stop = C.stopAngle(C.sample(C.KEYS.A, 1));
   assert.equal(Number(draw('renderStack', { key: C.KEYS.A, angle: stop.angle }).parts('bar-side')[0].getAttribute('data-drop')), Number((stop.travel / C.BAR_TRAVEL).toFixed(3)));
   const off = draw('renderStack', { bar: false });
   assert.equal(off.parts('bar-side').length, 0);
   assert.equal(off.parts('bar-groove-side').length, 0);
   assert.equal(off.parts('bar-line').length, 0);
+  assert.equal(off.parts('bar-track').length, 0);
   assert.equal(off.parts('no-bar-side').length, 1);
   const front = draw('renderFront', { bar: false });
   assert.equal(front.parts('bar-front').length, 0);
   assert.equal(front.parts('bar-groove-front').length, 0);
+  assert.equal(front.parts('bar-slot').length, 0);
   assert.equal(draw('renderFront', {}).parts('bar-groove-front').length, 1);
 });
 
-test('the front view swings the disc by offset x 8 degrees and shows the swing', () => {
-  for (const [name, angle, words] of [['B', 0, '振れ：0°'], ['A', 8, '振れ：時計回りに8°'], ['C', -8, '振れ：反時計回りに8°']]) {
+test('the front view turns the disc about its pivot into its pose and shows the swing from the far end', () => {
+  const F = D.FACE;
+  for (const [name, pose, words] of [['B', 9, '振れ：時計回りに6°'], ['A', 12, '振れ：時計回りに3°'], ['C', 6, '振れ：時計回りに9°']]) {
     const svg = draw('renderFront', { key: C.KEYS[name] });
-    assert.equal(Number(svg.parts('disc-turning')[0].getAttribute('data-angle')), angle);
+    const turning = svg.parts('disc-turning')[0];
+    assert.equal(Number(turning.getAttribute('data-angle')), pose);
+    assert.equal(Number(turning.getAttribute('data-swing')), pose - 15);
+    // Turned about the pivot of a left disc (screen rotation is clockwise, so the sign turns around).
+    assert.equal(turning.getAttribute('transform'), 'rotate(' + (-pose) + ' ' + round3(F.cx + C.pivotOf('L')[0] * F.s) + ' ' + round3(F.cy - C.pivotOf('L')[1] * F.s) + ')');
     assert.equal(svg.parts('swing-angle')[0].textContent, words);
   }
-  // No key: disc 2 (right, step 0) swings 40 degrees the other way.
+  // No key: disc 2 (right, step 0) rests at its far end, 15 degrees the other way, and swings 0.
   const rest = draw('renderFront', { insertion: 0, selected: 1 });
-  assert.equal(Number(rest.parts('disc-turning')[0].getAttribute('data-angle')), -40);
+  assert.equal(Number(rest.parts('disc-turning')[0].getAttribute('data-angle')), -15);
+  assert.equal(rest.parts('swing-angle')[0].textContent, '振れ：0°');
   assert.equal(rest.parts('key-section').length, 0);
+  assert.match(rest.parts('disc-turning')[0].getAttribute('transform'), new RegExp('^rotate\\(15 ' + round3(F.cx + C.pivotOf('R')[0] * F.s) + ' '));
+  // English words.
+  assert.equal(draw('renderFront', { lang: 'en' }).parts('swing-angle')[0].textContent, 'Swing: 6° clockwise');
 });
 
-test('the front view turns the plug, and the bar drops by the depth of the cut', () => {
+test('the front view draws the disc as a C with two holes, on its rod, with the spring, the pin, the spacer, and the slot', () => {
+  for (let i = 0; i < 9; i += 1) {
+    const svg = draw('renderFront', { selected: i });
+    for (const part of ['axis-rod', 'backup-pin', 'tumbler-spring', 'spacer-front', 'bar-slot', 'disc-front', 'plug-front', 'housing-front', 'shear-line-front']) assert.equal(svg.parts(part).length, 1, part);
+    const F = D.FACE, side = C.LOCK.sides[i], pivot = C.pivotOf(side);
+    const disc = svg.parts('disc-front')[0];
+    assert.equal(disc.getAttribute('fill-rule'), 'evenodd');
+    // The outline and the two holes: three closed subpaths.
+    assert.equal((disc.getAttribute('d').match(/Z/g) || []).length, 3);
+    // The rod is at the pivot of this side; the pin under the key; the slot straight below.
+    const rod = svg.parts('axis-rod')[0];
+    assert.ok(Math.abs(num(rod, 'cx') - (F.cx + pivot[0] * F.s)) < 1e-6 && Math.abs(num(rod, 'cy') - (F.cy - pivot[1] * F.s)) < 1e-6);
+    const pin = svg.parts('backup-pin')[0];
+    assert.ok(Math.abs(num(pin, 'cx') - F.cx) < 1e-6 && Math.abs(num(pin, 'cy') - (F.cy + 2.55 * F.s)) < 1e-6);
+    const slot = svg.parts('bar-slot')[0];
+    assert.ok(Math.abs(num(slot, 'x') + num(slot, 'width') / 2 - F.cx) < 1e-6 && num(slot, 'y') > F.cy);
+    assert.ok(Math.abs(num(slot, 'y') - (F.cy + C.DISC_BOTTOM * F.s)) < 1e-6 && Math.abs(num(slot, 'y') + num(slot, 'height') - (F.cy + C.PLUG_RADIUS * F.s)) < 1e-6);
+    // The spring runs along the wall on the side of the back of the disc (left for a left disc).
+    const spring = svg.parts('tumbler-spring')[0].getAttribute('d').match(/-?\d+(\.\d+)?/g).map(Number);
+    const endX = spring[spring.length - 2];
+    assert.ok(side === 'L' ? endX < F.cx : endX > F.cx, 'spring of disc ' + (i + 1));
+  }
+});
+
+test('the front view turns the plug, and the bar goes into the cuts by BAR_TRAVEL from its rest at the bottom', () => {
+  const F = D.FACE;
   const svg = draw('renderFront', { angle: 90 });
   assert.equal(svg.parts('plug-turning')[0].getAttribute('transform'), 'rotate(90 250 222)');
   assert.equal(Number(svg.parts('bar-front')[0].getAttribute('data-drop')), C.BAR_TRAVEL);
-  assert.equal(Number(draw('renderFront', {}).parts('bar-front')[0].getAttribute('data-drop')), 0);
-  // The dropped bar stays inside the shear line (its tip at the radius of the plug or less).
-  const F = D.FACE;
-  assert.ok(F.outer - F.cutDepth + F.barBody + F.barTip <= F.plug);
-  assert.ok(F.outer + F.barBody + F.barTip > F.plug);
+  const rest = draw('renderFront', {});
+  assert.equal(Number(rest.parts('bar-front')[0].getAttribute('data-drop')), 0);
+  // At rest the tip of the bar is at the apex of the groove, below the shear line; it is the lowest point.
+  const pts = polygon(rest.parts('bar-front')[0]);
+  assert.ok(Math.abs(Math.max(...pts.map(p => p[1])) - (F.cy + (C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE) * F.s)) < 1e-6);
+  assert.ok(Math.abs(Math.max(...pts.map(p => p[1])) - (F.cy + 12.8 * F.s)) < 1e-6);
+  assert.ok(Math.abs(Math.min(...pts.map(p => p[1])) - (F.cy + (C.DISC_BOTTOM + C.BAR_GAP) * F.s)) < 1e-6);
+  // The bar in the cuts stays inside the shear line; at rest its tip is across it.
+  assert.ok(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE - C.BAR_TRAVEL <= C.PLUG_RADIUS);
+  assert.ok(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE > C.PLUG_RADIUS);
+  // The groove of the housing opens downward, under the bar: all of it near or beyond the shear line below the centre.
+  const groove = polygon(rest.parts('bar-groove-front')[0]);
+  assert.ok(groove.every(p => p[1] > F.cy + (C.PLUG_RADIUS - 1) * F.s));
+  assert.ok(Math.abs(Math.max(...groove.map(p => p[1])) - (F.cy + 12.8 * F.s)) < 1e-6, 'the apex is where the tip of the bar rests');
 });
 
 test('the dummy grooves follow the steps of the disc (only when they are switched on)', () => {
@@ -120,43 +229,74 @@ test('the dummy grooves follow the steps of the disc (only when they are switche
   }
 });
 
-test('from above, the key is the profile of the core with the left edge on the upper side, and works as a slider', () => {
+test('from the bar side, the key is the profile of the core with the right edge on the upper side, and works as a slider', () => {
   const svg = draw('renderStack', { insertion: .5 });
   const key = svg.querySelector('[data-part="key-shape"]');
   assert.equal(key.getAttribute('role'), 'slider');
   assert.equal(key.getAttribute('aria-valuenow'), '50');
   const S = D.STACK, B = S.top, x = S.x0 + C.TIP * (.5 - 1) * S.sx;
+  const keyHalf = C.KEY.half * B.unit, keyStep = C.KEY.step * B.unit;
   const d = svg.parts('key-blade')[0].getAttribute('d');
   C.POSITIONS.forEach((px, i) => {
     const at = Number((x + (px - C.CUT_FLAT) * S.sx).toFixed(3));
-    const up = Number((B.keyY - (B.keyHalf - C.KEYS.B.left[i] * B.keyStep)).toFixed(3));
-    const down = Number((B.keyY + (B.keyHalf - C.KEYS.B.right[i] * B.keyStep)).toFixed(3));
-    assert.ok(d.includes(at + ' ' + up), 'left edge (upper side) at ' + (i + 1));
-    assert.ok(d.includes(at + ' ' + down), 'right edge (lower side) at ' + (i + 1));
+    const up = Number((B.keyY - (keyHalf - C.KEYS.B.right[i] * keyStep)).toFixed(3));
+    const down = Number((B.keyY + (keyHalf - C.KEYS.B.left[i] * keyStep)).toFixed(3));
+    assert.ok(d.includes(at + ' ' + up), 'right edge (upper side) at ' + (i + 1));
+    assert.ok(d.includes(at + ' ' + down), 'left edge (lower side) at ' + (i + 1));
   });
-  // The blade is wide: wider than the pitch of the discs.
-  assert.ok(2 * B.keyHalf > 14 * S.sx);
+  // The blade is wide: wider than the pitch of the discs. Under the discs it is pale.
+  assert.ok(2 * keyHalf > 14 * S.sx);
+  assert.equal(svg.parts('key-blade')[0].getAttribute('fill-opacity'), '0.55');
   // The key is also seen edge-on in the side view, as a thin strip that can be dragged.
   const thin = svg.parts('key-edge-on')[0];
   assert.equal(thin.getAttribute('data-key-drag'), 'true');
   assert.ok(Number(svg.parts('key-thin')[0].getAttribute('height')) <= 2 * S.side.keyThick);
+  assert.ok(Math.abs(Number(svg.parts('key-thin')[0].getAttribute('height')) - 2 * C.KEY.thick * sideScale()) < 1e-6);
 });
 
-test('each disc rests on the edge on its own side: left discs on the upper side, right discs on the lower side', () => {
+test('from the bar side, the lower arm of each disc lies across the key with its cut where the core puts it, and a dot on the edge it reads', () => {
   const B = D.STACK.top;
-  for (const p of [0, .6, 1]) {
-    const svg = draw('renderStack', { key: C.KEYS.A, insertion: p });
-    const model = C.sample(C.KEYS.A, p);
+  for (const [name, p] of [['A', 0], ['A', .6], ['A', 1], ['B', 1]]) {
+    const svg = draw('renderStack', { key: C.KEYS[name], insertion: p });
+    const model = C.sample(C.KEYS[name], p);
     svg.all().filter(n => n.getAttribute('data-disc-top')).forEach((g, i) => {
       const disc = model.discs[i];
-      const tab = g.parts('disc-tab')[0];
-      const edgeY = Number(tab.getAttribute('data-edge-y'));
-      if (disc.side === 'L') { assert.ok(edgeY < B.keyY); assert.ok(Math.abs(num(tab, 'y') - (B.keyY - B.discHalf)) < 1e-6); }
-      else { assert.ok(edgeY > B.keyY); assert.ok(Math.abs(num(tab, 'y') + num(tab, 'height') - (B.keyY + B.discHalf)) < 1e-6); }
-      assert.ok(Math.abs(edgeY - (B.keyY + (disc.side === 'L' ? -1 : 1) * (B.keyHalf - disc.depth * B.keyStep))) < 1e-3);
+      const across = g.parts('disc-across')[0], cut = g.parts('disc-cut-top')[0];
+      assert.equal(g.parts('disc-tab').length, 0);
+      // The band spans the arm (the part of the outline below the pin) in the pose of this depth.
+      const arm = C.discPose(disc.side, disc.step, disc.depth).points.filter(q => q[1] < -5).map(q => q[0]);
+      const x0 = Math.min(...arm), x1 = Math.max(...arm);
+      assert.ok(Math.abs(num(across, 'data-x0') - x0) < 1e-3 && Math.abs(num(across, 'data-x1') - x1) < 1e-3);
+      assert.ok(Math.abs(num(across, 'y') - (B.keyY - x1 * B.unit)) < 1e-3);
+      assert.ok(Math.abs(num(across, 'y') + num(across, 'height') - (B.keyY - x0 * B.unit)) < 1e-3);
+      // Inside the plug.
+      assert.ok(num(across, 'y') > B.plug[0] && num(across, 'y') + num(across, 'height') < B.plug[1], name + ' ' + p + ' disc ' + (i + 1));
+      // The cut: a notch CUT_WIDTH wide at the x the core gives (up on the page is +x).
+      const dx = C.cutCenter(disc.side, disc.step, disc.depth)[0];
+      assert.ok(Math.abs(num(cut, 'data-dx') - dx) < 1e-3);
+      assert.ok(Math.abs(num(cut, 'y') - (B.keyY - (dx + C.CUT_HALF) * B.unit)) < 1e-3);
+      assert.ok(Math.abs(num(cut, 'height') - C.CUT_WIDTH * B.unit) < 1e-6);
+      if (disc.aligned) assert.ok(Math.abs(num(cut, 'y') + num(cut, 'height') / 2 - B.keyY) < 1e-3, 'a lined-up cut is on the line of the bar');
+      // The dot where the key pushes: on the lower side for a left disc, the upper side for a right disc.
       assert.equal(g.parts('key-contact').length, disc.touching ? 1 : 0);
+      if (disc.touching) {
+        const dot = g.parts('key-contact')[0];
+        assert.ok(Math.abs(num(dot, 'cy') - (B.keyY + (disc.side === 'L' ? 1 : -1) * C.keyEdge(disc.depth) * B.unit)) < 1e-3);
+      }
     });
+    // The line of the bar is the middle of the key; with key B every cut is on it.
+    const track = svg.parts('bar-track')[0];
+    assert.equal(num(track, 'y1'), B.keyY);
+    if (name === 'B' && p === 1) for (const cut of svg.parts('disc-cut-top')) assert.equal(num(cut, 'data-dx'), 0);
   }
+  // The notes on the edges: the right edge above the key, the left edge below.
+  const svg = draw('renderStack', {});
+  assert.ok(num(svg.parts('edge-name-right')[0], 'y') < B.keyY && num(svg.parts('edge-name-left')[0], 'y') > B.keyY);
+  assert.equal(svg.parts('edge-name-right')[0].textContent, '↑右');
+  assert.equal(svg.parts('edge-name-left')[0].textContent, '↓左');
+  assert.equal(svg.parts('spacer-top').length, 8);
+  // Turning the plug: the line of the bar is drawn solid.
+  assert.equal(draw('renderStack', { angle: 45 }).parts('bar-track')[0].getAttribute('stroke-dasharray'), 'none');
 });
 
 test('the two views share the x of each disc, and each disc column is a tall hit area', () => {
@@ -166,12 +306,12 @@ test('the two views share the x of each disc, and each disc column is a tall hit
   assert.equal(columns.length, 9);
   C.POSITIONS.forEach((px, i) => {
     const x = S.x0 + px * S.sx;
-    const strips = svg.all().filter(n => n.getAttribute('data-disc') === String(i + 1))[0].parts('disc-strip');
-    assert.ok(Math.abs(num(strips[0], 'x') + num(strips[0], 'width') / 2 - x) < 1e-6);
+    const head = svg.all().filter(n => n.getAttribute('data-disc') === String(i + 1))[0].parts('disc-head')[0];
+    assert.ok(Math.abs(num(head, 'x') + num(head, 'width') / 2 - x) < 1e-6);
     const across = svg.all().filter(n => n.getAttribute('data-disc-top') === String(i + 1))[0].parts('disc-across')[0];
     assert.ok(Math.abs(num(across, 'x') + num(across, 'width') / 2 - x) < 1e-6);
     assert.ok(Math.abs(num(columns[i], 'x') + num(columns[i], 'width') / 2 - x) < 1e-6);
-    // From the top of the side view to the bottom of the view from above.
+    // From the top of the side view to the bottom of the view from the bar side.
     assert.equal(num(columns[i], 'y'), S.hit[0]);
     assert.equal(num(columns[i], 'y') + num(columns[i], 'height'), S.hit[1]);
     assert.equal(columns[i].parent.getAttribute('data-disc-select'), String(i));
@@ -192,13 +332,13 @@ test('the front view names the disc once, shows the swing once, and the plug ang
   assert.equal(still.all().filter(n => /°/.test(n.textContent)).length, 1);
   const turned = draw('renderFront', { angle: 90 });
   assert.equal(turned.parts('plug-angle')[0].textContent, '内筒：90°');
-  assert.equal(turned.parts('swing-angle')[0].textContent, '振れ：0°');
-  // The leader to the bar ends on the bar, turned with the plug.
+  assert.equal(turned.parts('swing-angle')[0].textContent, '振れ：時計回りに6°');
+  // The leader to the bar ends on the body of the bar, turned with the plug.
   for (const angle of [0, 45, 90]) {
     const svg = draw('renderFront', { angle });
     const leader = svg.parts('bar-leader')[0];
     const F = D.FACE, a = angle * Math.PI / 180;
-    const bx = -F.barHalf, by = C.DISC_RADIUS + C.BAR_GAP - C.barDrop(angle) * C.BAR_TRAVEL + F.barBody / 2;
+    const bx = -C.BAR_HALF, by = -(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_NECK + (C.BAR_BODY - C.BAR_NECK) / 2) + C.barDrop(angle) * C.BAR_TRAVEL;
     const dx = bx * F.s, dy = -by * F.s;
     assert.ok(Math.abs(num(leader, 'x2') - (F.cx + dx * Math.cos(a) - dy * Math.sin(a))) < .01);
     assert.ok(Math.abs(num(leader, 'y2') - (F.cy + dx * Math.sin(a) + dy * Math.cos(a))) < .01);
@@ -215,17 +355,18 @@ test('labels switch with the language', () => {
 });
 
 // The front view: the middle of the bar polygon (drawn in the turning plug),
-// turned by the angle, as a height above the centre of the plug in model units.
-const frontHeight = angle => {
+// turned by the angle, as a distance below the centre of the plug in model
+// units (the bar lies at the bottom).
+const frontDepth = angle => {
   const F = D.FACE, svg = draw('renderFront', { angle });
-  const pts = svg.parts('bar-front')[0].getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+  const pts = polygon(svg.parts('bar-front')[0]);
   const ys = pts.map(p => p[1]), xs = pts.map(p => p[0]);
   const mx = (Math.min(...xs) + Math.max(...xs)) / 2 - F.cx, my = (Math.min(...ys) + Math.max(...ys)) / 2 - F.cy;
   const rot = svg.parts('plug-turning')[0].getAttribute('transform');
   assert.equal(rot, 'rotate(' + Number(angle.toFixed(3)) + ' ' + F.cx + ' ' + F.cy + ')');
   const a = angle * Math.PI / 180;
   const y = mx * Math.sin(a) + my * Math.cos(a);
-  return -y / F.s;
+  return y / F.s;
 };
 
 test('turning: the bar in the side view and in the front view follow the same angle of the plug', () => {
@@ -238,7 +379,7 @@ test('turning: the bar in the side view and in the front view follow the same an
     const k = Math.max(0, Math.min(1, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy)));
     return Math.hypot(x - p[0] - k * dx, y - p[1] - k * dy);
   }));
-  let lastSide = -Infinity, lastFront = -Infinity;
+  let lastSide = Infinity;
   for (let angle = 0; angle <= 90; angle += 0.5) {
     const drop = C.barDrop(angle);
     assert.ok(Math.abs(drop - Math.min(1, angle / C.BAR_WEDGE)) < 1e-12);
@@ -246,41 +387,41 @@ test('turning: the bar in the side view and in the front view follow the same an
     const front = draw('renderFront', { angle }).parts('bar-front')[0];
     assert.equal(Number(side.getAttribute('data-drop')), Number(drop.toFixed(3)));
     assert.equal(Number(front.getAttribute('data-drop')), Number((drop * C.BAR_TRAVEL).toFixed(3)));
-    // The side view shows the height of the middle of the bar that the front
-    // view draws (proportional, each on the scale of its own plug).
-    const sideScale = (A.guide - A.plug[0]) / F.plug;
+    // The side view shows the depth of the middle of the bar below the line of
+    // the key that the front view draws (proportional, each on the scale of its own plug).
     const y = num(side.childNodes[0], 'y') + num(side.childNodes[0], 'height') / 2;
-    const sideHeight = (A.guide - y) / sideScale;
-    assert.ok(Math.abs(sideHeight - frontHeight(angle)) < 1e-3, 'heights at ' + angle);
-    assert.ok(Math.abs(sideHeight - C.barCenter(angle).height) < 1e-3);
-    // Going forward both only go down, and they keep going down to 90 degrees.
-    assert.ok(y >= lastSide - 1e-9);
-    if (angle > 0) assert.ok(y > lastSide, 'still moving at ' + angle);
-    lastSide = y; lastFront = drop * F.cutDepth;
-    // In the front view the tip of the bar slides down the wall of the V-shaped
+    const sideDepth = (y - A.guide) / sideScale();
+    assert.ok(Math.abs(sideDepth - frontDepth(angle)) < 1e-3, 'depths at ' + angle);
+    assert.ok(Math.abs(sideDepth - C.barCenter(angle).height) < 1e-3);
+    // Going forward the bar in the side view only rises toward the line of the key, and keeps rising to 90 degrees.
+    assert.ok(y <= lastSide + 1e-9);
+    if (angle > 0) assert.ok(y < lastSide, 'still moving at ' + angle);
+    lastSide = y;
+    // In the front view the tip of the bar slides along the wall of the V-shaped
     // groove (it does not jump): while it is still in the groove, it is on the wall.
     const r = D.barTipRadius(drop), a = angle * Math.PI / 180;
-    if (angle > 0 && r >= F.plug) assert.ok(toWall(r * Math.sin(a), r * Math.cos(a)) < .02, 'tip on the wall at ' + angle);
+    if (angle > 0 && r >= F.plug) assert.ok(toWall(-r * Math.sin(a), -r * Math.cos(a)) < .02, 'tip on the wall at ' + angle);
   }
   // At the end of the wedge the tip is inside the shear line; before that it is not.
   assert.ok(D.barTipRadius(1) <= F.plug);
-  assert.ok(D.barTipRadius(C.barDrop(C.BAR_WEDGE - 2)) > F.plug);
+  assert.ok(D.barTipRadius(C.barDrop(C.BAR_WEDGE * .8)) > F.plug);
   // Turning back retraces the same positions, in both drawings.
   for (let angle = 90; angle >= 0; angle -= 2.5) {
     const side = draw('renderStack', { angle }).parts('bar-side')[0];
-    assert.ok(Math.abs(Number(side.getAttribute('data-height')) - Number(frontHeight(angle).toFixed(3))) < 2e-3);
+    assert.ok(Math.abs(Number(side.getAttribute('data-height')) - Number(frontDepth(angle).toFixed(3))) < 2e-3);
   }
   // At 90 degrees the bar is level with the middle of the plug (the line of the key) in both.
-  assert.ok(Math.abs(frontHeight(90)) < 1e-9);
+  assert.ok(Math.abs(frontDepth(90)) < 1e-9);
   // The bar of the front view has its middle at BAR_REST_CENTER at rest.
-  assert.ok(Math.abs(F.outer + C.BAR_GAP + (F.barBody + F.barTip) / 2 - C.BAR_REST_CENTER) < 1e-12);
-  assert.equal(F.barBody + F.barTip, C.BAR_SIZE);
-  assert.equal(F.cutDepth, C.CUT_DEPTH);
+  assert.ok(Math.abs(frontDepth(0) - C.BAR_REST_CENTER) < 1e-9);
+  assert.ok(Math.abs(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE / 2 - C.BAR_REST_CENTER) < 1e-12);
+  assert.equal(C.BAR_BODY + C.BAR_TIP, C.BAR_SIZE);
 });
 
 test('geometry of the stacked drawing: titles, frames, numbers, and the margin on the right', () => {
   const S = D.STACK, A = S.side, B = S.top;
   const box = view => { const v = view.split(' ').map(Number); return { x: v[0], y: v[1], right: v[0] + v[2], bottom: v[1] + v[3] }; };
+  assert.deepEqual(JSON.parse(JSON.stringify([A.title, A.housing, B.title, B.housing, S.numberY])), [32, [52, 284], 400, [416, 656], 312]);
   for (const name of ['crop', 'full']) {
     const v = box(D.STACK_VIEW[name]);
     // Both lock frames sit inside the window with a margin on every side.
@@ -299,6 +440,9 @@ test('geometry of the stacked drawing: titles, frames, numbers, and the margin o
   assert.ok(B.title - 18 - (S.numberY + 17) >= 8);
   // The hit columns cover both frames, no more.
   assert.deepEqual([...S.hit], [A.housing[0], B.housing[1]]);
+  // The plug of the side view holds the whole bar and the groove beyond it.
+  assert.ok(sideY(-(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE)) <= A.housing[1]);
+  assert.ok(Math.abs(sideY(-C.PLUG_RADIUS) - A.plug[1]) < 1e-9 && Math.abs(sideY(C.PLUG_RADIUS) - A.plug[0]) < 1e-9);
   // In the drawing: the frames end where the constants say.
   const svg = draw('renderStack', { crop: false });
   for (const part of ['housing-side', 'housing-top']) {
@@ -312,7 +456,7 @@ test('geometry of the stacked drawing: titles, frames, numbers, and the margin o
 // others about 0.6 of the size), and for a circle or a rect.
 const textBox = node => {
   const size = Number(node.getAttribute('font-size')), s = node.textContent;
-  const width = [...s].reduce((w, ch) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(ch) ? size : size * .6), 0);
+  const width = [...s].reduce((w, ch) => w + (/[　-鿿＀-￯]/.test(ch) ? size : size * .6), 0);
   const x = num(node, 'x'), anchor = node.getAttribute('text-anchor');
   const left = anchor === 'middle' ? x - width / 2 : anchor === 'end' ? x - width : x;
   return { left, right: left + width, top: num(node, 'y') - size * .85, bottom: num(node, 'y') + size * .2 };
@@ -320,6 +464,12 @@ const textBox = node => {
 const rectBox = node => ({ left: num(node, 'x'), right: num(node, 'x') + num(node, 'width'), top: num(node, 'y'), bottom: num(node, 'y') + num(node, 'height') });
 const circleBox = node => { const r = num(node, 'r') + Number(node.getAttribute('stroke-width') || 0) / 2; return { left: num(node, 'cx') - r, right: num(node, 'cx') + r, top: num(node, 'cy') - r, bottom: num(node, 'cy') + r }; };
 const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+// Whether a box reaches into a circle (the nearest point of the box is inside it).
+const inCircle = (box, node) => {
+  const cx = num(node, 'cx'), cy = num(node, 'cy'), r = num(node, 'r');
+  const x = Math.max(box.left, Math.min(cx, box.right)), y = Math.max(box.top, Math.min(cy, box.bottom));
+  return Math.hypot(x - cx, y - cy) < r;
+};
 const inside = (node, part) => { for (let p = node.parent; p; p = p.parent) if (p.getAttribute('data-part') === part) return true; return false; };
 
 test('no text in the side view lies on the locking bar at any angle from 0 to 90 degrees', () => {
@@ -382,7 +532,7 @@ const keyOutline = svg => {
   return out;
 };
 
-test('every key in the tool has the same shape: the view from above, the picture of the key you make, and the key buttons', () => {
+test('every key in the tool has the same shape: the view from the bar side, the picture of the key you make, and the key buttons', () => {
   for (const name of ['A', 'B', 'C']) {
     const key = C.KEYS[name];
     const top = keyOutline(draw('renderStack', { key, insertion: .3 }));
@@ -392,19 +542,22 @@ test('every key in the tool has the same shape: the view from above, the picture
       assert.equal(other.length, top.length);
       other.forEach((p, i) => { assert.ok(Math.abs(p[0] - top[i][0]) < .01 && Math.abs(p[1] - top[i][1]) < .01, name + ' point ' + i); });
     }
-    // Both long edges carry the cuts: the upper side is the left edge, the lower side the right edge.
-    const S = D.STACK, half = S.top.keyHalf / S.sx, step = S.top.keyStep / S.sx;
+    // Both long edges carry the cuts: the upper side is the right edge, the lower side the left edge.
+    const S = D.STACK, half = C.KEY.half * S.top.unit / S.sx, step = C.KEY.step * S.top.unit / S.sx;
     C.POSITIONS.forEach((px, i) => {
-      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] + (half - key.left[i] * step)) < .01));
-      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] - (half - key.right[i] * step)) < .01));
+      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] + (half - key.right[i] * step)) < .01));
+      assert.ok(top.some(p => Math.abs(p[0] - (px - C.CUT_FLAT)) < .01 && Math.abs(p[1] - (half - key.left[i] * step)) < .01));
     });
     // The icon shows the whole key, head included, without stretching.
     assert.equal(icon.getAttribute('preserveAspectRatio'), null);
+    // Only the key under the discs is pale.
+    assert.equal(preview.parts('key-blade')[0].getAttribute('fill-opacity'), null);
   }
-  // The picture of the key you make names the edges as the view from above does.
+  // The picture of the key you make names the edges as the view from the bar side does.
   const preview = new Node('svg'); D.renderKey(preview, C.KEYS.B, '', false, 'ja');
-  assert.equal(preview.parts('edge-name-left')[0].textContent, '↑ 上の縁＝鍵の左の縁');
-  assert.equal(preview.parts('edge-name-right')[0].textContent, '↓ 下の縁＝鍵の右の縁');
+  assert.equal(preview.parts('edge-name-right')[0].textContent, '↑ 上の縁＝鍵の右の縁');
+  assert.equal(preview.parts('edge-name-left')[0].textContent, '↓ 下の縁＝鍵の左の縁');
+  assert.ok(num(preview.parts('edge-name-right')[0], 'y') < num(preview.parts('edge-name-left')[0], 'y'));
 });
 
 test('the drag hint keeps clear of the key, the frame, the title, and the note on the edges', () => {
@@ -426,7 +579,7 @@ test('the drag hint keeps clear of the key, the frame, the title, and the note o
     let top = Infinity;
     for (let i = 0; i < nums.length; i += 2) if (nums[i] >= shoulder && nums[i] >= box.left - GAP && nums[i] <= box.right + GAP) top = Math.min(top, nums[i + 1]);
     assert.ok(top - box.bottom >= GAP, lang + ' key ' + (top - box.bottom));
-    for (const part of ['title-top', 'edge-name-left']) {
+    for (const part of ['title-top', 'edge-name-right']) {
       const other = textBox(svg.parts(part)[0]);
       const grown = { left: box.left - 8, right: box.right + 8, top: box.top - 8, bottom: box.bottom + 8 };
       assert.ok(!meet(grown, other), lang + ' ' + part);
@@ -437,12 +590,12 @@ test('the drag hint keeps clear of the key, the frame, the title, and the note o
 });
 
 test('during an attempt with key A both drawings show the same bar, and the springs follow it', () => {
-  const stop = C.stopAngle(C.sample(C.KEYS.A, 1)), A = D.STACK.side, F = D.FACE;
+  const stop = C.stopAngle(C.sample(C.KEYS.A, 1)), A = D.STACK.side;
   for (const angle of [0, stop.angle / 3, stop.angle * 2 / 3, stop.angle]) {
     const side = draw('renderStack', { key: C.KEYS.A, angle });
     const front = draw('renderFront', { key: C.KEYS.A, angle });
     const height = Number(side.parts('bar-side')[0].getAttribute('data-height'));
-    assert.ok(Math.abs(height - Number(frontHeight(angle).toFixed(3))) < 2e-3);
+    assert.ok(Math.abs(height - Number(frontDepth(angle).toFixed(3))) < 2e-3);
     assert.ok(Math.abs(Number(front.parts('bar-front')[0].getAttribute('data-drop')) - Number((C.barDrop(angle) * C.BAR_TRAVEL).toFixed(3))) < 1e-9);
     // Two springs in the side view, one (dashed) in the front view, all as long as the core says.
     const springs = side.parts('bar-spring-side');
@@ -463,6 +616,7 @@ test('during an attempt with key A both drawings show the same bar, and the spri
 
 test('keys A and C: the differing cut is marked on the edge its disc reads, with its number, and moves with the key', () => {
   const B = D.STACK.top, S = D.STACK;
+  const keyHalf = C.KEY.half * B.unit, keyStep = C.KEY.step * B.unit;
   for (const [name, kind, ja, en] of [['A', 'low', '5番：低い', '5: lower'], ['C', 'high', '5番：高い', '5: higher']]) {
     for (const p of [1, .8]) for (const crop of [true, false]) {
       const svg = draw('renderStack', { key: C.KEYS[name], insertion: p, markCuts: true, crop });
@@ -470,15 +624,18 @@ test('keys A and C: the differing cut is marked on the edge its disc reads, with
       assert.equal(mark.getAttribute('data-kind'), kind);
       assert.equal(mark.getAttribute('data-edge'), 'left');
       assert.equal(svg.parts('cut-mark-label')[0].textContent, ja);
-      // The dashed line is where key B's cut is, on the upper side (the left edge).
+      // The dashed line is where key B's cut is, on the lower side (the left edge).
       const fit = svg.parts('cut-mark-fit')[0];
       const x = S.x0 + (C.POSITIONS[4] + C.TIP * (p - 1)) * S.sx;
       assert.ok(Math.abs(num(fit, 'x1') - (x - C.CUT_FLAT * S.sx)) < 1e-6);
-      assert.ok(Math.abs(num(fit, 'y1') - (B.keyY - (B.keyHalf - C.KEYS.B.left[4] * B.keyStep))) < 1e-6);
-      // The label is clear of the contact dots, the notes on the edges, and the frame.
+      assert.ok(Math.abs(num(fit, 'y1') - (B.keyY + (keyHalf - C.KEYS.B.left[4] * keyStep))) < 1e-6);
+      assert.ok(num(fit, 'y1') > B.keyY);
+      // The label stands along the bottom of the plug, clear of the contact dots, the notes on the edges, the arms, and the frame.
       const label = textBox(svg.parts('cut-mark-label')[0]);
+      assert.equal(num(svg.parts('cut-mark-label')[0], 'y'), B.plug[1] - 6);
       for (const dot of svg.parts('key-contact')) assert.ok(!meet(label, circleBox(dot)));
       for (const part of ['edge-name-left', 'edge-name-right']) assert.ok(!meet(label, textBox(svg.parts(part)[0])));
+      for (const arm of svg.parts('disc-across')) assert.ok(!meet(label, rectBox(arm)), 'label on an arm');
       const frame = rectBox(svg.parts('plug-top')[0]);
       assert.ok(label.top > frame.top && label.bottom < frame.bottom);
     }
@@ -495,7 +652,34 @@ test('the titles of the stacked drawing start inside the narrow window', () => {
   }
 });
 
-test('the close-up under the front view shows the same drawing, larger, centred on the bar in the frame of the plug', () => {
+test('the labels of the front view stay clear of the housing and of each other, and the texts of the bar side view clear the arms', () => {
+  for (const lang of ['ja', 'en']) for (const [key, selected] of [['B', 4], ['B', 1], ['A', 4], ['B', 2]]) for (const insertion of [1, 0]) for (const tight of [false, true]) {
+    const svg = draw('renderFront', { key: C.KEYS[key], selected, insertion, lang, tight });
+    const housing = svg.parts('housing-front')[0];
+    const labels = svg.all().filter(n => n.tag === 'text' && /^label-/.test(n.getAttribute('data-part') || ''));
+    assert.ok(labels.length >= 8);
+    for (const label of labels) {
+      const box = textBox(label);
+      assert.ok(box.right <= 484 + 1e-6 && box.left >= 16 - 1e-6, label.textContent);
+      assert.ok(!inCircle(box, housing), lang + ' ' + label.textContent + ' on the housing');
+      for (const other of labels) if (other !== label) assert.ok(!meet(box, textBox(other)), label.textContent + ' / ' + other.textContent);
+      for (const part of ['swing-angle', 'front-caption', 'front-heading', 'plug-angle']) for (const t of svg.parts(part)) assert.ok(!meet(box, textBox(t)), label.textContent + ' / ' + part);
+    }
+    // The swing and the caption keep clear of each other and of the labels.
+    const swing = textBox(svg.parts('swing-angle')[0]);
+    for (const t of svg.parts('front-caption')) assert.ok(!meet(swing, textBox(t)));
+  }
+  // The texts of the bar side view (the notes on the edges, the hint) are clear of the arms of the discs.
+  for (const [key, insertion, hint] of [['B', 1, false], ['B', 0, true], ['A', 1, false]]) {
+    const svg = draw('renderStack', { key: C.KEYS[key], insertion, hint, markCuts: key === 'A' });
+    const arms = svg.parts('disc-across').map(rectBox);
+    for (const part of ['edge-name-right', 'edge-name-left', 'drag-hint-label']) for (const t of svg.parts(part)) {
+      for (const arm of arms) assert.ok(!meet(textBox(t), arm), part + ' on an arm');
+    }
+  }
+});
+
+test('the close-up under the front view shows the same drawing, larger, centred on the bar at the bottom in the frame of the plug', () => {
   const I = D.INSET, F = D.FACE;
   for (const [key, angle] of [['B', 0], ['B', 10], ['B', 45], ['B', 90], ['A', 0], ['A', C.stopAngle(C.sample(C.KEYS.A, 1)).angle]]) {
     for (const tight of [false, true]) {
@@ -503,21 +687,22 @@ test('the close-up under the front view shows the same drawing, larger, centred 
       const use = svg.parts('inset-use')[0], scene = svg.parts('front-scene')[0];
       assert.equal(use.getAttribute('href'), '#' + scene.getAttribute('id'));
       // The bar, the groove, the plug, the disc, the spring, and the shear line are in the scene used again.
-      for (const part of ['bar-front', 'bar-groove-front', 'plug-front', 'disc-front', 'bar-spring-front', 'shear-line-front']) assert.equal(scene.parts(part).length, 1, part);
-      // Turned back by the angle of the plug and centred on the middle of the bar.
+      for (const part of ['bar-front', 'bar-groove-front', 'plug-front', 'disc-front', 'bar-spring-front', 'shear-line-front', 'bar-slot']) assert.equal(scene.parts(part).length, 1, part);
+      // Turned back by the angle of the plug and centred on the middle of the bar, below the centre of the plug.
       const m = use.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\) translate\(([-\d.]+) ([-\d.]+)\) rotate\(([-\d.]+) /).slice(1).map(Number);
       assert.equal(m[2], I.zoom);
       assert.equal(m[5], -Number(angle.toFixed(3)) || 0);
-      const middle = C.DISC_RADIUS + C.BAR_GAP - C.barDrop(angle) * C.BAR_TRAVEL + C.BAR_SIZE / 2;
-      assert.ok(Math.abs(-m[4] - (F.cy - (middle - I.below) * F.s)) < 1e-3);
+      const middle = C.BAR_REST_CENTER - C.barDrop(angle) * C.BAR_TRAVEL;
+      assert.ok(Math.abs(-m[4] - (F.cy + (middle - I.below) * F.s)) < 1e-3);
+      assert.ok(-m[4] > F.cy);
       assert.equal(m[0], I.x + I.width / 2);
-      // Up and down, the close-up holds the tip of the bar and the groove above it, and
-      // the rim of the disc with the bottom of its cut below it.
-      const half = I.height2 / (I.zoom * F.s) / 2, centre = middle - I.below;
-      assert.ok(centre + half >= middle + C.BAR_SIZE / 2 + .5);
-      assert.ok(centre - half <= F.outer - F.cutDepth - .5);
-      // At least ±1.5 units around the bar fit (the cut and both dummy grooves) and 3 units up and down.
-      assert.ok(I.width / (I.zoom * F.s) / 2 >= 1.5 + C.DEGREES_PER_STEP * Math.PI / 180 * F.outer);
+      // Up and down, the close-up holds the tip of the bar and the groove under it, and
+      // the lower edge of the disc with the bottom of its cut above it.
+      const half = I.height2 / (I.zoom * F.s) / 2, centre = -middle + I.below;
+      assert.ok(centre - half <= -(middle + C.BAR_SIZE / 2) - .2);
+      assert.ok(centre + half >= -(C.DISC_BOTTOM - C.CUT_DEPTH) + .5);
+      // Across, at least the width of the bar and the cut each side fit, and 3 units up and down.
+      assert.ok(I.width / (I.zoom * F.s) / 2 >= 1.5 + C.BAR_HALF * 2);
       assert.ok(I.height2 / (I.zoom * F.s) / 2 >= 3);
       // The close-up is below every label and leader of the front view, and inside the drawing.
       const frame = rectBox(svg.parts('inset-frame')[0]);
@@ -536,7 +721,6 @@ test('the close-up under the front view shows the same drawing, larger, centred 
 });
 
 test('the springs of the bar: pressed in, the coils get closer; turned away, they fade with the same coil spacing', () => {
-  const A = D.STACK.side;
   const at = angle => {
     const svg = draw('renderStack', { angle });
     const springs = svg.parts('bar-spring-side');
@@ -544,6 +728,7 @@ test('the springs of the bar: pressed in, the coils get closer; turned away, the
   };
   const rest = at(0), pressed = at(C.BAR_WEDGE), turned = at(60);
   assert.equal(rest.n, 2);
+  assert.equal(D.SPRING_COILS, 6);
   assert.equal(rest.coils, D.SPRING_COILS);
   assert.equal(rest.fade, 1);
   // The wedge presses the bar in: the same coils, closer together.
@@ -554,8 +739,10 @@ test('the springs of the bar: pressed in, the coils get closer; turned away, the
   assert.ok(turned.coils < pressed.coils && turned.fade < pressed.fade);
   for (let angle = C.BAR_WEDGE; angle < 90; angle += 5) { const s = at(angle); if (s) assert.equal(s.pitch, pressed.pitch); }
   assert.equal(at(90), null);
-  // The front view: one spring that turns with the plug; its coils get closer only while the bar is pressed in.
+  // The front view: one spring that turns with the plug, from the seat to the inner face of the bar;
+  // its coils get closer only while the bar is pressed in.
   const len = angle => Number(draw('renderFront', { angle }).parts('bar-spring-front')[0].getAttribute('data-length'));
+  assert.ok(Math.abs(len(0) - (C.DISC_BOTTOM + C.BAR_GAP - C.SPRING_SEAT)) < 1e-9);
   assert.ok(len(C.BAR_WEDGE) < len(0));
   assert.equal(len(45), len(C.BAR_WEDGE));
   // Drawn behind the bar.
