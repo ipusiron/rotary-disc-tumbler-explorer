@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const scripts = ['core.js', 'diagrams.js', 'content.js', 'app.js'];
+const scripts = ['core.js', 'diagrams.js', 'disc-views.js', 'content.js', 'app.js'];
 
 test('the page keeps its Content Security Policy and sends no referrer', () => {
   const html = read('index.html');
@@ -28,7 +28,7 @@ test('no randomness, no network requests, and no new ways to inject HTML', () =>
   // goes in with textContent.
   const app = read('app.js');
   assert.equal((app.match(/\.innerHTML\s*=/g) || []).length, 1);
-  for (const name of ['core.js', 'diagrams.js', 'content.js']) assert.doesNotMatch(read(name), /innerHTML/, name);
+  for (const name of ['core.js', 'diagrams.js', 'disc-views.js', 'content.js']) assert.doesNotMatch(read(name), /innerHTML/, name);
 });
 
 test('only the language and the theme go into localStorage, under the rotary-disc- prefix', () => {

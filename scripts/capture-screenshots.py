@@ -120,6 +120,8 @@ def main():
                         card.screenshot(path=str(args.out / f'{lang}-{args.theme}-{args.width}-{index}-{name}.png'), caret='initial')
                         page.evaluate("document.querySelector('.tabs').style.position = ''")
 
+                # The page opens on "How a disc works"; this script captures the key tab.
+                page.locator('#tab-key').click()
                 page.locator('#key-B').click()
                 expect(page.locator('[data-part=drag-hint]')).to_have_count(1)
                 shot(1, STATES[0])

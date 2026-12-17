@@ -68,8 +68,14 @@ function boot(lang, options = {}) {
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
   context.RotaryDiagrams = { renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
+  // The drawings of the disc tab: the real geometry, with the drawing
+  // functions only recording what they are given.
+  vm.runInContext(read('disc-views.js'), context, { filename: 'disc-views.js' });
+  const discDrawn = [];
+  const record = name => (svg, state) => { discDrawn.push({ name, state: JSON.parse(JSON.stringify(state)) }); };
+  context.RotaryDiscViews = Object.assign({}, context.RotaryDiscViews, { renderDisc: record('disc'), renderStack: record('stack'), renderParts: record('parts'), renderSwing: record('swing') });
   vm.runInContext(read('app.js'), context, { filename: 'app.js' });
-  return { requested, listeners, elements, saved, markup: () => markup, drawn };
+  return { requested, listeners, elements, saved, markup: () => markup, drawn, discDrawn, views: context.RotaryDiscViews };
 }
 
 const idsIn = markup => [...markup.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
@@ -91,7 +97,9 @@ const shownControls = panel => {
 for (const lang of ['ja', 'en']) {
   test('every element id used by app.js exists in the ' + lang + ' template', () => {
     const page = boot(lang, { reduce: true });
-    for (const tab of ['tool', 'compare', 'count', 'learn', 'quiz', 'key']) click(page, 'tab-' + tab);
+    for (const tab of ['tool', 'count', 'learn', 'quiz', 'disc']) click(page, 'tab-' + tab);
+    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'depth-4', 'stack-wrong', 'stack-fit', 'stack-reset']) click(page, id);
+    click(page, 'goto-key');
     for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
     click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-stack');
     const ids = new Set(idsIn(page.markup()));
@@ -107,9 +115,10 @@ for (const lang of ['ja', 'en']) {
     assert.equal(shownControls(keyPanel(page.markup())) + 2, 9);
   });
 
-  test('the five other tabs say they are in preparation (' + lang + ')', () => {
+  test('the four other tabs say they are in preparation (' + lang + ')', () => {
     const markup = boot(lang).markup();
-    for (const tab of ['tool', 'compare', 'count', 'learn', 'quiz']) {
+    assert.doesNotMatch(markup, /panel-compare|tab-compare/);
+    for (const tab of ['tool', 'count', 'learn', 'quiz']) {
       const start = markup.indexOf('<section id="panel-' + tab + '"');
       const panel = markup.slice(start, markup.indexOf('</section>', start));
       assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);
@@ -243,7 +252,7 @@ test('no text says that only one key fits', () => {
 
 test('the drawing gets the bar, the chosen disc, and the cuts to mark', () => {
   const page = boot('ja', { reduce: true });
-  click(page, 'key-A'); insert(page);
+  click(page, 'tab-key'); click(page, 'key-A'); insert(page);
   const last = page.drawn[page.drawn.length - 1];
   assert.equal(last.bar, true);
   assert.equal(last.selected, 4);
@@ -263,7 +272,7 @@ test('only the language and the theme are saved', () => {
 });
 
 test('Japanese text keeps the writing rules: no space between Japanese and ASCII, no words to avoid', () => {
-  const sources = read('app.js') + read('content.js') + read('diagrams.js');
+  const sources = read('app.js') + read('content.js') + read('diagrams.js') + read('disc-views.js');
   const japanese = [...sources.matchAll(/'([^'\n]*[ぁ-んァ-ヶ一-龠][^'\n]*)'/g)].map(m => m[1]);
   assert.ok(japanese.length > 50);
   for (const s of japanese) {
@@ -282,7 +291,7 @@ test('trying a key that does not fit: the drawings get the angle where the plug 
   // frame is stepped by hand through the stand-in animation clock.
   const frames = [];
   const page = boot('ja');
-  click(page, 'key-A'); insert(page);
+  click(page, 'tab-key'); click(page, 'key-A'); insert(page);
   const before = page.drawn.length;
   click(page, 'turn-action');
   assert.equal(data(page).phase, 'try');
@@ -305,4 +314,116 @@ test('a wrong key that stops on the plain rim says so', () => {
   click(page, 'turn-action');
   assert.equal(data(page).angle, 0);
   assert.equal(text(page, 'reason'), '3番のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。');
+});
+
+// ---- The tab "How a disc works".
+const discData = page => page.elements.get('panel-disc').dataset;
+const lastDrawn = (page, name) => page.discDrawn.filter(d => d.name === name).pop().state;
+
+test('the tabs: How a disc works comes first and opens first; Compare keys is gone', () => {
+  for (const lang of ['ja', 'en']) {
+    const markup = boot(lang).markup();
+    assert.deepEqual([...markup.matchAll(/role="tab" id="tab-(\w+)"/g)].map(m => m[1]), ['disc', 'key', 'tool', 'count', 'learn', 'quiz']);
+    assert.match(markup, /id="tab-disc" aria-controls="panel-disc" aria-selected="true"/);
+    assert.match(markup, lang === 'ja' ? /aria-label="ディスクのしくみ"/ : /aria-label="How a disc works"/);
+    // The panels are in the order of the tabs.
+    assert.deepEqual([...markup.matchAll(/<section id="panel-(\w+)"/g)].map(m => m[1]), ['disc', 'key', 'tool', 'count', 'learn', 'quiz']);
+  }
+  const page = boot('ja');
+  assert.ok(page.discDrawn.length > 0);
+  assert.equal(page.drawn.length, 0);
+});
+
+test('the four cards of the disc tab come in order, with the line about step 0 and the way on to the key tab', () => {
+  const markup = boot('ja').markup();
+  const panel = markup.slice(markup.indexOf('<section id="panel-disc"'), markup.indexOf('<section id="panel-key"'));
+  const heads = [...panel.matchAll(/<h2 class="disc-head">[\s\S]*?<\/span>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<wbr>/g, ''));
+  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '何枚か重ねると、バーの下に切り欠きが並ぶ']);
+  assert.match(panel, /深さ0では、左のディスクも右のディスクも振れません。/);
+  assert.match(panel, /実物のディスクは9枚です。/);
+  assert.match(panel, /id="goto-key"/);
+  // No dummy grooves in this tab.
+  assert.doesNotMatch(panel, /ダミー/);
+});
+
+test('the view buttons turn the solid disc; the arrow keys and Home turn it too', () => {
+  const page = boot('ja', { reduce: true });
+  assert.equal(discData(page).view, 'oblique');
+  for (const view of ['front', 'side', 'oblique']) {
+    click(page, 'disc-view-' + view);
+    assert.equal(discData(page).view, view);
+    assert.equal(page.views.presetName(lastDrawn(page, 'disc').q), view);
+  }
+  const key = name => page.listeners.get('disc-solid:keydown')({ key: name, preventDefault() {} });
+  key('ArrowRight');
+  assert.equal(discData(page).view, 'custom');
+  key('ArrowLeft');
+  assert.equal(discData(page).view, 'oblique');
+  key('ArrowUp');
+  assert.equal(discData(page).view, 'custom');
+  key('Home');
+  assert.equal(discData(page).view, 'oblique');
+  click(page, 'disc-view-side'); click(page, 'disc-view-reset');
+  assert.equal(discData(page).view, 'oblique');
+  // The four discs turn on their own.
+  page.listeners.get('disc-stack:keydown')({ key: 'ArrowDown', preventDefault() {} });
+  assert.equal(discData(page).stackView, 'custom');
+  assert.equal(discData(page).view, 'oblique');
+  click(page, 'stack-reset');
+  assert.equal(discData(page).stackView, 'start');
+});
+
+test('a part name marks the part in both drawings, and a second press clears it', () => {
+  const page = boot('ja', { reduce: true });
+  for (const part of ['cut', 'hole', 'rim', 'opening', 'push']) {
+    click(page, 'part-' + part);
+    assert.equal(discData(page).part, part);
+    assert.equal(lastDrawn(page, 'disc').highlight, part);
+    assert.equal(lastDrawn(page, 'parts').highlight, part);
+  }
+  click(page, 'part-push');
+  assert.equal(discData(page).part, '');
+  assert.equal(lastDrawn(page, 'disc').highlight, null);
+  assert.equal(lastDrawn(page, 'parts').highlight, null);
+  const markup = page.markup();
+  assert.match(markup, /<button type="button" id="part-cut" class="part-button" aria-pressed="false"><span class="part-name">❶ 切り欠き<\/span>/);
+  assert.match(markup, /❺ 鍵が押す縁<\/span><span class="part-note">左か右の片側だけ/);
+});
+
+test('the depth sets the swing of both discs: the angle and its direction in words', () => {
+  const page = boot('ja', { reduce: true });
+  assert.equal(discData(page).depth, 2);
+  assert.equal(text(page, 'swing-text-L'), '左：時計回りに16°');
+  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに16°');
+  click(page, 'depth-4');
+  assert.equal(text(page, 'swing-text-L'), '左：時計回りに32°');
+  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに32°');
+  assert.equal(discData(page).swingL, 32);
+  assert.equal(discData(page).swingR, -32);
+  const swings = page.discDrawn.filter(d => d.name === 'swing').slice(-2).map(d => d.state);
+  assert.deepEqual(swings.map(s => [s.side, s.depth]), [['L', 4], ['R', 4]]);
+  click(page, 'depth-0');
+  assert.equal(text(page, 'swing-text-L'), '左：0°（振れない）');
+  assert.equal(text(page, 'swing-text-R'), '右：0°（振れない）');
+  // The arrow keys move along the depths.
+  page.listeners.get('depth-0:keydown')({ key: 'ArrowRight', preventDefault() {} });
+  assert.equal(discData(page).depth, 1);
+  const en = boot('en', { reduce: true });
+  assert.equal(text(en, 'swing-text-L'), 'Left: 16° clockwise');
+  assert.equal(text(en, 'swing-text-R'), 'Right: 16° counterclockwise');
+});
+
+test('the four discs: the key that fits and the key off at one disc, then on to the key tab', () => {
+  const page = boot('ja', { reduce: true });
+  assert.equal(discData(page).stackKey, 'fit');
+  assert.match(text(page, 'stack-status'), /^4枚とも、切り欠きがロッキングバーの真下に一列に並んでいます。/);
+  click(page, 'stack-wrong');
+  assert.equal(discData(page).stackKey, 'wrong');
+  assert.equal(lastDrawn(page, 'stack').key, 'wrong');
+  assert.match(text(page, 'stack-status'), /^3番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真下からずれています。バーはこのディスクの外周に乗ったままで/);
+  click(page, 'stack-fit');
+  assert.equal(lastDrawn(page, 'stack').key, 'fit');
+  click(page, 'goto-key');
+  assert.equal(page.elements.get('panel-key').dataset.phase, 'insert');
+  assert.ok(page.drawn.length > 0, 'the key tab is drawn');
 });

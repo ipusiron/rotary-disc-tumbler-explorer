@@ -1,17 +1,31 @@
 (function () {
   'use strict';
-  const C = globalThis.RotaryCore, D = globalThis.RotaryDiagrams, T = globalThis.RotaryContent;
+  const C = globalThis.RotaryCore, D = globalThis.RotaryDiagrams, T = globalThis.RotaryContent, DV = globalThis.RotaryDiscViews;
   const $ = (id) => document.getElementById(id);
   const presets = C.KEYS;
   const copy = key => ({ left: [...key.left], right: [...key.right] });
   // The tabs: id, name (Japanese, English), and the short name shown below
   // 415px wide (Japanese, English). The full name is always read aloud.
-  const TABS = [['key','鍵で<wbr>開ける','Open with a&nbsp;key','鍵','Key'],['tool','道具で<wbr>開ける','Open with tools','道具','Tools'],['compare','鍵を<wbr>比べる','Compare keys','比べる','Compare'],['count','鍵違いを<wbr>数える','Count key&nbsp;differs','数える','Count'],['learn','座学','Learn','座学','Learn'],['quiz','確認問題','Quiz','問題','Quiz']];
+  const TABS = [['disc','ディスクの<wbr>しくみ','How a disc works','しくみ','Disc'],['key','鍵で<wbr>開ける','Open with a&nbsp;key','鍵','Key'],['tool','道具で<wbr>開ける','Open with tools','道具','Tools'],['count','鍵違いを<wbr>数える','Count key&nbsp;differs','数える','Count'],['learn','座学','Learn','座学','Learn'],['quiz','確認問題','Quiz','問題','Quiz']];
   // The views of the drawing: id, name (Japanese, English). From 1024px both
   // are shown side by side and the switch is not offered.
   const VIEWS = [['stack','上と真横','Top & side'],['front','正面から','Front']];
   // The locking bar: fitted or taken out.
   const BAR = [['on','あり','With'],['off','なし','Without']];
+  // The tab "How a disc works". The views of the solid disc: id, name
+  // (Japanese, English).
+  const DISC_VIEWS = [['oblique','斜めから','At an angle'],['front','正面から','From the front'],['side','横から（厚み）','From the side (thickness)']];
+  // The parts of a disc, numbered: id, name, and what it does (Japanese, English).
+  const PART_NAMES = [
+    ['cut','切り欠き','Cut','外周のくぼみ。バーが落ち込む所','A notch in the rim, where the bar drops in'],
+    ['hole','鍵の穴','Hole for the key','平たい鍵が通る','The flat key passes through it'],
+    ['rim','外周','Rim','切り欠きのない所は、バーを受け止める','Away from the cut, it holds up the bar'],
+    ['opening','C字の開き','Opening of the C','振れられる範囲を決める','Sets how far the disc can swing'],
+    ['push','鍵が押す縁','Edge the key pushes','左か右の片側だけ','On one side only, left or right']
+  ];
+  const NUMBERS = ['❶','❷','❸','❹','❺'];
+  // The two keys for the four discs: id, name (Japanese, English).
+  const STACK_KEYS = [['fit','合う鍵','Key that fits'],['wrong','1枚だけ合わない鍵','Key off at one disc']];
   // The choices for one place of a key you make: no cut, or a cut on the
   // left or the right edge from 1 to 4 deep.
   const CUT_CHOICES = [['0','0','0']].concat(['L','R'].flatMap(side => [1,2,3,4].map(d => [side + d, (side === 'L' ? '左' : '右') + d, (side === 'L' ? 'L' : 'R') + d])));
@@ -25,7 +39,11 @@
   const state = {
     lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-    speed: 'normal', tab: 'key',
+    speed: 'normal', tab: 'disc',
+    // The tab "How a disc works": how the solid disc and the four discs are
+    // turned, the part whose name is pressed, the depth of the edge, and the
+    // key through the four discs. Not saved.
+    disc: { q: [...DV.PRESETS.oblique], part: null, depth: 2, stackKey: 'fit', stackQ: [...DV.STACK_START] },
     // No key is chosen at first: the three keys are there to try. Disc 5
     // (where keys A and C differ from B) is shown from the front at first.
     key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
@@ -73,6 +91,42 @@
       <header><div class="header-inner"><div class="header-copy"><h1>Rotary Disc Tumbler Explorer</h1><p class="subtitle">${U('左右に振れるディスクと<wbr>ロッキングバーでわかる<wbr>ロータリーディスク<wbr>タンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops')}</p></div><div class="header-actions">${button('language', state.lang === 'ja' ? 'EN' : 'JA', state.lang === 'ja' ? 'EN' : 'JA')}${button('theme', state.theme === 'dark' ? '☀' : '☾', state.theme === 'dark' ? '☀' : '☾', 'icon-button')}${button('help-open', '?', '?', 'icon-button')}</div></div></header>
       <main>
       <nav class="tabs" role="tablist" aria-label="${U('学習内容', 'Explore')}">${TABS.map(([id,ja,en,shortJa,shortEn])=>`<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${state.tab===id}" tabindex="${state.tab===id?0:-1}" aria-label="${U(ja,en).replace(/<wbr>/g,'').replace(/&nbsp;/g,' ')}"><span class="tab-long" aria-hidden="true">${U(ja,en)}</span><span class="tab-short" aria-hidden="true">${U(shortJa,shortEn)}</span></button>`).join('')}</nav>
+      <section id="panel-disc" class="panel" role="tabpanel" aria-labelledby="tab-disc">
+        <div class="card disc-card">
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">1</span>${U('ディスクを<wbr>手に取って<wbr>見る','Hold a disc in your hand')}</h2>
+          <p class="guide">${U('ロータリーディスクタンブラー錠の中には、薄い金属の板が何枚も並んでいます。これがディスクです。外周の上に切り欠きがあり、真ん中に鍵の通る穴があって、下はC字に開いています。図をドラッグして、いろいろな方向から見てください。','Inside a rotary disc tumbler lock, thin metal plates stand in a row. These are the discs. Each has a cut at the top of its rim and a hole for the key in the middle, and it is open at the bottom like a C. Drag the drawing to look at it from any side.')}</p>
+          <div class="figure figure-solid">${svg('disc-solid','solid-view')}</div>
+          <p id="disc-solid-hint" class="small">${U('ドラッグか矢印キーで回せます。Homeキーで最初の見え方に戻ります。','Drag it, or use the arrow keys. Home goes back to the start.')}</p>
+          <div class="preset-row" role="group" aria-label="${U('見る方向','View from')}">${DISC_VIEWS.map(([id,ja,en])=>button('disc-view-'+id,ja,en)).join('')}${button('disc-view-reset','最初の見え方に戻す','Back to the start')}</div>
+        </div>
+        <div class="card disc-card">
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">2</span>${U('ディスクの<wbr>部分の<wbr>名前','The parts of a disc')}</h2>
+          <p class="guide">${U('名前を押すと、下の図と上の立体の両方で、その部分に色が付きます。もう一度押すと元に戻ります。','Press a name to color that part in the drawing below and in the solid above. Press it again to clear it.')}</p>
+          <div class="figure figure-parts">${svg('disc-parts')}</div>
+          <div class="part-list">${PART_NAMES.map(([id,ja,en,noteJa,noteEn],i)=>`<button type="button" id="part-${id}" class="part-button" aria-pressed="false"><span class="part-name">${NUMBERS[i]} ${U(ja,en)}</span><span class="part-note">${U(noteJa,noteEn)}</span></button>`).join('')}</div>
+          <p class="small">${U('図は左のディスクです。右のディスクは左右が逆で、鍵が押す縁は右の側にあります。','The drawing shows a left disc. A right disc is its mirror image, with the edge the key pushes on the right.')}</p>
+        </div>
+        <div class="card disc-card">
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">3</span>${U('左と右、<wbr>鍵の深さで<wbr>振れ方が<wbr>変わる','Left and right: the depth of the key sets the swing')}</h2>
+          <p class="guide">${U('鍵の縁が深く削られているほど、ディスクは大きく振れます。左のディスクと右のディスクは、同じ深さでも振れる方向が逆です。深さを選んでください。','The deeper the edge of the key is cut, the further a disc swings. A left disc and a right disc swing opposite ways for the same depth. Choose a depth.')}</p>
+          <div class="depth-row"><span id="depth-name" class="bar-name">${U('鍵の縁の深さ','Depth of the edge')}</span><div class="view-switch" role="radiogroup" aria-labelledby="depth-name">${[0,1,2,3,4].map(d=>`<button type="button" role="radio" id="depth-${d}" aria-checked="false" tabindex="-1">${d}</button>`).join('')}</div></div>
+          <div class="swing-pair">${['L','R'].map(side=>`<figure class="swing-one"><div class="figure">${svg('swing-'+side)}</div><figcaption><span class="swing-name ${side==='L'?'left':'right'}">${side==='L'?U('左のディスク（青）','Left disc (blue)'):U('右のディスク（橙）','Right disc (orange)')}</span><strong id="swing-text-${side}" class="swing-text"></strong></figcaption></figure>`).join('')}</div>
+          <p class="small">${U('点線の輪郭：削っていない縁（深さ0）で止まる位置。矢印：切り欠きが動いた方向と量。','Dashed outline: where the disc is with an uncut edge (depth 0). Arrow: which way and how far the cut has moved.')}</p>
+          <p class="note">${U('深さ0では、左のディスクも右のディスクも振れません。だから段0には左右の区別がありません。','At depth 0 neither disc swings. So step 0 is the same for a left and a right disc.')}</p>
+        </div>
+        <div class="card disc-card">
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('何枚か<wbr>重ねると、<wbr>バーの下に<wbr>切り欠きが<wbr>並ぶ','Stack a few, and the cuts line up under the bar')}</h2>
+          <p class="guide">${U('4枚のディスク（左2枚・右2枚）に鍵を通し、上にロッキングバーを置きました。図はドラッグで回せます。合う鍵と、1枚だけ合わない鍵を比べてください。','Four discs (two left, two right) are on a key, with the locking bar above them. Drag the drawing to turn it. Compare the key that fits with a key that is off at one disc.')}</p>
+          <div id="stack-key-switch" class="view-switch stack-switch" role="radiogroup" aria-label="${U('鍵','Key')}">${STACK_KEYS.map(([id,ja,en])=>`<button type="button" role="radio" id="stack-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div>
+          <div class="figure figure-stack">${svg('disc-stack','solid-view')}</div>
+          <p class="small">${U('番号は鍵を入れる側から1〜4番。ドラッグか矢印キーで回せます。','Discs 1 to 4 from the side where the key goes in. Drag it, or use the arrow keys.')}</p>
+          <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span></div>
+          <p id="stack-status" class="status stack-status" role="status"></p>
+          <div class="preset-row">${button('stack-reset','最初の見え方に戻す','Back to the start')}</div>
+          <p class="note">${U('実物のディスクは9枚です。9枚をそろえて内筒を回すのは、次の「鍵で開ける」タブです。','The real lock has nine discs. Lining up all nine and turning the plug comes next, in “Open with a key.”')}</p>
+          <div class="preset-row">${button('goto-key','「鍵で開ける」へ進む','Go to “Open with a key”','primary')}</div>
+        </div>
+      </section>
       <section id="panel-key" class="panel" role="tabpanel" aria-labelledby="tab-key">
         <div class="card flow">
           <p class="guide">${U('合う鍵を入れると、なぜ錠前は開くのでしょうか。図の鍵を右へ動かして、ディスクが左右に振れる様子を見てください。平たい鍵はディスクの真ん中を通り、左右の縁でディスクを押します。各ディスクの外周には切り欠きがあり、9枚の切り欠きがロッキングバーの下に一列にそろうと、バーが落ちて内筒が回ります。', 'Why does a lock open with the right key? Move the key in the drawing to the right and watch the discs swing left and right. The flat key passes through the middle of the discs and pushes them with its left and right edges. Each disc has a cut in its rim. When the cuts of all nine discs line up under the locking bar, the bar drops into them and the plug turns.')}</p>
@@ -101,7 +155,7 @@
           <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
       </section>
-      ${TABS.slice(1).map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${pending()}</section>`).join('')}
+      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${pending()}</section>`).join('')}
       </main><footer><p>© 2026 IPUSIRON</p><div class="footer-links"><a href="https://hackinglab.online/" target="_blank" rel="noopener noreferrer">${U('ハッキング・ラボ・オンライン','Hacking Lab Online')}</a><span class="footer-separator" aria-hidden="true"></span><a href="https://github.com/ipusiron/rotary-disc-tumbler-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></div></footer>
       <dialog id="help" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">${U('使い方','Help')}</h2><button id="help-close" type="button" class="icon-button" aria-label="${U('ヘルプを閉じる','Close help')}">×</button></div>${T.help(state.lang)}</dialog>`;
     $('theme').setAttribute('aria-label', U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));
@@ -110,6 +164,9 @@
     $('speed').value = state.speed;previewKey = '';iconsDrawn = false;
     // The button already says which key it is; the small picture adds nothing to read aloud.
     for (const name of Object.keys(presets)) $('key-shape-'+name).setAttribute('aria-hidden','true');
+    // The two solids take a drag and the arrow keys.
+    for (const id of ['disc-solid','disc-stack']) $(id).setAttribute('tabindex','0');
+    $('disc-solid').setAttribute('aria-describedby','disc-solid-hint');
     bind(); render();
   }
 
@@ -309,7 +366,106 @@
     if(state.phase==='ready')state.phase=state.insertion===1?'inserted':'insert';
     render();
   }
+  // ---- The tab "How a disc works".
+  // which: 'q' (the solid disc) or 'stackQ' (the four discs).
+  const tweens = { q: 0, stackQ: 0 };
+  function drawSolid(which) {
+    if (which === 'q') {
+      DV.renderDisc($('disc-solid'), { q: state.disc.q, highlight: state.disc.part, lang: state.lang });
+      const view = DV.presetName(state.disc.q);
+      DISC_VIEWS.forEach(([id]) => $('disc-view-' + id).setAttribute('aria-pressed', String(view === id)));
+      $('panel-disc').dataset.view = view;
+    } else {
+      DV.renderStack($('disc-stack'), { q: state.disc.stackQ, key: state.disc.stackKey, lang: state.lang });
+      $('panel-disc').dataset.stackView = DV.same(state.disc.stackQ, DV.STACK_START) ? 'start' : 'custom';
+    }
+  }
+  function setOrbit(which, q) { state.disc[which] = q; drawSolid(which); }
+  function stopTween(which) { if (tweens[which]) { cancelAnimationFrame(tweens[which]); tweens[which] = 0; } }
+  // A button for a view turns the solid there in a little under half a
+  // second; with reduced motion it is there at once.
+  function tweenTo(which, target) {
+    stopTween(which);
+    if (reducedMotion.matches) { setOrbit(which, [...target]); return; }
+    const from = [...state.disc[which]];
+    let begin = null;
+    const step = time => {
+      if (begin === null) begin = time;
+      const t = Math.min(1, (time - begin) / 450), eased = t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+      setOrbit(which, t >= 1 ? [...target] : DV.slerp(from, target, eased));
+      tweens[which] = t >= 1 ? 0 : requestAnimationFrame(step);
+    };
+    tweens[which] = requestAnimationFrame(step);
+  }
+  // A drag turns the solid like a ball under the pointer; the arrow keys turn
+  // it 10° at a time, and Home goes back to the start.
+  function bindOrbit(id, which, home) {
+    const target = $(id);
+    let drag = null;
+    const ball = event => {
+      const box = target.getBoundingClientRect(), radius = Math.min(box.width, box.height) * .55 || 1;
+      return DV.ballPoint((event.clientX - box.left - box.width / 2) / radius, (box.top + box.height / 2 - event.clientY) / radius);
+    };
+    target.addEventListener('pointerdown', event => {
+      if (drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      stopTween(which); event.preventDefault(); target.focus({ preventScroll: true });
+      target.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, from: ball(event), q: [...state.disc[which]] };
+      target.classList.add('is-dragging');
+    });
+    target.addEventListener('pointermove', event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      event.preventDefault(); setOrbit(which, DV.arcball(drag.q, drag.from, ball(event)));
+    });
+    const end = event => {
+      if (!drag || event.pointerId !== drag.id) return;
+      drag = null; target.classList.remove('is-dragging');
+      if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+    };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, end);
+    target.addEventListener('keydown', event => {
+      const turns = { ArrowLeft: [[0, 1, 0], -10], ArrowRight: [[0, 1, 0], 10], ArrowUp: [[1, 0, 0], -10], ArrowDown: [[1, 0, 0], 10] };
+      if (event.key === 'Home') { event.preventDefault(); tweenTo(which, home); return; }
+      if (!turns[event.key]) return;
+      event.preventDefault(); stopTween(which); setOrbit(which, DV.turn(state.disc[which], turns[event.key][0], turns[event.key][1]));
+    });
+  }
+  // "Left: 16° clockwise", or no swing at depth 0.
+  function swingText(side, depth) {
+    const angle = C.swingAngle(side, depth), name = side === 'L' ? U('左', 'Left') : U('右', 'Right');
+    if (angle === 0) return U(`${name}：0°（振れない）`, `${name}: 0° (no swing)`);
+    return U(`${name}：${angle > 0 ? '時計回り' : '反時計回り'}に${Math.abs(angle)}°`, `${name}: ${Math.abs(angle)}° ${angle > 0 ? 'clockwise' : 'counterclockwise'}`);
+  }
+  function stackText() {
+    const n = DV.STACK.wrong + 1;
+    return state.disc.stackKey === 'fit' ?
+      U('4枚とも、切り欠きがロッキングバーの真下に一列に並んでいます。内筒を回せば、バーは切り欠きに落ちられます。', 'All four cuts are in one line right under the locking bar. When the plug turns, the bar can drop into them.') :
+      U(`${n}番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真下からずれています。バーはこのディスクの外周に乗ったままで、切り欠きに落ちられません。`, `At disc ${n} alone the cut of the key is one step too shallow, so the cut of the disc is off from under the bar. The bar stays on the rim of this disc and cannot drop into the cuts.`);
+  }
+  function renderDiscTab() {
+    const d = state.disc;
+    drawSolid('q'); drawSolid('stackQ');
+    DV.renderParts($('disc-parts'), { highlight: d.part, lang: state.lang });
+    for (const side of ['L', 'R']) { DV.renderSwing($('swing-' + side), { side, depth: d.depth, lang: state.lang }); setText('swing-text-' + side, swingText(side, d.depth)); }
+    PART_NAMES.forEach(([id]) => $('part-' + id).setAttribute('aria-pressed', String(d.part === id)));
+    for (let depth = 0; depth <= C.MAX_DEPTH; depth += 1) { $('depth-' + depth).setAttribute('aria-checked', String(d.depth === depth)); $('depth-' + depth).tabIndex = d.depth === depth ? 0 : -1; }
+    STACK_KEYS.forEach(([id]) => { $('stack-' + id).setAttribute('aria-checked', String(d.stackKey === id)); $('stack-' + id).tabIndex = d.stackKey === id ? 0 : -1; });
+    setText('stack-status', stackText());
+    Object.assign($('panel-disc').dataset, { part: d.part || '', depth: d.depth, stackKey: d.stackKey, swingL: C.swingAngle('L', d.depth), swingR: C.swingAngle('R', d.depth) });
+  }
+  function bindDiscTab() {
+    DISC_VIEWS.forEach(([id]) => on('disc-view-' + id, 'click', () => tweenTo('q', DV.PRESETS[id])));
+    on('disc-view-reset', 'click', () => tweenTo('q', DV.PRESETS.oblique));
+    PART_NAMES.forEach(([id]) => on('part-' + id, 'click', () => { state.disc.part = state.disc.part === id ? null : id; renderDiscTab(); }));
+    radioKeys([0, 1, 2, 3, 4].map(depth => 'depth-' + depth), id => { state.disc.depth = Number(id.slice(6)); renderDiscTab(); });
+    radioKeys(STACK_KEYS.map(([id]) => 'stack-' + id), id => { state.disc.stackKey = id.slice(6); renderDiscTab(); });
+    on('stack-reset', 'click', () => tweenTo('stackQ', DV.STACK_START));
+    on('goto-key', 'click', () => switchTab('key', true));
+    bindOrbit('disc-solid', 'q', DV.PRESETS.oblique);
+    bindOrbit('disc-stack', 'stackQ', DV.STACK_START);
+  }
   function bind() {
+    bindDiscTab();
     on('language','click',()=>{pause();state.lang=state.lang==='ja'?'en':'ja';save('lang');shell();$('language').focus();});
     on('theme','click',()=>{if(keyDrag){finishKeyDrag();render();}state.theme=state.theme==='light'?'dark':'light';save('theme');document.documentElement.dataset.theme=state.theme;$('theme').textContent=state.theme==='dark'?'☀':'☾';$('theme').setAttribute('aria-label',U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));});
     on('help-open','click',()=>{pause();render();$('help').showModal();$('help-close').focus();});
@@ -474,6 +630,7 @@
     $('stage').dataset.view=state.view;
     VIEWS.forEach(([id])=>{$('view-'+id).setAttribute('aria-checked',String(state.view===id));$('view-'+id).tabIndex=state.view===id?0:-1;});
     $('stack').classList.toggle('is-dragging',!!keyDrag);$('stack').dataset.keyInteractive=keyMovable;
+    if(state.tab==='disc')renderDiscTab();
     if(state.tab==='key'){
       // Number circles are rebuilt on each draw; keep keyboard focus on them.
       const active=document.activeElement,focused=$('stack').contains(active)?active.closest('[data-disc-select]'):null;

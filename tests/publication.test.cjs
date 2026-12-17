@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-const published = ['index.html', 'app.js', 'core.js', 'diagrams.js', 'content.js', 'style.css', 'README.md', 'README.en.md', 'package.json', 'scripts/capture-screenshots.py'];
+const published = ['index.html', 'app.js', 'core.js', 'diagrams.js', 'disc-views.js', 'content.js', 'style.css', 'README.md', 'README.en.md', 'package.json', 'scripts/capture-screenshots.py', 'scripts/capture-disc-tab.py'];
 
 test('the page names the project and its planned address', () => {
   const html = read('index.html');

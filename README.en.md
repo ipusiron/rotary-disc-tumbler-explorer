@@ -14,8 +14,8 @@ Rotary Disc Tumbler Explorer is a simulator of how a rotary disc tumbler lock wo
 With the right key, the nine discs swing until their cuts are in one line, the locking bar drops into the cuts, and the plug turns. Move the key in the drawing yourself to see it.
 Switch “Locking bar: With | Without” to see that without the bar, a key that does not fit also turns the plug.
 
-For now only the “Open with a key” tab is built.
-The other five tabs (Open with tools, Compare keys, Count key differs, Learn, Quiz) are in preparation.
+For now two tabs are built: “How a disc works” and “Open with a key.”
+The other four tabs (Open with tools, Count key differs, Learn, Quiz) are in preparation.
 
 ## 🌐 Demo
 
@@ -24,6 +24,15 @@ The other five tabs (Open with tools, Compare keys, Count key differs, Learn, Qu
 Locally, open [index.html](index.html) in this folder in a browser.
 
 ## ✨ Features
+
+### How a disc works
+
+- One disc as a solid: a thin C-shaped plate, open at the bottom, with the cut at the top of the rim, the hole for the key in the middle, and its thickness. Turn it freely by dragging, by touch, or with the arrow keys; “At an angle,” “From the front,” “From the side (thickness),” and “Back to the start” set the view
+- The parts of a disc: 1 cut, 2 hole for the key, 3 rim, 4 opening of the C, 5 edge the key pushes. Press a name to color that part in the front drawing and in the solid
+- Left and right, and the depth of the key: choose a depth from 0 to 4, and a left and a right disc swing opposite ways (8° per step). At depth 0 neither swings
+- Four discs (two left, two right) under the locking bar, as a solid: with the key that fits, the cuts line up under the bar; with the key off at one disc, the rim of disc 3 is under the bar
+
+### Open with a key
 
 - Two stacked drawings: on top, the view from the side (the locking bar and the row of cuts; the key is a thin strip, its thickness); below, the view from above (the flat key passes through the middle of the discs; the upper side of the blade is the left edge of the key and the lower side its right edge; left discs rest on the upper side, right discs on the lower side). The discs line up between the two drawings, and a press anywhere on a column of discs selects that disc
 - The chosen disc seen from the front (housing, V-shaped groove, plug, C-shaped disc, leaf spring, key cross-section, locking bar). From 1024px wide it sits to the right of the stacked drawings; on narrow screens “Top & side | Front” switches between them
@@ -60,7 +69,10 @@ It does not install browsers or packages.
 
 ```sh
 python scripts/capture-screenshots.py --out assets
+python scripts/capture-disc-tab.py --out assets --width 390
 ```
+
+The first captures the “Open with a key” tab, the second the “How a disc works” tab.
 
 ## 🔒 Data and safety
 
