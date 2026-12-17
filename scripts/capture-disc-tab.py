@@ -1,5 +1,5 @@
 """Capture the tab "How a disc works": the solid disc at an angle, from the front, from the
-side, and halfway through a drag; the parts with the hole marked; the left and right discs
+side, and halfway through a drag; the parts with the mouth marked; the left and right discs
 at depths 0 and 2; the four discs with the key that fits and with the key off at one disc;
 and the whole panel.
 
@@ -81,11 +81,11 @@ def main():
             expect(panel).to_have_attribute('data-view', 'custom')
             cards.nth(0).screenshot(path=str(args.out / f'{prefix}-1-solid-dragging.png'), caret='initial')
             page.mouse.up()
-            page.locator('#part-hole').click()
-            expect(panel).to_have_attribute('data-part', 'hole')
-            shot(2, 'parts-hole', cards.nth(1))
-            shot(2, 'solid-hole', cards.nth(0))
-            page.locator('#part-hole').click()
+            page.locator('#part-mouth').click()
+            expect(panel).to_have_attribute('data-part', 'mouth')
+            shot(2, 'parts-mouth', cards.nth(1))
+            shot(2, 'solid-mouth', cards.nth(0))
+            page.locator('#part-mouth').click()
             for depth in (0, 2):
                 page.locator(f'#depth-{depth}').click()
                 expect(panel).to_have_attribute('data-depth', str(depth))

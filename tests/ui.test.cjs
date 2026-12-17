@@ -98,7 +98,7 @@ for (const lang of ['ja', 'en']) {
   test('every element id used by app.js exists in the ' + lang + ' template', () => {
     const page = boot(lang, { reduce: true });
     for (const tab of ['tool', 'count', 'learn', 'quiz', 'disc']) click(page, 'tab-' + tab);
-    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'depth-4', 'stack-wrong', 'stack-fit', 'stack-reset']) click(page, id);
+    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'part-spring', 'part-spring', 'depth-4', 'stack-wrong', 'stack-fit', 'stack-reset']) click(page, id);
     click(page, 'goto-key');
     for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
     click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-stack');
@@ -138,7 +138,7 @@ test('key B: 9/9 cuts, the plug turns 90°, and the bar is in the cuts', () => {
   const page = boot('ja', { reduce: true });
   click(page, 'key-B'); insert(page);
   assert.equal(text(page, 'alignment'), 'そろった切り欠き：9/9枚');
-  assert.match(text(page, 'reason'), /9枚とも、切り欠きがバーの下に一列にそろいました。/);
+  assert.match(text(page, 'reason'), /9枚とも、切り欠きがバーの真上に一列にそろいました。/);
   assert.equal(text(page, 'key-result-B'), '合う鍵');
   click(page, 'turn-action');
   assert.equal(data(page).angle, 90);
@@ -154,15 +154,15 @@ test('keys A and C stop at 8/9 with the bar, and say which way disc 5 is off', (
   const page = boot('ja', { reduce: true });
   click(page, 'key-A'); insert(page);
   assert.equal(text(page, 'alignment'), 'そろった切り欠き：8/9枚');
-  assert.match(text(page, 'reason'), /^5番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの下から1段ずれているので、ロッキングバーは落ちず、ほかの8枚がそろっていても、内筒は回りません。$/);
+  assert.match(text(page, 'reason'), /^5番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの真上から1段ずれているので、ロッキングバーは入れず、ほかの8枚がそろっていても、内筒は回りません。$/);
   assert.equal(text(page, 'key-result-A'), '5番が低い');
   assert.equal(text(page, 'key-why'), '切り欠きがそろっていません。押すと、内筒がどこで止まるかを見られます。');
   // The plug turns a little, stops where the bar meets the rim of disc 5, and comes back.
   click(page, 'turn-action');
   assert.equal(data(page).angle, 0);
   assert.equal(data(page).phase, 'inserted');
-  assert.equal(text(page, 'reason'), '5番のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。');
-  assert.equal(text(page, 'aha-text'), 'バーが落ちるには、9枚の切り欠きがそろっている必要があります。');
+  assert.equal(text(page, 'reason'), '5番のディスクの下端がロッキングバーを受け止めたので、バーは切り欠きに入れず、内筒は少し回ったところで止まりました。');
+  assert.equal(text(page, 'aha-text'), 'バーが切り欠きに入るには、9枚の切り欠きがそろっている必要があります。');
   assert.equal(text(page, 'turn-action'), '内筒を回す');
   // Moving the key clears it.
   page.listeners.get('insertion:input')({ target: { value: '900' } });
@@ -215,7 +215,7 @@ test('a key made by hand: 0 has no side, and a change takes the key out of the l
 test('narrow screens switch between the stacked views and the front view', () => {
   const page = boot('ja', { reduce: true });
   const markup = page.markup();
-  assert.match(markup, /<button type="button" role="radio" id="view-stack"[^>]*>上と真横<\/button>/);
+  assert.match(markup, /<button type="button" role="radio" id="view-stack"[^>]*>真横とバー側<\/button>/);
   assert.match(markup, /<button type="button" role="radio" id="view-front"[^>]*>正面から<\/button>/);
   assert.match(markup, /<svg id="stack" class="stage-stack"/);
   assert.doesNotMatch(markup, /key-mini/);
@@ -286,6 +286,15 @@ test('the English page has no Japanese characters', () => {
   assert.doesNotMatch(markup, /[ぁ-んァ-ヶ一-龠]/);
 });
 
+test('the legend and the help name the parts of the real structure: spacers, the backup pin, the tumbler spring, the pivot rod', () => {
+  const markup = boot('ja').markup();
+  const legend = markup.slice(markup.indexOf('<details id="key-legend"'), markup.indexOf('<details id="key-slow"'));
+  for (const word of ['仕切板', 'バックアップピン', 'タンブラーバネ', '回転軸の棒', 'バーの側から見た図', '内筒の下']) assert.match(legend, new RegExp(word), word);
+  assert.doesNotMatch(legend, /板バネ|上から見た図/);
+  for (const word of ['タンブラーバネ：', '仕切板：', 'バックアップピン：', '回転軸：', '鍵の段差1段につき3°']) assert.match(markup, new RegExp(word), word);
+  assert.doesNotMatch(read('app.js') + read('content.js') + read('README.md'), /板バネ|上から見た図|落ち(て|る|ら|込|ま)|8°/);
+});
+
 test('trying a key that does not fit: the drawings get the angle where the plug stops, in step', () => {
   // Without reduced motion the attempt is played frame by frame; here each
   // frame is stepped by hand through the stand-in animation clock.
@@ -313,7 +322,7 @@ test('a wrong key that stops on the plain rim says so', () => {
   insert(page);
   click(page, 'turn-action');
   assert.equal(data(page).angle, 0);
-  assert.equal(text(page, 'reason'), '3番のディスクの外周がロッキングバーを受け止めたので、バーは落ちられず、内筒は少し回ったところで止まりました。');
+  assert.equal(text(page, 'reason'), '3番のディスクの下端がロッキングバーを受け止めたので、バーは切り欠きに入れず、内筒は少し回ったところで止まりました。');
 });
 
 // ---- The tab "How a disc works".
@@ -338,8 +347,11 @@ test('the four cards of the disc tab come in order, with the line about step 0 a
   const markup = boot('ja').markup();
   const panel = markup.slice(markup.indexOf('<section id="panel-disc"'), markup.indexOf('<section id="panel-key"'));
   const heads = [...panel.matchAll(/<h2 class="disc-head">[\s\S]*?<\/span>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<wbr>/g, ''));
-  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '何枚か重ねると、バーの下に切り欠きが並ぶ']);
-  assert.match(panel, /深さ0では、左のディスクも右のディスクも振れません。/);
+  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '何枚か重ねると、バーの真上に切り欠きが並ぶ']);
+  assert.match(panel, /深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。/);
+  // The legend of the four discs names the spacers and the rods.
+  assert.match(panel, /灰青：仕切板/);
+  assert.match(panel, /濃い灰：回転軸の棒とバックアップピン/);
   assert.match(panel, /実物のディスクは9枚です。/);
   assert.match(panel, /id="goto-key"/);
   // No dummy grooves in this tab.
@@ -375,52 +387,56 @@ test('the view buttons turn the solid disc; the arrow keys and Home turn it too'
 
 test('a part name marks the part in both drawings, and a second press clears it', () => {
   const page = boot('ja', { reduce: true });
-  for (const part of ['cut', 'hole', 'rim', 'opening', 'push']) {
+  for (const part of ['cut', 'mouth', 'push', 'head', 'spring', 'relief']) {
     click(page, 'part-' + part);
     assert.equal(discData(page).part, part);
     assert.equal(lastDrawn(page, 'disc').highlight, part);
     assert.equal(lastDrawn(page, 'parts').highlight, part);
   }
-  click(page, 'part-push');
+  click(page, 'part-relief');
   assert.equal(discData(page).part, '');
   assert.equal(lastDrawn(page, 'disc').highlight, null);
   assert.equal(lastDrawn(page, 'parts').highlight, null);
   const markup = page.markup();
+  assert.equal((markup.match(/class="part-button"/g) || []).length, 6);
   assert.match(markup, /<button type="button" id="part-cut" class="part-button" aria-pressed="false"><span class="part-name">❶ 切り欠き<\/span>/);
-  assert.match(markup, /❺ 鍵が押す縁<\/span><span class="part-note">左か右の片側だけ/);
+  assert.match(markup, /❸ 鍵が押す面<\/span><span class="part-note">背の内側。左か右の片側だけ/);
+  assert.match(markup, /❻ バックアップピンの逃げ<\/span>/);
 });
 
 test('the depth sets the swing of both discs: the angle and its direction in words', () => {
   const page = boot('ja', { reduce: true });
   assert.equal(discData(page).depth, 2);
-  assert.equal(text(page, 'swing-text-L'), '左：時計回りに16°');
-  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに16°');
+  assert.equal(text(page, 'swing-text-L'), '左：時計回りに9°');
+  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに9°');
   click(page, 'depth-4');
-  assert.equal(text(page, 'swing-text-L'), '左：時計回りに32°');
-  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに32°');
-  assert.equal(discData(page).swingL, 32);
-  assert.equal(discData(page).swingR, -32);
+  assert.equal(text(page, 'swing-text-L'), '左：時計回りに3°');
+  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに3°');
+  assert.equal(discData(page).swingL, -3);
+  assert.equal(discData(page).swingR, 3);
   const swings = page.discDrawn.filter(d => d.name === 'swing').slice(-2).map(d => d.state);
   assert.deepEqual(swings.map(s => [s.side, s.depth]), [['L', 4], ['R', 4]]);
+  // Depth 0 (an uncut edge) swings the disc furthest from its far end: 15°.
   click(page, 'depth-0');
-  assert.equal(text(page, 'swing-text-L'), '左：0°（振れない）');
-  assert.equal(text(page, 'swing-text-R'), '右：0°（振れない）');
+  assert.equal(text(page, 'swing-text-L'), '左：時計回りに15°');
+  assert.equal(text(page, 'swing-text-R'), '右：反時計回りに15°');
+  assert.doesNotMatch(page.markup() + text(page, 'swing-text-L'), /振れない/);
   // The arrow keys move along the depths.
   page.listeners.get('depth-0:keydown')({ key: 'ArrowRight', preventDefault() {} });
   assert.equal(discData(page).depth, 1);
   const en = boot('en', { reduce: true });
-  assert.equal(text(en, 'swing-text-L'), 'Left: 16° clockwise');
-  assert.equal(text(en, 'swing-text-R'), 'Right: 16° counterclockwise');
+  assert.equal(text(en, 'swing-text-L'), 'Left: 9° clockwise');
+  assert.equal(text(en, 'swing-text-R'), 'Right: 9° counterclockwise');
 });
 
 test('the four discs: the key that fits and the key off at one disc, then on to the key tab', () => {
   const page = boot('ja', { reduce: true });
   assert.equal(discData(page).stackKey, 'fit');
-  assert.match(text(page, 'stack-status'), /^4枚とも、切り欠きがロッキングバーの真下に一列に並んでいます。/);
+  assert.match(text(page, 'stack-status'), /^4枚とも、切り欠きがロッキングバーの真上に一列に並んでいます。/);
   click(page, 'stack-wrong');
   assert.equal(discData(page).stackKey, 'wrong');
   assert.equal(lastDrawn(page, 'stack').key, 'wrong');
-  assert.match(text(page, 'stack-status'), /^3番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真下からずれています。バーはこのディスクの外周に乗ったままで/);
+  assert.match(text(page, 'stack-status'), /^3番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。バーはこのディスクの下端に当たったままで/);
   click(page, 'stack-fit');
   assert.equal(lastDrawn(page, 'stack').key, 'fit');
   click(page, 'goto-key');

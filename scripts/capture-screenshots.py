@@ -5,8 +5,8 @@ degrees, key A turned without the locking bar, and "Make your own key" opened.
 For each state it also reports how far the page scrolls sideways (0 is expected), any
 errors from the page, and problems in the layout of the drawings (frames that run past the
 stacked drawing or into the front view, titles on a frame). With --mid-turn it also captures
-the plug stopped at about 5 degrees, while the locking bar is going down; with --stop, key A
-tried with the bar, held where the bar meets the rim of disc 5. It also reports the size the
+the plug stopped at about 5 degrees, while the locking bar is going in; with --stop, key A
+tried with the bar, held where the bar meets the lower edge of disc 5. It also reports the size the
 text of the stacked drawing is drawn at (px). Requires an existing Python Playwright installation and its browsers.
 No dependencies are installed and no external requests are allowed.
 Usage: python scripts/capture-screenshots.py --out assets [--width 1280] [--lang ja en]
@@ -43,9 +43,9 @@ GEOMETRY = """() => {
   if (hit(r.titleSide, r.side) || hit(r.titleTop, r.top) || hit(r.titleTop, r.side)) problems.push('title on a frame');
   if (hit(r.side, r.top)) problems.push('frames overlap');
   for (const n of numbers) if (hit(n, r.top) || hit(n, r.side) || hit(n, r.titleTop)) { problems.push('number on a frame or title'); break; }
-  // No text of the side view on the locking bar; the 左・右 labels under the numbers
-  // clear of the rings, the frames, and each other; the drag hint clear of the frame,
-  // the title, and the note on the edges.
+  // No text of the side view on the locking bar (at the bottom of the plug); the 左・右
+  // labels under the numbers clear of the rings, the frames, and each other; the drag hint
+  // clear of the frame, the title, and the note on the edges.
   const bar = q('[data-part=bar-side] rect');
   if (bar) {
     const b = box(bar), bottom = r.side.bottom;
@@ -64,7 +64,7 @@ GEOMETRY = """() => {
   if (hint) {
     const h = box(hint), grow = { left: h.left - 4, right: h.right + 4, top: h.top - 4, bottom: h.bottom + 4 };
     for (const k of ['top', 'titleTop']) if (hit(grow, r[k])) problems.push('drag hint near ' + k);
-    const note = q('[data-part=edge-name-left]');
+    const note = q('[data-part=edge-name-right]');
     if (note && hit(grow, box(note))) problems.push('drag hint near the note on the edges');
   }
   if (front.getClientRects().length) {
@@ -234,7 +234,7 @@ def main():
                 fonts = page.evaluate("""() => { const s = document.getElementById('stack'); if (!s.getClientRects().length) return null;
                   const size = el => +(el.getScreenCTM().a * Number(el.getAttribute('font-size'))).toFixed(1);
                   return { title: size(s.querySelector('[data-part=title-side]')), side: size(s.querySelector('[data-part=side-label]')),
-                    number: size(s.querySelector('[data-disc-select] text')), note: size(s.querySelector('[data-part=edge-name-left]')) }; }""")
+                    number: size(s.querySelector('[data-disc-select] text')), note: size(s.querySelector('[data-part=edge-name-right]')) }; }""")
                 report.append({'browser': args.browser, 'fonts': fonts, 'width': args.width, 'lang': lang, 'theme': args.theme,
                                'overflow': max(widths.values()), 'errors': len(errors), 'layout': layout, 'messages': errors})
                 context.close()

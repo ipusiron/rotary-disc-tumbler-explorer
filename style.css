@@ -53,6 +53,9 @@ input[type=range]{width:100%;min-height:44px;margin:0;accent-color:var(--accent)
 .legend .bar::before{background:#13928c;border-color:#0a4f4c;height:7px;width:18px;vertical-align:middle}
 .legend .key::before{background:#e6be5b;border-color:#6f5010}
 .legend .spring::before{border:0;border-radius:0;background:repeating-linear-gradient(90deg,#6b7a82 0 2px,transparent 2px 4px);height:12px}
+.legend .spacer::before{background:#b9c9d1;border-color:#6f8791}
+.legend .rod::before{background:#5b6b73;border-color:#5b6b73}
+.legend .wire::before{border:0;border-radius:0;height:2px;background:#6b7a82;width:18px;vertical-align:middle}
 .legend .fit-mark::before{width:16px;height:0;border:0;border-top:3px dashed #a94025;border-radius:0;vertical-align:middle}
 .legend .groove::before{background:repeating-linear-gradient(135deg,#8a9ba3 0 1.5px,#fff 1.5px 4px);border-color:#8a9ba3}
 .legend .shear::before{width:16px;height:0;border:0;border-top:2px dashed #7753a3;border-radius:0;vertical-align:middle}
