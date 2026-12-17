@@ -484,7 +484,7 @@
           <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
       </section>
-      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():id==='count'?countPanel():pending()}</section>`).join('')}
+      ${TABS.filter(([id])=>id!=='disc'&&id!=='key').map(([id])=>`<section id="panel-${id}" class="panel" role="tabpanel" aria-labelledby="tab-${id}">${id==='tool'?toolPanel():id==='count'?countPanel():id==='learn'?T.learning(state.lang):pending()}</section>`).join('')}
       </main><footer><p>© 2026 IPUSIRON</p><div class="footer-links"><a href="https://hackinglab.online/" target="_blank" rel="noopener noreferrer">${U('ハッキング・ラボ・オンライン','Hacking Lab Online')}</a><span class="footer-separator" aria-hidden="true"></span><a href="https://github.com/ipusiron/rotary-disc-tumbler-explorer" target="_blank" rel="noopener noreferrer">GitHub</a></div></footer>
       <dialog id="help" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">${U('使い方','Help')}</h2><button id="help-close" type="button" class="icon-button" aria-label="${U('ヘルプを閉じる','Close help')}">×</button></div>${T.help(state.lang)}</dialog>`;
     $('theme').setAttribute('aria-label', U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));
@@ -798,6 +798,7 @@
   function bind() {
     bindDiscTab();
     bindCount();
+    for (const fig of document.querySelectorAll('.theory-svg')) D.renderLearning(fig,fig.dataset.example,state.lang);
     bindTool();
     on('language','click',()=>{pause();state.lang=state.lang==='ja'?'en':'ja';save('lang');shell();$('language').focus();});
     on('theme','click',()=>{if(keyDrag){finishKeyDrag();render();}state.theme=state.theme==='light'?'dark':'light';save('theme');document.documentElement.dataset.theme=state.theme;$('theme').textContent=state.theme==='dark'?'☀':'☾';$('theme').setAttribute('aria-label',U(state.theme==='dark'?'ライトモードに切り替える':'ダークモードに切り替える',state.theme==='dark'?'Switch to light mode':'Switch to dark mode'));});

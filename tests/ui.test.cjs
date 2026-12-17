@@ -124,7 +124,10 @@ for (const lang of ['ja', 'en']) {
     assert.match(panel, /force-kind/);
     assert.ok(shownControls(pick) + 2 <= 10);
     assert.ok(shownControls(panel.slice(panel.indexOf('<div id="force-panel"'))) + 1 <= 10);
-    for (const tab of ['learn', 'quiz']) {
+    const learn = markup.slice(markup.indexOf('<section id="panel-learn"'),markup.indexOf('<section id="panel-quiz"'));
+    assert.equal((learn.match(/class="card theory-card"/g)||[]).length,17);
+    assert.ok(shownControls(learn) <= 10);
+    for (const tab of ['quiz']) {
       const start = markup.indexOf('<section id="panel-' + tab + '"');
       const panel = markup.slice(start, markup.indexOf('</section>', start));
       assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);

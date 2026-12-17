@@ -894,3 +894,14 @@ test('a supplied model draws the tools and leaves ordinary key views alone', () 
     assert.equal(scene.parts('force-'+i).length,1);
   }
 });
+
+test('each learning figure has its own drawing in both languages', () => {
+  assert.equal(D.LEARNING_FIGURES.length,10);
+  for (const kind of D.LEARNING_FIGURES) for (const lang of ['ja','en']) {
+    const svg=new Node('svg');
+    D.renderLearning(svg,kind,lang);
+    assert.equal(svg.parts('lesson-'+kind).length,1);
+    assert.ok(svg.parts('lesson-'+kind)[0].all().length>4);
+    for (const e of svg.all()) for (const value of e.attrs.values()) assert.doesNotMatch(value,/NaN|undefined/);
+  }
+});

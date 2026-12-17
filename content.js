@@ -104,5 +104,298 @@
     }).join('') + '</div>';
   }
 
-  root.RotaryContent = Object.freeze({ help: help });
+  function pad(value) { return String(value).padStart(2, '0'); }
+  function breakable(value) { return value.split('|').map(escape).join('<wbr>'); }
+
+  // Heading, drawing, paragraphs, image description, table, note.
+  const cards = {
+    ja: [
+      ['ピンタンブラー錠の|おさらい', 'pins',
+        ['鍵と一緒に回る筒が内筒、その外側が外筒です。2つの筒の境目をシアラインと呼びます。',
+          'ピンタンブラー錠では、上下に重なる2本のピンが1組です。ピンが境目をまたぐと、内筒は回りません。合う鍵で持ち上げると、どの組でもピンの切れ目が境目にそろいます。'],
+        '上下のピンの切れ目と、内筒と外筒の境目の位置を比べる図', null, ''],
+      ['C字のディスクを|支える部品', 'parts',
+        ['平たい鍵がC字の口を通ると、鍵の縁がディスクを押します。ディスクは頭の穴を通る回転軸の棒を中心に振れます。',
+          '頭から伸びる針金がタンブラーバネです。鍵を抜くと、このバネがディスクを元の位置に戻します。'],
+        'C字のディスクの頭にある回転軸とタンブラーバネ',
+        ['ディスクの周りにある部品', ['部品', '位置と働き'], [
+          ['仕切板', '隣り合うディスクの間を仕切る板'],
+          ['バックアップピン', '鍵の下を通る棒'],
+          ['ロッキングバー', '内筒の下で回転を止める棒'],
+          ['コイルバネ', 'バーを外筒の溝へ押すバネ']
+        ]], ''],
+      ['1本のバーが|内筒を止める', 'bar',
+        ['戸を開かないようにする横棒を閂（かんぬき）といいます。この錠前でその役目をするのがロッキングバーです。',
+          'バーは内筒と外筒の境目に沿って、手前から奥まで延びています。下の部分が外筒の溝に入っている間は、内筒が回りません。',
+          'バーは9枚のディスクにまたがっています。8枚の切り欠きがそろっても、残り1枚の縁に当たると、バーは外筒の溝から抜け出せません。'],
+        '9枚のディスクの下を手前から奥まで通るロッキングバー', null,
+        '「鍵で開ける」で鍵Aを奥まで入れて、バーがどのディスクに当たるか確かめてください。'],
+      ['どの段差で|切り欠きがそろう？', 'steps',
+        ['この模型の段差は0から4までです。段差が違うと、ディスクの下の腕にある切り欠きの位置が違います。',
+          '段差0なら、刻んでいない鍵の縁がディスクを15°押し戻します。段差4なら、深く削った縁が押し戻すのは3°です。どちらも、合う鍵なら切り欠きがバーの真上に来ます。'],
+        '段差の異なるディスクで切り欠きの位置を比べる図', null,
+        '「鍵で開ける」の5番は段差3です。鍵Bは深さ3でそろい、鍵Aは深さ4、鍵Cは深さ2で、逆の側にずれます。'],
+      ['左右のどちらの縁を|読む？', 'sides',
+        ['左のディスクは鍵の左の縁だけを、右のディスクは右の縁だけを読みます。入口からたどると、2番と3番はどちらも右です。左右交互とは限りません。',
+          '狭い鍵穴からのぞいても、奥のディスクは手前のディスクに隠れます。「鍵で開ける」で、バーの側から9枚の並びを確かめてください。'],
+        '入口から順に左、右、右、左、左、右、左、左、右の9枚', null, ''],
+      ['鍵を回すと|バーを押すのは？', 'cam',
+        ['正面から見ると、外筒の溝の左右の壁は、ハの字のように傾いています。合う鍵を奥まで入れただけでは、バーの先はまだこの溝の中です。',
+          '鍵を回し始めると、バーの先が溝の斜面を滑り、内筒の中心へ押されます。バーが9枚の切り欠きに入ると、外筒の溝から抜けて、内筒がそのまま回ります。'],
+        '斜面に沿ってバーがディスクの切り欠きへ押されるところ', null,
+        '「鍵で開ける」で鍵Bを使い、回す前と回し始めの拡大図を見比べてください。'],
+      ['深いB溝と|浅いA溝・C溝', '',
+        ['切り欠きがB溝です。そばにあるA溝とC溝は、浅いダミーの溝です。浅い溝でもバーの先が少し入るので、手応えだけで本物を見分けにくくなります。'],
+        '', ['ダミーの溝を「全部」にしたとき', ['段差', 'A溝', 'B溝', 'C溝'], [
+          ['0・1', 'あり', 'あり', 'なし'], ['2・3', 'あり', 'あり', 'あり'], ['4', 'なし', 'あり', 'あり']
+        ]], '「全部」でも、3つの溝がそろうのは段差2と3だけです。'],
+      ['切り欠きに見える|浅いくぼみ', '',
+        ['幅が同じ切り欠きでも、深さが足りないとバーは途中で止まります。この浅いくぼみが半切り欠き（偽の切り欠き）です。これを持つディスクをトラップタンブラーと呼びます。'],
+        '', ['切り欠きの形の例', ['種類', '形の違い'], [
+          ['広い切り欠き', '口の幅が広い'],
+          ['2つの切り欠き', '別々の位置に深い溝がある'],
+          ['半切り欠き', '本物と同じ幅でも浅い']
+        ]], 'この模型の「トラップ数枚」では、2枚のA溝の位置に半切り欠きがあります。本物の半分の深さでバーが止まります。'],
+      ['手応えと|バーの動き', 'grooves',
+        ['内筒を回そうとする力をかけることを、テンションをかけるといいます。「道具で開ける」でダミーの溝を「全部」にしてから、テンションをかけます。',
+          'ディスクを押してフッと軽くなる所がA溝です。もう1段押すとB溝に移り、少し動かせる余裕（遊び）が出ます。この模型では、3枚がB溝にそろうとバーが傾き始めます。',
+          '段差4にはA溝がありません。あとでこのディスクを押すときは、1回でB溝です。さらに押すとC溝まで行き過ぎます。'],
+        'B溝は深く、その両側にあるA溝とC溝は浅い', null,
+        'この模型ではテンションを切ると、9枚とも最初の位置に戻ります。'],
+      ['音から|何番かを数える', 'clicks',
+        ['鍵穴の中が見えないとき、ディスクに細い道具（ピック）が触れる「パチパチ」という音が位置の手がかりになります。',
+          'この模型で、奥から手前へ1枚につき1回鳴ると考えてみましょう。最初は奥の9番、2回目は8番、3回目は7番です。番号は入口から、音は奥から数える点に気をつけてください。'],
+        '奥から手前へ、9番から1番の順にディスクをたどる図', null, '図で数える例です。音は鳴りません。'],
+      ['錠前を壊す方法と|硬い板の役目', '',
+        ['錠前を壊して開けることを破錠（はじょう）といいます。ピッキングではディスクを動かしますが、破錠では錠前の部品に力を加えたり、削ったりします。'],
+        '', ['道具による違い', ['道具', '何をするか'], [
+          ['強制回転の工具', '内筒を強くひねる'],
+          ['ホールソー', '筒の周りを円形に削る'],
+          ['ドリル', '穴を開ける']
+        ]], 'ドリルが進むのを防ぐために、とても硬い板（超硬板）を入れた錠前もあります。'],
+      ['「5分以上」は|何の時間？', '',
+        ['日本の建物用の錠前には、防犯性能の表示が必要なものがあります。「耐かぎ穴壊し性能」は、鍵穴を壊して開ける試験の結果を示す項目です。'],
+        '', ['耐かぎ穴壊し性能の表示', ['表示', '試験結果の区分'], [
+          ['5分未満', '5分に届かない'],
+          ['5分以上', '5分から10分未満'],
+          ['10分以上', '10分以上']
+        ]], '決められた条件での試験結果です。実際に開くまでの時間を保証するものではありません。耐ピッキング性能は別の項目です。'],
+      ['1か所で|何通り選べる？', 'edges',
+        ['鍵の刻み方の違いを鍵違いといいます。段差1から4では、左を削るか右を削るかで、異なる形の鍵ができます。合わせて2×4＝8通りです。',
+          '段差0は両方の縁を削りません。左のディスクでも右のディスクでも鍵は同じ形です。これを1通りだけ足して、1か所で9通りです。'],
+        '左を削る4通り、どちらも削らない1通り、右を削る4通り', null,
+        '段差0を左右で2回数えたら、重複した1通りを引きます。2×5−1＝9です。'],
+      ['模型の計算と|公表された数', '',
+        ['どの位置でも9通りから自由に選べるとします。2か所なら9×9＝81通りです。9か所なら9を9回掛けます。'],
+        '', ['段差を5種類にした模型の理論値', ['選べる側', '9枚分の鍵違い数'], [
+          ['片側だけ', '5⁹＝1,953,125通り'],
+          ['左右', '9⁹＝387,420,489通り']
+        ]], '国内で広く使われている製品の公称値（公表された数）は約1億5千万通りです。この模型とは別の数え方で、数え方は公表されていません。'],
+      ['「ディスク」は|どんな部品？', '',
+        ['この教材では、C字のディスクが軸を中心に振れる錠前をロータリーディスクタンブラー錠と呼びます。「ロータリー」は回転を表します。'],
+        '', ['英語のdisc tumblerが指す部品の例', ['部品', '動き'], [
+          ['板', '上下に動く'], ['円盤', '鍵の軸の周りを回る']
+        ]], '資料によって、同じ英語が違う部品を指すことがあります。図で部品の形と動きを確かめましょう。'],
+      ['ほかの錠前と|比べる', '',
+        ['まず、鍵で動く部品に注目してください。次に、内筒を止めるのも同じ部品かどうか、4つの錠前を比べてみましょう。'],
+        '', ['4つの問いで比べる', ['動く部品', '動く方向', '内筒を止める部品', '開く条件'], [
+          ['ピンタンブラー錠', '上下のピン', '上下', '境目をまたぐピン', 'ピンの切れ目が境目にそろう'],
+          ['ディスクディテイナー錠', '円盤', '鍵の軸の周りに回転', 'サイドバー', '円盤の切り欠きが一列にそろう'],
+          ['ディスクタンブラー錠', '板', '上下', '外筒の溝に出た板の端', 'すべての板が内筒の中に収まる'],
+          ['ロータリーディスクタンブラー錠', 'C字のディスク', '左右に振れる', 'ロッキングバー', 'ディスクの切り欠きが一列にそろう']
+        ]], 'マスターキーの教材では、ピンの切れ目が複数あると、なぜ別の鍵でも開くのかを確かめられます。'],
+      ['円盤が回る|錠前もある', 'detainer',
+        ['ディスクディテイナー錠では、鍵が円盤そのものを回します。円盤の外周の切り欠きが一列にそろうと、内筒を止めていた棒（サイドバー）が切り欠きに入ります。',
+          'C字のディスクが振れる錠前でも、円盤が回る錠前でも、すべての切り欠きに1本のバーが入ると、内筒が回ります。'],
+        '鍵の軸の周りを円盤が回り、切り欠きにサイドバーが入るところ', null,
+        '次の教材で、円盤の外周とサイドバーの動きを見比べてください。']
+    ],
+    en: [
+      ['A quick look at a pin tumbler lock', 'pins',
+        ['The plug turns with the key. The housing surrounds it. The boundary between them is the shear line.',
+          'In a pin tumbler lock, two pins sit one on top of the other. A pin across the shear line blocks the plug. The right key lifts each pair until the gap between the pins lines up with the shear line.'],
+        'The gap between the upper and lower pins in relation to the shear line', null, ''],
+      ['What holds a C-shaped disc?', 'parts',
+        ['A flat key passes through the mouth of the C. The edge of the key pushes the disc, which swings around a pivot rod through its head.',
+          'The wire at the top is the tumbler spring. It swings the disc back to its starting position when you pull the key out.'],
+        'The pivot rod and the wire spring at the head of a C-shaped disc',
+        ['Parts around the discs', ['Part', 'Where to look'], [
+          ['Spacer', 'A thin plate between neighboring discs'],
+          ['Backup pin', 'A rod under the key'],
+          ['Locking bar', 'A bar under the plug that blocks rotation'],
+          ['Coil springs', 'Springs that press the bar into the groove in the housing']
+        ]], ''],
+      ['How one bar blocks the plug', 'bar',
+        ['Think of a door held shut by a bar. The locking bar serves a similar purpose here.',
+          'It lies along the shear line, from the front of the plug to the back. As long as its lower edge sits in the groove in the housing, the plug cannot turn.',
+          'One bar spans all nine discs. Even if eight cuts line up, the edge of the ninth disc can keep the bar from leaving the groove.'],
+        'A single bar spans all nine discs from below', null,
+        'In “Open with a key,” insert key A all the way. Which disc stops the bar?'],
+      ['Which depth lines up the cut?', 'steps',
+        ['This model has five steps, numbered 0 to 4. The step determines where the cut sits on the lower arm of a disc.',
+          'For a step 0 disc, an uncut key edge pushes the disc back 15°. For a step 4 disc, a deeply cut edge pushes it back just 3°. With the right key, both cuts end up directly over the bar.'],
+        'Different steps put the cuts in different places on the discs', null,
+        'Disc 5 in “Open with a key” has step 3. Key B fits at depth 3. Keys A and C have depths 4 and 2, so they miss on opposite sides.'],
+      ['Which edge does a disc read?', 'sides',
+        ['A left disc reads only the left edge of the key. A right disc reads only the right edge. Count from the entrance. Discs 2 and 3 are both on the right, so the sides need not alternate.',
+          'In a narrow keyway, the front discs hide the ones farther back. In “Open with a key,” look from the bar side to see all nine.'],
+        'From the entrance, the discs are on the left, right, right, left, left, right, left, left and right', null, ''],
+      ['What pushes the bar inward?', 'cam',
+        ['Seen from the front, the groove in the housing has two sloping walls. Even with the right key all the way in, the tip of the bar still sits in this groove.',
+          'As you start to turn the key, the tip slides up a slope. The slope pushes the bar toward the center of the plug. The bar enters the nine cuts, clears the housing and lets the plug keep turning.'],
+        'The sloping wall guides the bar into the cut in the disc', null,
+        'Try key B in “Open with a key.” Watch the close-up before the turn and just as it starts.'],
+      ['Deep cut B and shallow grooves A and C', '',
+        ['Groove B is the true cut. A and C are shallow dummy grooves beside it. The bar can enter a shallow groove a little, making it hard to tell the difference by feel.'],
+        '', ['With all dummy grooves enabled', ['Step', 'A', 'B', 'C'], [
+          ['0 or 1', 'Yes', 'Yes', 'No'], ['2 or 3', 'Yes', 'Yes', 'Yes'], ['4', 'No', 'Yes', 'Yes']
+        ]], 'Even with all dummy grooves enabled, only steps 2 and 3 have all three grooves.'],
+      ['When a cut is too shallow', '',
+        ['A groove can look as wide as the true cut yet stop the bar partway in. This false cut is called a half cut. A disc with one is a trap tumbler.'],
+        '', ['Examples of cuts', ['Type', 'Shape'], [
+          ['Wide cut', 'A wider opening'],
+          ['Two cuts', 'Deep cuts at two positions'],
+          ['Half cut', 'Full width but less depth']
+        ]], 'With traps enabled, two discs have half cuts in place of A. Each lets the bar in only halfway.'],
+      ['What does the bar do as you press?', 'grooves',
+        ['Tension is the turning force you apply to the plug. In “Open with tools,” enable all dummy grooves and apply tension.',
+          'As you press a disc, the resistance eases at A. One more step takes it to B. You feel a little freedom to move, called play. In this model, the bar starts to tilt when three discs line up at B.',
+          'A step 4 disc has no A. Set it aside until later. One press takes it to B and another goes too far, to C.'],
+        'The deep cut B lies between two shallow grooves, A and C', null,
+        'In this model, releasing tension returns all nine discs to their starting positions.'],
+      ['Count clicks from the back', 'clicks',
+        ['When you cannot see inside the keyway, the click of a pick touching a disc can give you a clue to its position.',
+          'Imagine hearing one click per disc as you move from the back toward the entrance. The first is disc 9, the second is disc 8 and the third is disc 7. Disc numbers start at the front, but here you count clicks from the back.'],
+        'The path from disc 9 at the back to disc 1 at the entrance', null,
+        'Count along the drawing. This example has no audio.'],
+      ['What does a hard plate protect?', '',
+        ['Picking moves the discs. Forcing a lock open can damage its parts by twisting or cutting them.'],
+        '', ['Three tools', ['Tool', 'Action'], [
+          ['Turning tool', 'Forces the plug to turn'],
+          ['Hole saw', 'Cuts a circle around the cylinder'],
+          ['Drill', 'Bores a hole']
+        ]], 'Some locks have a very hard carbide plate that can stop a drill.'],
+      ['What does “5 minutes or more” mean?', '',
+        ['In Japan, some building locks carry required security ratings. One rating measures resistance to destructive attacks through the keyway.'],
+        '', ['Keyway attack resistance', ['Label', 'Test result'], [
+          ['Under 5 min', 'Less than 5 minutes'],
+          ['5 min or more', 'At least 5 but less than 10 minutes'],
+          ['10 min or more', 'At least 10 minutes']
+        ]], 'The ratings describe tests under set conditions. They cannot guarantee a time in actual use. Picking resistance has a separate rating.'],
+      ['How many choices at one position?', 'edges',
+        ['The number of distinct key patterns is called the number of key differs. At steps 1 to 4, cutting the left edge gives a different key from cutting the right. That makes 2 × 4 = 8 patterns.',
+          'At step 0, both edges stay uncut. The key looks the same for a left or a right disc. Add that pattern once for a total of nine.'],
+        'Four depths on the left, one uncut key and four depths on the right', null,
+        'If you counted step 0 on both sides, subtract the extra copy. That gives 2 × 5 − 1 = 9.'],
+      ['A model count and a published figure', '',
+        ['Suppose each position offers nine independent choices. Two positions give 9 × 9 = 81 patterns. For nine positions, multiply nine factors of 9.'],
+        '', ['Five steps in this model', ['Edges available', 'Patterns for nine discs'], [
+          ['One edge', '5⁹ = 1,953,125'],
+          ['Either edge', '9⁹ = 387,420,489']
+        ]], 'A widely used lock in Japan has a published figure of about 150 million. It uses a different counting method. The details of that method are unpublished.'],
+      ['What does “disc” mean?', '',
+        ['Here, a rotary disc tumbler lock has C-shaped discs that swing around pivots. “Rotary” refers to that turning motion.'],
+        '', ['Two uses of “disc tumbler” in English', ['Part', 'Motion'], [
+          ['Flat wafer', 'Slides up or down'], ['Round disc', 'Turns around the axis of the key']
+        ]], 'Different sources use the same name for different parts. Check the shape and motion in the drawing.'],
+      ['Compare four locks', '',
+        ['First look at the part the key moves. Does that same part also block the plug? Compare the four designs.'],
+        '', ['Four questions for each lock', ['What moves?', 'Which way?', 'What blocks the plug?', 'What allows it to turn?'], [
+          ['Pin tumbler lock', 'Upper and lower pins', 'Up and down', 'A pin across the shear line', 'All pin gaps line up at the shear line'],
+          ['Disc detainer lock', 'Round discs', 'Around the axis of the key', 'A sidebar', 'All the cuts form one row'],
+          ['Wafer tumbler lock', 'Flat wafers', 'Up and down', 'A wafer end in a housing groove', 'All the wafers fit inside the plug'],
+          ['Rotary disc tumbler lock', 'C-shaped discs', 'Swing left or right', 'A locking bar', 'All the cuts form one row']
+        ]], 'In the master key lesson, see why extra gaps in the pin stacks can let different keys open the same lock.'],
+      ['A lock with round discs', 'detainer',
+        ['In a disc detainer lock, the key turns the round discs themselves. When the cuts around their rims form one row, the sidebar that blocks the plug moves into the cuts.',
+          'One lock uses swinging C-shaped discs and the other uses rotating round discs. In both, one bar must enter all the cuts before the plug can turn freely.'],
+        'Round discs turn around the key axis to let the sidebar into their cuts', null,
+        'Open the next lesson and watch how the rims of the discs and the sidebar move.']
+    ]
+  };
+
+  const groups = {
+    ja: [
+      ['錠前の作り', '鍵を入れたときと、回し始めたときに、どの部品が動くでしょうか。', 6],
+      ['道具で開ける・壊す', '手応えの違いと、壊れにくくする工夫を見ていきます。', 6],
+      ['鍵違いと名前', '鍵の形を数えてから、ほかの錠前と比べましょう。', 4],
+      ['発展', '今度は、鍵の周りを円盤が回る仕組みです。', 1]
+    ],
+    en: [
+      ['Inside the lock', 'What moves when you insert a key? What moves when you start to turn it?', 6],
+      ['Tools and damage', 'Explore what you can feel and how a lock can resist damage.', 6],
+      ['Key differs and names', 'Count the patterns, then compare the designs.', 4],
+      ['Going further', 'See how round discs turn around a key.', 1]
+    ]
+  };
+
+  const others = [
+    ['https://ipusiron.github.io/pin-tumbler-explorer/', 'Day133 Pin Tumbler Explorer'],
+    ['https://ipusiron.github.io/disc-detainer-explorer/', 'Day134 Disc Detainer Explorer'],
+    ['https://ipusiron.github.io/wafer-tumbler-explorer/', 'Day135 Wafer Tumbler Explorer'],
+    ['https://ipusiron.github.io/master-keying-explorer/', 'Day136 Master Keying Explorer']
+  ];
+  const sources = [
+    ['', 'IPUSIRON『ハッカーの学校 鍵開けの教科書』（データハウス）', 'IPUSIRON, Hacker no Gakko: Kagiake no Kyokasho (Data House, in Japanese)'],
+    ['https://patents.google.com/patent/JP6282399B2/ja', '特許JP6282399B2「ロータリーディスクタンブラー錠」', 'Patent JP6282399B2, Rotary disc tumbler lock'],
+    ['https://www.npa.go.jp/safetylife/seianki26/theme_b/b_b_1_main.html', '警察庁「住まいる防犯110番」防犯性能の表示', 'National Police Agency of Japan, Security ratings for locks'],
+    ['https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf', '警察庁「指定建物錠の防犯性能の表示」に関する通達（PDF）', 'National Police Agency of Japan, Guidance on security ratings (PDF)'],
+    ['https://www.npa.go.jp/comment/result/seianki3/pckokuji.pdf', '国家公安委員会「指定建物錠の防犯性能の表示に関する基準」告示の試案（PDF）', 'National Public Safety Commission of Japan, Draft notice on security ratings (PDF)']
+  ];
+
+  function external(url, label) {
+    return '<a href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>';
+  }
+  function table(data, compare) {
+    const [caption, head, rows] = data;
+    const start = '<div class="table-wrap"><table class="card-table"><caption>' + escape(caption) + '</caption>';
+    const end = '</table></div>';
+    // Two columns keep the four questions readable on a phone.
+    if (compare) return start + rows.map(([name, ...values]) =>
+      '<tbody><tr><th colspan="2" scope="rowgroup">' + escape(name) + '</th></tr>' +
+      head.map((label, i) => '<tr><th scope="row">' + escape(label) + '</th><td>' + escape(values[i]) + '</td></tr>').join('') +
+      '</tbody>').join('') + end;
+    return start + '<thead><tr>' + head.map(cell => '<th scope="col">' + escape(cell) + '</th>').join('') + '</tr></thead>' +
+      '<tbody>' + rows.map(([label, ...cells]) =>
+        '<tr><th scope="row">' + escape(label) + '</th>' + cells.map(cell => '<td>' + escape(cell) + '</td>').join('') + '</tr>'
+      ).join('') + '</tbody>' + end;
+  }
+
+  function learning(lang) {
+    const language = lang === 'en' ? 'en' : 'ja';
+    const en = language === 'en';
+    const cardHTML = cards[language].map(function (card, i) {
+      const number = pad(i + 1);
+      const tools = number === '01' ? [others[0]] : number === '16' ? others : number === '17' ? [others[1]] : [];
+      return '<article class="card theory-card" id="theory-' + number + '" tabindex="-1">' +
+        '<h3><span class="kicker">' + number + '</span> ' + breakable(card[0]) + '</h3>' +
+        '<a class="quiz-back" id="theory-back-' + number + '" href="#panel-quiz" hidden></a>' +
+        (card[1] ? '<svg class="theory-svg" data-example="' + escape(card[1]) + '" role="img" aria-label="' + escape(card[3]) + '"></svg>' : '') +
+        card[2].flatMap(pieces).map(paragraph => '<p>' + escape(paragraph) + '</p>').join('') +
+        (card[4] ? table(card[4], number === '16') : '') +
+        (card[5] ? '<p class="small">' + escape(card[5]) + '</p>' : '') +
+        (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1]) + '</li>').join('') + '</ul>' : '') +
+        '</article>';
+    });
+    let first = 0;
+    const groupHTML = groups[language].map(function (group, i) {
+      const part = cardHTML.slice(first, first + group[2]).join('');
+      first += group[2];
+      return '<section class="theory-group" aria-labelledby="theory-group-' + (i + 1) + '">' +
+        '<h2 id="theory-group-' + (i + 1) + '">' + escape(group[0]) + '</h2>' +
+        '<p class="small">' + escape(group[1]) + '</p>' +
+        '<div class="cards-grid">' + part + '</div></section>';
+    }).join('');
+    return '<p class="guide">' + (en ? 'Explore the lock in 17 short lessons.' : '17枚のカードで錠前の仕組みを読み解きます。') + '</p>' +
+      groupHTML +
+      '<section class="card" aria-labelledby="sources-title"><h2 id="sources-title">' + (en ? 'This model and its sources' : 'この模型と参考資料') + '</h2>' +
+      '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 06 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード06では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +
+      '<p class="small">' + (en ? 'Card 12 follows the ratings on the National Police Agency website. The draft notice is included for background. The sources below are in Japanese.' : 'カード12の表示は警察庁「住まいる防犯110番」で確認できます。告示の試案は、基準ができるまでの参考資料です。') + '</p>' +
+      '<div class="reference-links">' + sources.map(source => {
+        const label = source[en ? 2 : 1];
+        return source[0] ? external(source[0], label) : '<span class="reference-book">' + escape(label) + '</span>';
+      }).join('') + '</div></section>';
+  }
+
+  root.RotaryContent = Object.freeze({ help, learning, cardCount: cards.ja.length });
 }(typeof globalThis === 'object' ? globalThis : this));

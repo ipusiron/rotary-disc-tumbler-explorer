@@ -739,5 +739,104 @@
     text(svg, 136, 239, names[kind], { 'font-size': 21, 'font-weight': 700, 'text-anchor': 'middle' });
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  const LEARNING_FIGURES = Object.freeze(['pins','parts','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
+  function renderLearning(svg, kind, lang) {
+    const c = core(), en = lang === 'en';
+    reset(svg, 340, 168, svg.getAttribute('aria-label') || kind);
+    const g = el(svg,'g',{'data-part':'lesson-' + kind});
+    const box = (x,y,w,h,fill,stroke=C.stroke,r=3) => el(g,'rect',{x,y,width:w,height:h,fill,stroke,rx:r,'stroke-width':1.6});
+    const circle = (cx,cy,r,fill,stroke=C.stroke) => el(g,'circle',{cx,cy,r,fill,stroke,'stroke-width':2});
+    const label = (x,y,ja,english,fill=C.text) => text(g,x,y,en ? english : ja,{'text-anchor':'middle','font-size':17,'font-weight':700,fill});
+    const path = (d,fill=C.plug,stroke=C.stroke) => el(g,'path',{d,fill,stroke,'stroke-width':2,'stroke-linejoin':'round'});
+    const arrow = (x,y,end) => {
+      const sign = Math.sign(end-x);
+      line(g,x,y,end,y,{stroke:C.good,'stroke-width':3});
+      path('M'+end+' '+y+'l'+(-sign*9)+' -6v12Z',C.good,C.good);
+    };
+    function disc(cx,cy,step,k) {
+      const d = c.discPose('L',step,0);
+      const at = p => [cx+k*p[0],cy-k*p[1]];
+      el(g,'polygon',{points:points(d.points.map(at)),fill:C.left,stroke:C.leftEdge,'stroke-width':2});
+      for (const h of d.holes) circle(...at(h.at),k*h.r,C.bg,C.leftEdge);
+      circle(...at(d.pivot),k*c.DISC.rod,C.rod);
+      return at(c.cutCenter('L',step,0));
+    }
+
+    if (kind === 'pins') {
+      for (const [x,dy] of [[16,16],[186,0]]) {
+        box(x,13,138,56,C.housing); box(x,69,138,57,C.plug);
+        for (let i=0;i<3;i++) {
+          const px=x+25+i*44, y=69+(i===1?dy:0);
+          box(px-10,y-36,20,36,C.left,C.leftEdge);
+          box(px-10,y,20,30,C.key,C.keyEdge);
+        }
+        line(g,x-5,69,x+143,69,{stroke:C.shear,'stroke-dasharray':'6 4'});
+      }
+      label(85,151,'境目をまたぐ','Blocked',C.blocked);
+      label(255,151,'切れ目がそろう','Aligned',C.good);
+    } else if (kind === 'parts') {
+      disc(154,84,2,7.5);
+      path('M154 28Q126 8 111 24L78 57','none',C.rod);
+      line(g,180,24,249,24); line(g,89,46,62,89);
+      label(285,30,'回転軸','Pivot');
+      label(60,112,'バネ','Spring');
+      label(266,119,'切り欠き','Cut');
+      line(g,219,122,143,149);
+    } else if (kind === 'steps') {
+      for (const [x,step] of [[88,0],[263,4]]) {
+        const pt = disc(x,65,step,6);
+        line(g,x,65,x,133,{'stroke-dasharray':'4 3',stroke:C.shear});
+        circle(...pt,7,'none',C.blocked);
+        label(x,155,'段差'+step,'Step '+step);
+      }
+    } else if (kind === 'bar' || kind === 'sides' || kind === 'clicks') {
+      box(9,36,322,98,C.plug);
+      line(g,18,62,322,62,{stroke:C.rod,'stroke-width':7});
+      c.LOCK.sides.forEach((side,i)=>{
+        const x=30+35*i, colors=sideColors(side);
+        box(x-9,44,18,58,...colors);
+        circle(x,62,3,C.rod,C.rod);
+        label(x,25,String(i+1),String(i+1));
+        if(kind==='sides')label(x,124,side==='L'?'左':'右',side,colors[1]);
+      });
+      if(kind==='bar'){
+        box(14,105,312,22,C.bar,C.barEdge);
+        label(170,122,'ロッキングバー','Locking bar','#fff');
+      } else if(kind==='clicks') arrow(309,118,24);
+      label(50,156,'入口','Entrance'); label(297,156,'奥','Back');
+    } else if (kind === 'cam') {
+      for (const [x,dy] of [[82,0],[254,-20]]) {
+        const group = el(g,'g',{transform:'translate('+x+' 75) scale(23 -23)'});
+        el(group,'path',{d:'M-3 -1H-1.12L0 -1.82L1.12 -1H3V-2.4H-3Z',fill:C.housing,stroke:C.stroke,'stroke-width':.08});
+        el(group,'polygon',{points:points(c.barSection(dy ? 1 : 0).map(([a,b])=>[a,b+11])),fill:C.bar,stroke:C.barEdge,'stroke-width':.08});
+      }
+      arrow(155,77,186);
+      label(82,155,'回す前','At rest'); label(254,155,'バーが入る','Bar rises');
+    } else if (kind === 'grooves') {
+      path('M18 16H322V96H286V73H244V96H193V41H147V96H96V73H54V96H18Z',C.left,C.leftEdge);
+      for (const [x,key] of [[75,'A'],[170,'B'],[265,'C']]) label(x,123,key+'溝',key);
+      label(75,149,'浅い','Shallow',C.blocked); label(170,149,'深い','Deep',C.good); label(265,149,'浅い','Shallow',C.blocked);
+    } else if (kind === 'edges') {
+      for (const [x,s] of [[53,-1],[170,0],[287,1]]) {
+        box(x-29,14,58,108,C.key,C.keyEdge);
+        if (s) {
+          const edge=x+29*s;
+          path('M'+edge+' 36l'+(-s*18)+' 17v28l'+(s*18)+' 17',C.bg,s<0?C.leftEdge:C.rightEdge);
+        }
+        line(g,x,19,x,117,{stroke:C.keyEdge,'stroke-dasharray':'5 4'});
+        label(x,150,s<0?'左':s?'右':'段差0',s<0?'Left':s?'Right':'Step 0');
+      }
+    } else if (kind === 'detainer') {
+      for (const [x,angle] of [[81,38],[259,0]]) {
+        const rotor=el(g,'g',{transform:'translate('+x+' 70) rotate('+angle+')'});
+        el(rotor,'path',{d:'M-13 53A55 55 0 1 1 13 53V32H-13Z',fill:C.spacer,stroke:C.stroke,'stroke-width':2});
+        el(rotor,'rect',{x:-32,y:-7,width:64,height:14,fill:C.key,stroke:C.keyEdge,'stroke-width':2});
+        box(x-10,angle?127:105,20,13,C.bar,C.barEdge);
+      }
+      arrow(151,70,189);
+      label(81,159,'ずれている','Offset'); label(259,159,'そろう','Aligned');
+    }
+  }
+
+  root.RotaryDiagrams = Object.freeze({ renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

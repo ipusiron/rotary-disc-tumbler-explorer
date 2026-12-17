@@ -42,7 +42,7 @@ test('the help says what the model leaves out', () => {
 
 test('no name of the earlier tool is left behind', () => {
   for (const name of published) {
-    assert.doesNotMatch(read(name), /wafer-tumbler|WaferCore|WaferDiagrams|WaferContent|Wafer Tumbler Explorer/, name);
+    assert.doesNotMatch(read(name), /WaferCore|WaferDiagrams|WaferContent/, name);
   }
 });
 

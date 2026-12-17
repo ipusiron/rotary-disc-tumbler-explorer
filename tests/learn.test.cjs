@@ -1,0 +1,82 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const read = name => fs.readFileSync(path.resolve(__dirname, '..', name), 'utf8');
+const context = vm.createContext({});
+vm.runInContext(read('content.js'), context);
+const T = context.RotaryContent;
+const pad = n => String(n).padStart(2, '0');
+const textOf = html => html.replace(/<wbr>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&');
+const cardsOf = html => [...html.matchAll(/<article class="card theory-card" id="theory-(\d\d)"[\s\S]*?<\/article>/g)];
+
+const figures = ['pins', 'parts', 'bar', 'steps', 'sides', 'cam', '', '', 'grooves', 'clicks', '', '', 'edges', '', '', '', 'detainer'];
+for (const lang of ['ja', 'en']) {
+  const html = T.learning(lang);
+  const cards = cardsOf(html);
+  test('Learn has the same seventeen illustrated lessons in four sections: ' + lang, () => {
+    assert.equal(T.cardCount, 17);
+    assert.equal(cards.length, T.cardCount);
+    const groups = [...html.matchAll(/<section class="theory-group" aria-labelledby="theory-group-\d"[\s\S]*?<\/section>/g)];
+    assert.deepEqual(groups.map(group => cardsOf(group[0]).length), [6, 6, 4, 1]);
+    cards.forEach(([body, number], i) => {
+      assert.equal(number, pad(i + 1));
+      assert.match(body, new RegExp('id="theory-back-' + number + '" href="#panel-quiz" hidden'));
+      if (figures[i]) {
+        assert.match(body, /<svg class="theory-svg" data-example="[a-z]+" role="img" aria-label="[^"]+"><\/svg>/);
+        assert.ok(body.includes('data-example="' + figures[i] + '"'));
+      } else {
+        assert.match(body, /<table class="card-table"><caption>[^<]+<\/caption>/);
+        assert.match(body, /<th scope="row">/);
+      }
+    });
+    const comparison = cards[15][0];
+    assert.equal((comparison.match(/scope="rowgroup"/g) || []).length, 4);
+    assert.equal((comparison.match(/scope="row"/g) || []).length, 16);
+  });
+
+  test('Learn links to each companion and all four public sources safely: ' + lang, () => {
+    const links = [...html.matchAll(/<a href="(https?:[^"]+)"([^>]*)>/g)];
+    assert.equal(links.length, 10);
+    for (const [, url, attrs] of links) {
+      assert.match(url, /^https:\/\/(ipusiron\.github\.io|www\.npa\.go\.jp|patents\.google\.com)\//);
+      assert.match(attrs, /target="_blank" rel="noopener noreferrer"/);
+    }
+    assert.match(cards[0][0], /pin-tumbler-explorer\//);
+    assert.match(cards[16][0], /disc-detainer-explorer\//);
+    for (const id of ['pin-tumbler', 'disc-detainer', 'wafer-tumbler', 'master-keying']) {
+      assert.ok(cards[15][0].includes('https://ipusiron.github.io/' + id + '-explorer/'));
+    }
+    for (const part of ['JP6282399B2/ja', 'b_b_1_main.html', 'tokkaihoubouhanseinouhyouji.pdf', 'pckokuji.pdf']) assert.ok(html.includes(part));
+    assert.match(html, /IPUSIRON/);
+    assert.match(html, lang === 'en' ? /Draft notice/ : /告示の試案/);
+  });
+
+  test('Learn reflects the groove pattern and the model counts: ' + lang, () => {
+    const C = require('../core.js');
+    const rows = [...cards[6][0].matchAll(/<tr><th scope="row">[^<]+<\/th>(.*?)<\/tr>/g)];
+    assert.equal(rows.length, 3);
+    for (const step of [0, 1, 2, 3, 4]) {
+      const row = rows[step < 2 ? 0 : step < 4 ? 1 : 2];
+      const cells = [...row[1].matchAll(/<td>([^<]+)<\/td>/g)].map(cell => cell[1]);
+      const values = C.grooves(step);
+      assert.deepEqual(cells, ['A', 'B', 'C'].map(key => values[key] ? (lang === 'en' ? 'Yes' : 'あり') : (lang === 'en' ? 'No' : 'なし')));
+    }
+    for (const k of [5, 9]) assert.ok(cards[13][0].includes((k ** C.COUNT).toLocaleString('en-US')));
+    assert.match(cards[13][0], lang === 'en' ? /about 150 million/ : /約1億5千万通り/);
+    assert.match(cards[13][0], lang === 'en' ? /unpublished/ : /公表されていません/);
+  });
+}
+
+test('Learn explains the test ratings, ordinary terms and limits of the model', () => {
+  const ja = textOf(T.learning('ja')), en = textOf(T.learning('en'));
+  for (const term of ['シアライン', '閂（かんぬき）', 'ハの字', 'コイルバネ', '仕切板', '半切り欠き', '破錠（はじょう）', '超硬板',
+    '耐かぎ穴壊し性能', '5分未満', '5分以上', '10分以上', '耐ピッキング性能は別', '動く方向', '内筒を止める部品']) assert.ok(ja.includes(term), term);
+  assert.match(ja, /9枚とバー1本[\s\S]*上下に2本/);
+  assert.match(ja, /3枚がB溝/);
+  assert.match(en, /three discs line up at B/);
+  assert.doesNotMatch(en, /[ぁ-んァ-ヶ一-龠]|colour|centre|behaviour|organis|recognis|metre\b|grey\b/i);
+  assert.doesNotMatch(ja, /[ぁ-んァ-ヶー一-龠々（）、。] [A-Za-z0-9]|[A-Za-z0-9] [ぁ-んァ-ヶー一-龠々（）、。]/);
+});
