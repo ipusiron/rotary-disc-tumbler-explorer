@@ -75,8 +75,12 @@
   // The flat key seen end-on: KEY.half each side of the middle where uncut,
   // one step of depth takes an edge KEY.step in, and it is 2 x KEY.thick
   // thick. It lies flat (the thickness is up and down), and its left edge
-  // pushes the left discs, its right edge the right discs.
-  const KEY = Object.freeze({ half: 4.4, step: .48, thick: .75 });
+  // pushes the left discs, its right edge the right discs. The step is the
+  // one that keeps the edge at the face of the disc at the height of the key
+  // for every depth (within 0.05): the face tilts and sinks as the disc
+  // turns, so the step is a little less than the sideways travel of the
+  // middle of the face.
+  const KEY = Object.freeze({ half: 4.4, step: .42, thick: .75 });
   function keyEdge(depth) {
     if (!Number.isFinite(depth) || depth < 0 || depth > REST) throw new RangeError('The depth must be a number from 0 to ' + REST + '.');
     return KEY.half - KEY.step * depth;

@@ -383,14 +383,13 @@ test('the edge of the key meets the face the disc reads, and the swing from the 
       assert.equal(crossed, d <= 2 ? 'push' : 'inner', side + ' ' + d);
       const edge = C.keyEdgeX(side, d);
       assert.ok(Math.sign(edge) === -s && Math.sign(x) === -s);
-      // The key never reaches into the disc: its edge is at the face (depth 0) or a little short of
-      // it, since the face tilts as the disc turns and the step of the key (KEY.step) follows the
-      // middle of the face, which sinks below the key as the disc turns: 0.08, 0.17, 0.23, and 0.24
-      // short of the outline at the height of the key for depths 1 to 4.
+      // The key never reaches into the disc, and its edge stays at the face at the height of the
+      // key for every depth: at most 0.05 short of the outline (the face tilts and sinks as the
+      // disc turns, which is why the step of the key is a little less than the sideways travel of
+      // the middle of the face).
       const gap = Math.abs(x) - Math.abs(edge);
-      assert.ok(gap >= -.05 && gap <= .25, side + ' ' + d + ' ' + gap);
-      assert.ok(Math.abs(gap - [.02, .083, .165, .23, .244][d]) < .005, side + ' ' + d + ' ' + gap);
-      if (d === 0) assert.ok(Math.abs(gap) < .05);
+      assert.ok(gap >= -.05 && gap <= .06, side + ' ' + d + ' ' + gap);
+      assert.ok(Math.abs(gap - [.02, .023, .045, .05, .004][d]) < .005, side + ' ' + d + ' ' + gap);
     }
     assert.equal(C.keyEdgeX(side, C.REST), null);
     assert.throws(() => C.swingAngle(side, 5), RangeError);
@@ -398,7 +397,7 @@ test('the edge of the key meets the face the disc reads, and the swing from the 
     assert.throws(() => C.poseAngle(side, 6), RangeError);
   }
   assert.equal(C.keyEdge(0), C.KEY.half);
-  assert.ok(near(C.keyEdge(4), 2.48));
+  assert.ok(near(C.keyEdge(4), 2.72));
   // With no key the back of a left disc reaches about x = -2 at the height of the key.
   const rest = C.discPose('L', 0, C.REST), i = rest.parts.indexOf('push');
   assert.ok(Math.abs((rest.points[i][0] + rest.points[(i + 1) % rest.points.length][0]) / 2 + 2.04) < .02);
