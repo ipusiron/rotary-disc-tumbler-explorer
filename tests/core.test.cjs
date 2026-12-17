@@ -20,7 +20,7 @@ test('the lock and the three keys have the values of the model', () => {
     assert.deepEqual(C.KEYS[name].right, C.KEYS.B.right);
   }
   assert.equal(C.REST, 5);
-  assert.equal(C.DEGREES_PER_STEP, 8);
+  assert.equal(C.DEGREES_PER_STEP, 3);
   assert.equal(C.TURN, 90);
 });
 
@@ -53,7 +53,7 @@ test('key A: only disc 5 is off by +1 (bitting too low); it turns only without t
   // Without dummy grooves (Open with a key) nothing is under the bar; with them, A is.
   assert.equal(m.discs[4].under, null);
   assert.equal(C.sample(C.KEYS.A, 1, { dummy: true }).discs[4].under, 'A');
-  assert.equal(m.discs[4].angle, 8);
+  assert.equal(m.discs[4].angle, 3);
 });
 
 test('key C: only disc 5 is off by -1 (bitting too high); it turns only without the bar', () => {
@@ -65,7 +65,7 @@ test('key C: only disc 5 is off by -1 (bitting too high); it turns only without 
   assert.equal(m.discs[4].miss, 'high');
   assert.equal(m.discs[4].under, null);
   assert.equal(C.sample(C.KEYS.C, 1, { dummy: true }).discs[4].under, 'C');
-  assert.equal(m.discs[4].angle, -8);
+  assert.equal(m.discs[4].angle, -3);
 });
 
 test('a step-0 disc moved to the other side still lines up with key B (both edges are uncut there)', () => {
@@ -106,10 +106,15 @@ test('grooves: A for steps 0 to 3, C for steps 2 to 4, B always', () => {
   assert.equal(C.sample(key, 1, { dummy: true }).discs[2].under, null);
 });
 
-test('the swing angle is offset x 8 degrees, the other way for right-hand discs', () => {
+test('the angle of a disc is offset x 3 degrees about its pivot, the other way for right-hand discs, and its pose is depth x 3', () => {
   for (const p of [0, 0.3, 0.71, 1]) {
     for (const d of C.sample(C.KEYS.A, p).discs) {
-      assert.ok(Math.abs(d.angle - d.offset * 8 * (d.side === 'L' ? 1 : -1)) < 1e-9);
+      const s = d.side === 'L' ? 1 : -1;
+      assert.ok(Math.abs(d.angle - d.offset * 3 * s) < 1e-9);
+      assert.ok(Math.abs(d.pose - d.depth * 3 * s) < 1e-9);
+      // The angle is the pose less the pose in which the cut is lined up.
+      assert.ok(Math.abs(d.angle - (d.pose - C.poseAngle(d.side, d.step))) < 1e-9);
+      assert.ok(Math.abs(d.pose - C.poseAngle(d.side, d.depth)) < 1e-9);
     }
   }
 });
@@ -210,12 +215,14 @@ test('a key that does not fit stops the plug where the bar meets a rim; it never
     assert.deepEqual(stop.discs, [5]);
     assert.ok(Math.abs(stop.travel - C.BAR_GAP) < 1e-12);
     const at = C.barCenter(stop.angle);
-    assert.ok(Math.abs(at.bottom - C.DISC_RADIUS) < 1e-9, 'the bar rests on the rim');
-    // With dummy grooves (for later), disc 5 has one under the bar and the bar goes in that far.
+    assert.ok(Math.abs(at.inner - C.DISC_BOTTOM) < 1e-9, 'the inner face of the bar rests on the lower edge of the disc');
+    // The plug stops at 20 x 0.33 / 0.95 degrees.
+    assert.ok(Math.abs(stop.angle - C.BAR_WEDGE * C.BAR_GAP / C.BAR_TRAVEL) < 1e-9 && Math.abs(stop.angle - 6.947) < .01);
+    // With dummy grooves (for later), disc 5 has one over the bar and the bar goes in that far.
     const dummy = C.stopAngle(C.sample(C.KEYS[name], 1, { dummy: true }));
     assert.ok(Math.abs(dummy.travel - (C.BAR_GAP + C.DUMMY_DEPTH)) < 1e-12);
     assert.ok(dummy.travel < C.BAR_TRAVEL && dummy.angle > stop.angle);
-    assert.ok(at.bottom > C.DISC_RADIUS - C.CUT_DEPTH + 1e-9, 'the bar is not in the cut');
+    assert.ok(at.inner > C.DISC_BOTTOM - C.CUT_DEPTH + 1e-9, 'the bar is not in the cut');
     // Its tip is still in the groove of the housing, so the plug cannot turn on.
     assert.ok(at.radius + C.BAR_SIZE / 2 > C.PLUG_RADIUS);
     // The springs are shorter while the bar is pressed in, and as long again at 0.
@@ -230,8 +237,169 @@ test('a key that does not fit stops the plug where the bar meets a rim; it never
   // Nothing to stop: the right key, or no bar.
   assert.equal(C.stopAngle(C.sample(C.KEYS.B, 1)), null);
   assert.equal(C.stopAngle(C.sample(C.KEYS.A, 1, { bar: false })), null);
-  // Once in the cuts, the tip of the bar is inside the shear line.
+  // Once in the cuts, the tip of the bar is inside the shear line; at rest it is across it.
   assert.ok(C.barCenter(C.BAR_WEDGE).radius + C.BAR_SIZE / 2 <= C.PLUG_RADIUS);
+  assert.ok(Math.abs(C.barCenter(C.BAR_WEDGE).radius + C.BAR_SIZE / 2 - 11.85) < 1e-9);
+  assert.ok(Math.abs(C.barCenter(0).radius + C.BAR_SIZE / 2 - 12.8) < 1e-9);
+});
+
+// ---- The shape of the disc and the bar (the structure of the real parts,
+// in the values of the teaching model).
+const DEG = Math.PI / 180;
+const area = pts => pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+// Points along every side of a polygon, 20 to a side.
+const alongSides = pts => pts.flatMap((a, i) => { const b = pts[(i + 1) % pts.length]; return Array.from({ length: 20 }, (_, k) => [a[0] + (b[0] - a[0]) * k / 20, a[1] + (b[1] - a[1]) * k / 20]); });
+const near = (a, b, tol) => Math.abs(a - b) < (tol === undefined ? 1e-9 : tol);
+
+test('the bar: its sizes fit the cut and the shear line, and the section is a counterclockwise polygon', () => {
+  assert.ok(C.BAR_GAP < C.BAR_TRAVEL && C.BAR_TRAVEL <= C.BAR_GAP + C.CUT_DEPTH);
+  assert.ok(C.BAR_NECK_HALF < C.CUT_HALF, 'the neck goes into the cut');
+  assert.ok(C.BAR_NECK >= C.BAR_TRAVEL - C.BAR_GAP, 'the neck is taller than the part that goes in');
+  assert.equal(C.BAR_BODY + C.BAR_TIP, C.BAR_SIZE);
+  assert.ok(near(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE / 2, C.BAR_REST_CENTER));
+  assert.ok(C.BAR_GAP + C.DUMMY_DEPTH < C.BAR_TRAVEL, 'a dummy groove never lets the bar all the way in');
+  assert.ok(C.SPRING_SEAT < C.DISC_BOTTOM + C.BAR_GAP, 'the springs sit between the seat and the inner face of the bar');
+  assert.ok(C.BAR_HALF < C.SLOT_HALF, 'the bar fits the slot of the plug');
+  for (const drop of [0, .5, 1]) {
+    const section = C.barSection(drop);
+    assert.equal(section.length, 9);
+    assert.ok(area(section) > 0, 'counterclockwise');
+    const ys = section.map(p => p[1]), xs = section.map(p => p[0]);
+    // The inner face BAR_GAP over the lower edges of the discs at rest, rising by BAR_TRAVEL.
+    assert.ok(near(Math.max(...ys), -(C.DISC_BOTTOM + C.BAR_GAP) + drop * C.BAR_TRAVEL));
+    assert.ok(near(Math.min(...ys), -(C.DISC_BOTTOM + C.BAR_GAP + C.BAR_SIZE) + drop * C.BAR_TRAVEL));
+    assert.ok(near(Math.max(...xs), C.BAR_HALF) && near(Math.min(...xs), -C.BAR_HALF));
+    // The neck is the only part above the shoulders.
+    const neckTop = -(C.DISC_BOTTOM + C.BAR_GAP) + drop * C.BAR_TRAVEL;
+    for (const p of section) if (p[1] > neckTop - C.BAR_NECK + 1e-9) assert.ok(Math.abs(p[0]) <= C.BAR_NECK_HALF + 1e-9);
+  }
+  // At rest the tip is across the shear line; pressed in it is inside.
+  assert.ok(Math.min(...C.barSection(0).map(p => p[1])) < -C.PLUG_RADIUS);
+  assert.ok(Math.min(...C.barSection(1).map(p => p[1])) > -C.PLUG_RADIUS);
+  assert.throws(() => C.barSection(1.5), RangeError);
+});
+
+test('the cut of each disc comes straight over the bar at depth == step, and moves about the pivot by 3 degrees a step', () => {
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+    for (let step = 0; step <= 4; step += 1) for (let depth = 0; depth <= 4; depth += 1) {
+      const c = C.cutCenter(side, step, depth), turn = (depth - step) * 3 * s;
+      // Always at the same distance from the pivot (REACH).
+      assert.ok(near(Math.hypot(c[0] - C.pivotOf(side)[0], c[1] - C.pivotOf(side)[1]), C.DISC.reach, 1e-3));
+      if (depth === step) { assert.ok(Math.abs(c[0]) < .05 && Math.abs(c[1] + C.DISC_BOTTOM) < .05); continue; }
+      // How far it has moved from straight over the bar: a chord about the pivot.
+      assert.ok(near(Math.hypot(c[0], c[1] + C.DISC_BOTTOM), 2 * C.DISC.reach * Math.sin(Math.abs(turn) * DEG / 2), 1e-3));
+      // Sideways by about REACH x sin(turn): 0.885 a step near the bar, a little less than the chord further away,
+      // because the pivot sits to one side (x 3.4) of the bar.
+      assert.ok(Math.sign(c[0]) === Math.sign(turn), side + ' ' + step + ' ' + depth);
+      assert.ok(Math.abs(c[0] - C.DISC.reach * Math.sin(turn * DEG)) < .15, side + ' ' + step + ' ' + depth + ' ' + c[0]);
+      if (Math.abs(depth - step) === 1) assert.ok(Math.abs(Math.abs(c[0]) - .885) < .01);
+    }
+    // The cut in the outline: three sides named cut, CUT_WIDTH apart, CUT_DEPTH above the lower edge in the lined-up pose.
+    for (let step = 0; step <= 4; step += 1) {
+      const pose = C.discPose(side, step, step), i = pose.parts.indexOf('cut');
+      assert.deepEqual(pose.parts.slice(i, i + 3), ['cut', 'cut', 'cut']);
+      const p = pose.points.slice(i, i + 4);
+      const xs = p.map(q => q[0]).sort((a, b) => a - b);
+      assert.ok(near(xs[0], -C.CUT_HALF, 1e-3) && near(xs[3], C.CUT_HALF, 1e-3));
+      assert.ok(near(p[1][1], -(C.DISC_BOTTOM - C.CUT_DEPTH), 1e-3) && near(p[2][1], -(C.DISC_BOTTOM - C.CUT_DEPTH), 1e-3));
+      assert.ok(p[0][1] < p[1][1] && p[3][1] < p[2][1], 'the notch opens downward');
+      // Its middle is where cutCenter says.
+      const c = C.cutCenter(side, step, step);
+      assert.ok(near((p[1][0] + p[2][0]) / 2, c[0], 1e-3));
+    }
+  }
+});
+
+test('in every pose from 0 to 15 degrees the disc stays inside the plug, clear of the backup pin, and over the face of the bar', () => {
+  let maxRadius = 0, pinRoom = Infinity, lowest = Infinity;
+  for (const side of ['L', 'R']) for (let step = 0; step <= 4; step += 1) for (let depth = 0; depth <= C.REST; depth += .5) {
+    const pose = C.discPose(side, step, depth);
+    assert.ok(area(pose.points) > 0, 'counterclockwise');
+    for (const p of alongSides(pose.points)) {
+      maxRadius = Math.max(maxRadius, Math.hypot(p[0], p[1]));
+      pinRoom = Math.min(pinRoom, Math.hypot(p[0] - C.DISC.pin.at[0], p[1] - C.DISC.pin.at[1]) - C.DISC.pin.r);
+      if (Math.abs(p[0]) <= C.BAR_NECK_HALF) lowest = Math.min(lowest, p[1]);
+    }
+    for (const h of pose.holes) assert.ok(Math.hypot(h.at[0], h.at[1]) + h.r < C.PLUG_RADIUS - .5);
+  }
+  assert.ok(maxRadius <= C.PLUG_RADIUS, 'inside the wall of the plug: ' + maxRadius);
+  assert.ok(Math.abs(maxRadius - 11.79) < .01, maxRadius);
+  assert.ok(pinRoom > .5 && Math.abs(pinRoom - .815) < .01, 'clear of the backup pin: ' + pinRoom);
+  // The lowest point of the arm over the neck of the bar stays above the inner face of the bar.
+  assert.ok(lowest >= -(C.DISC_BOTTOM + C.BAR_GAP) + .1, 'over the face of the bar: ' + lowest);
+  assert.ok(lowest >= -8.77 && lowest <= -8.57, lowest);
+});
+
+test('a right disc is the mirror image of the left one, and the outline keeps its parts', () => {
+  for (let step = 0; step <= 4; step += 1) {
+    const l = C.discShape('L', step), r = C.discShape('R', step);
+    assert.equal(l.points.length, r.points.length);
+    assert.equal(l.points.length, l.parts.length);
+    assert.deepEqual(r.points.map(p => [-p[0] + 0, p[1]].join()).sort(), l.points.map(p => p.join()).sort());
+    assert.deepEqual([...r.parts].sort(), [...l.parts].sort());
+    assert.deepEqual([...new Set(l.parts)].sort(), ['arm', 'back', 'cut', 'head', 'inner', 'mouth', 'push', 'relief']);
+    assert.ok(area(l.points) > 0 && area(r.points) > 0);
+    // The two holes in the head: the pivot rod and the root of the tumbler spring.
+    assert.deepEqual(l.holes.map(h => h.part), ['head', 'spring']);
+    assert.deepEqual(l.holes[0].at, [3.4, 8.16]);
+    assert.deepEqual(r.holes[0].at, [-3.4, 8.16]);
+    assert.deepEqual(r.holes[1].at, [-l.holes[1].at[0], l.holes[1].at[1]]);
+    assert.deepEqual(C.pivotOf('R'), [-3.4, 8.16]);
+    // The face the key pushes: one upright side at x = -4.42 for a left disc, +4.42 for a right one.
+    const i = l.parts.indexOf('push'), a = l.points[i], b = l.points[(i + 1) % l.points.length];
+    assert.ok(near(a[0], -4.42) && near(b[0], -4.42) && a[1] < b[1]);
+    const j = r.parts.indexOf('push');
+    assert.ok(near(r.points[j][0], 4.42) && near(r.points[(j + 1) % r.points.length][0], 4.42));
+    // Open to the side: at the height of the key nothing of a left disc lies to the right of its push face.
+    for (const p of l.points) if (Math.abs(p[1]) < 1) assert.ok(p[0] < -4 || p[0] > 6, 'the mouth is open at ' + p);
+  }
+  assert.throws(() => C.discShape('X', 1), RangeError);
+  assert.throws(() => C.discShape('L', 5), RangeError);
+  assert.throws(() => C.cutCenter('L', 1, 6), RangeError);
+});
+
+test('the edge of the key meets the face the disc reads, and the swing from the far end is (depth - 5) x 3 degrees', () => {
+  for (const side of ['L', 'R']) {
+    const s = side === 'L' ? 1 : -1;
+    assert.deepEqual([0, 1, 2, 3, 4].map(d => C.swingAngle(side, d)), [-15, -12, -9, -6, -3].map(v => v * s + 0));
+    assert.deepEqual([0, 1, 2, 3, 4, 5].map(d => C.poseAngle(side, d)), [0, 3, 6, 9, 12, 15].map(v => v * s + 0));
+    for (let d = 0; d <= 4; d += 1) {
+      assert.ok(near(C.swingAngle(side, d), C.poseAngle(side, d) - C.poseAngle(side, C.REST)));
+      // Where the face the key pushes crosses the height of the key, in the pose of this depth.
+      const pose = C.discPose(side, 0, d), i = pose.parts.indexOf('push'), a = pose.points[i], b = pose.points[(i + 1) % pose.points.length];
+      const x = a[0] + (b[0] - a[0]) * (0 - a[1]) / (b[1] - a[1]);
+      const edge = C.keyEdgeX(side, d);
+      assert.ok(Math.sign(edge) === -s && Math.sign(x) === -s);
+      // The key never reaches into the disc: its edge is at the face (depth 0) or a little short of
+      // it, since the face tilts as the disc turns and the step of the key follows the middle of
+      // the face (0.08 to 0.38 short at the height of the key for depths 1 to 4).
+      const gap = Math.abs(x) - Math.abs(edge);
+      assert.ok(gap >= -.05 && gap <= .4, side + ' ' + d + ' ' + gap);
+      if (d === 0) assert.ok(Math.abs(gap) < .05);
+    }
+    assert.equal(C.keyEdgeX(side, C.REST), null);
+    assert.throws(() => C.swingAngle(side, 5), RangeError);
+    assert.throws(() => C.swingAngle(side, 1.5), RangeError);
+    assert.throws(() => C.poseAngle(side, 6), RangeError);
+  }
+  assert.equal(C.keyEdge(0), C.KEY.half);
+  assert.ok(near(C.keyEdge(4), 2.48));
+  // With no key the back of a left disc reaches about x = -2 at the height of the key.
+  const rest = C.discPose('L', 0, C.REST), i = rest.parts.indexOf('push');
+  assert.ok(Math.abs((rest.points[i][0] + rest.points[(i + 1) % rest.points.length][0]) / 2 + 2.04) < .02);
+});
+
+test('with keys A, B, and C at every position, poses stay within 0 to 15 degrees and lined-up cuts are over the bar', () => {
+  for (const name of ['A', 'B', 'C']) for (const p of steps) {
+    for (const d of C.sample(C.KEYS[name], p).discs) {
+      assert.ok(Math.abs(d.pose) >= 0 && Math.abs(d.pose) <= 15 + 1e-9);
+      if (d.aligned) {
+        const c = C.cutCenter(d.side, d.step, d.depth);
+        assert.ok(Math.abs(c[0]) < 1e-6 && near(c[1], -C.DISC_BOTTOM, 1e-6));
+      }
+    }
+  }
 });
 
 test('Open with a key uses discs without dummy grooves; the option keeps them for later', () => {
