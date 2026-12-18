@@ -87,32 +87,151 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: 0, phase: 0, view: 'stack', revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, view: 'stack', revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
-  const forceKinds = [['0','強制回転','Twist'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
+  const forceKinds = [['0','強制回転具','Turning tool'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
   const forceViews = [['stack','真横から','Side'],['front','正面から','Front']];
   const forcePhases = [['0','',''],['1','',''],['2','','']];
   function toolGroup(group, title, choices) {
     return `<div class="view-switch" id="${group}" role="radiogroup" aria-label="${title}">${choices.map(([id,ja,en]) =>
       `<button type="button" id="${group}-${id}" role="radio" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div>`;
   }
+  const specimenKeys=['twist','saw','drill'];
+  const specimenCanvas = (id, label) => `<div class="specimen">
+    <canvas id="${id}" width="760" height="412" tabindex="0" role="button" aria-label="${label}" aria-describedby="${id==='force-canvas'?id:'pick-canvas'}-guide" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"></canvas>
+    <span class="specimen-label" aria-hidden="true">3D</span>
+    <span class="specimen-angle" id="${id}-angle" aria-hidden="true"></span>
+  </div>`;
+  const specimenGuide = id => `<p id="${id}-guide" class="small model-guide">${U('3Dの図はドラッグか矢印キーで回せます。クリックやタップで角度を切り替え、Homeキーで元に戻せます。','Drag a 3D view or use the arrow keys to rotate it. Click or tap to cycle views. Home resets the view.')}</p>`;
+  const specimenAngles = {pick:[24,18],wrench:[24,18],twist:[32,21],saw:[46,23],drill:[46,23]};
+  const studies = new WeakMap();
+  function showSpecimen(id,kind) {
+    const canvas=$(id);
+    if(canvas.nodeName!=='CANVAS')return;
+    let view=studies.get(canvas);
+    if(!view){
+      view={kind:null,yaw:0,pitch:0,pointer:null,frame:0};
+      studies.set(canvas,view);
+      const wrap=deg=>((deg+180)%360+360)%360-180;
+      function paint(){
+        view.frame=0;
+        globalThis.RotaryToolViews.draw(canvas,view.kind,view.yaw,view.pitch);
+        const yaw=Math.round(view.yaw), pitch=Math.round(view.pitch);
+        canvas.dataset.kind=view.kind;
+        canvas.dataset.yaw=yaw;
+        canvas.dataset.pitch=pitch;
+        const ang=yaw+'° / '+pitch+'°';
+        setText(id+'-angle',ang);
+        canvas.setAttribute('aria-description',U('左右 '+yaw+'度、上下 '+pitch+'度','Yaw '+yaw+' degrees, pitch '+pitch+' degrees'));
+      }
+      function move(yaw,pitch){
+        view.yaw=wrap(yaw);
+        view.pitch=clamp(pitch,-90,90);
+        if(!view.frame)view.frame=requestAnimationFrame(paint);
+      }
+      function cycle(){
+        const [yaw,pitch]=specimenAngles[view.kind];
+        if(view.yaw===yaw && view.pitch===pitch)move(0,0);
+        else if(!view.yaw && !view.pitch)move(90,view.kind==='saw'?-5:0);
+        else move(yaw,pitch);
+      }
+      function end(){
+        const point=view.pointer;
+        view.pointer=null;
+        if(point && canvas.hasPointerCapture(point.id))canvas.releasePointerCapture(point.id);
+        canvas.classList.remove('turning');
+      }
+      canvas.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary || e.button!==0 || view.pointer)return;
+        view.suppressClick=false;
+        view.pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw:view.yaw,pitch:view.pitch,moved:false};
+        canvas.setPointerCapture(e.pointerId);
+        canvas.classList.add('turning');
+      });
+      function drag(e){
+        const start=view.pointer;
+        if(!start||e.pointerId!==start.id)return;
+        const dx=e.clientX-start.x,dy=e.clientY-start.y;
+        if(!start.moved && Math.hypot(dx,dy)<4)return;
+        start.moved=true;
+        const scale=270/Math.max(220,canvas.clientWidth);
+        move(start.yaw+dx*scale,start.pitch-dy*scale);
+      }
+      canvas.addEventListener('pointermove',drag);
+      canvas.addEventListener('pointerup',e=>{
+        if(view.pointer?.id!==e.pointerId)return;
+        drag(e);
+        view.suppressClick=view.pointer.moved;
+        end();
+      });
+      for (const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>{
+        if(e.pointerId===view.pointer?.id)end();
+      });
+      canvas.addEventListener('click',e=>{
+        if(!view.suppressClick || !e.detail)cycle();
+        view.suppressClick=false;
+      });
+      canvas.addEventListener('keydown',e=>{
+        if(e.ctrlKey||e.metaKey||e.altKey)return;
+        const step=e.shiftKey?30:10;
+        switch(e.key){
+          case 'ArrowLeft':move(view.yaw-step,view.pitch);break;
+          case 'ArrowRight':move(view.yaw+step,view.pitch);break;
+          case 'ArrowUp':move(view.yaw,view.pitch+step);break;
+          case 'ArrowDown':move(view.yaw,view.pitch-step);break;
+          case 'Home':case 'Escape':end();move(...specimenAngles[view.kind]);break;
+          case ' ':case 'Enter':if(!e.repeat)cycle();break;
+          default:return;
+        }
+        e.preventDefault();
+      });
+      view.select=next=>{
+        end();
+        if(view.frame)cancelAnimationFrame(view.frame);
+        view.suppressClick=false;
+        view.kind=next;
+        [view.yaw,view.pitch]=specimenAngles[next];
+        paint();
+      };
+    }
+    if(view.kind!==kind)view.select(kind);
+  }
+
   function toolPanel() {
     return `<div class="card flow">
       <div class="tool-row tool-options">${toolGroup('tool-kind',U('道具','Tool'),toolKinds)}
-        ${toolGroup('force-kind',U('破錠の道具','Forced entry tool'),forceKinds)}
       </div>
+      <section id="force-choice" class="kit-lesson" aria-labelledby="force-heading" hidden>
+        <h2 id="force-heading"><span>1</span>${U('道具を選んで立体で見よう','Choose a tool to explore in 3D')}</h2>
+        <p class="guide">${U('錠前を壊して開けることを破錠（はじょう）といいます。道具を1つ選ぶと、下に立体図と解説が出ます。','Forced entry damages the lock. Choose one of the three tools to reveal its 3D view and the explanation below.')}</p>
+        <div id="force-kind" role="radiogroup" aria-labelledby="force-heading">
+          ${forceKinds.map(([id,ja,en],i)=>`<button type="button" role="radio" id="force-kind-${id}" aria-checked="false" aria-controls="force-observe force-panel" tabindex="${i?-1:0}">
+            <span aria-hidden="true">${svg('force-thumb-'+id)}</span><span class="choice-name">${U(ja,en)}</span>
+          </button>`).join('')}
+        </div>
+        <div id="force-observe" hidden>
+          ${specimenCanvas('force-canvas',U('選んだ道具を回す','Rotate selected tool'))}
+          <div class="specimen-info"><h3 id="force-name"></h3>
+            <p id="force-feature"></p>${specimenGuide('force-canvas')}
+          </div>
+        </div>
+      </section>
       <div id="pick-lesson">
         <section class="kit-lesson" aria-labelledby="kit-heading">
           <h2 id="kit-heading"><span>1</span>${U('2本の道具を見比べよう','Meet the two tools')}</h2>
+          ${specimenGuide('pick-canvas')}
           <div class="kit-views">
-            <div class="kit-tools">
-              ${svg('pick-kit')}
-              <dl>
-                <div><dt>${U('フックピック','Hook pick')}</dt><dd>${U('先が曲がった道具です。選んだディスクを1枚ずつ動かします。','The curved tip moves one disc at a time.')}</dd></div>
-                <div><dt>${U('テンションレンチ','Tension wrench')}</dt><dd>${U('先が二股に分かれた道具です。内筒に回す力をかけます。','The forked end applies a turning force to the plug.')}</dd></div>
-              </dl>
-            </div>
+            <figure class="pick-specimen">
+              <figcaption>${U('フックピック','Hook pick')}</figcaption>
+              ${specimenCanvas('pick-canvas',U('フックピックを回す','Rotate hook pick'))}
+              <p>${U('曲がった先で、選んだディスクを1枚ずつ動かします。','The curved tip moves one disc at a time.')}</p>
+            </figure>
+            <figure class="pick-specimen">
+              <figcaption>${U('テンションレンチ','Tension wrench')}</figcaption>
+              ${specimenCanvas('wrench-canvas',U('テンションレンチを回す','Rotate tension wrench'))}
+              <p>${U('先が二股に分かれています。内筒に回す力をかけます。','The forked end applies a turning force to the plug.')}</p>
+            </figure>
             <figure class="keyway-study">
               <figcaption>${U('鍵穴を正面から見る','The keyway from the front')}</figcaption>
               ${svg('tool-face')}
@@ -172,47 +291,62 @@
         </div>
       </div>
       <div id="force-panel" hidden>
-        <p class="guide">${U('錠前の一部を壊して開けることを破錠といいます。道具を選び、損傷前の図と比べましょう。','Forced entry damages the lock. Choose a tool and compare each example with the intact lock.')}</p>
-        <div class="tool-work">
-          <div class="tool-machine">
-            <div class="tool-row" id="force-controls">
-              <strong id="force-caption"></strong>
-              ${toolGroup('force-view',U('見る方向','View'),forceViews)}
+        <section class="kit-lesson" aria-labelledby="force-question">
+          <h2 id="force-question"><span>2</span><b id="force-point"></b></h2>
+          <p id="force-concept"></p>
+          <p id="force-note" class="kit-result"></p>
+        </section>
+        <section class="kit-lesson" aria-labelledby="damage-heading">
+          <h2 id="damage-heading"><span>3</span>${U('損傷前と見比べよう','Compare the damage with the intact lock')}</h2>
+          <div class="tool-work">
+            <div class="tool-machine">
+              <div class="tool-row" id="force-controls">
+                <strong id="force-caption"></strong>
+                ${toolGroup('force-view',U('見る方向','View'),forceViews)}
+              </div>
+              <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
+              ${toolGroup('force-phase',U('損傷の比較','Compare damage'),forcePhases)}
             </div>
-            <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
-            ${toolGroup('force-phase',U('損傷の比較','Compare damage'),forcePhases)}
+            <div class="status tool-status" aria-live="polite" aria-atomic="true">
+              <strong id="force-title"></strong><p id="force-body"></p>
+              <p><span class="aha-label">${U('なるほど','Why')}</span><span id="force-aha"></span></p>
+            </div>
           </div>
-          <div class="status tool-status" aria-live="polite" aria-atomic="true">
-            <strong id="force-title"></strong><p id="force-body"></p>
-            <p><span class="aha-label">${U('なるほど','Why')}</span><span id="force-aha"></span></p>
-          </div>
-          <aside class="tool-guide">
-            <h2 id="force-name"></h2>
-            ${svg('force-figure')}
-            <p id="force-feature"></p>
-          </aside>
-        </div>
+        </section>
       </div>
     </div>`;
   }
   function renderForce() {
     const {force,phase}=tool;
+    $('force-stage').dataset.view=tool.view;
+    for (let i=0;i<forceKinds.length;i++) {
+      const thumbnail=$('force-thumb-'+i);
+      if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
+    }
+    if (force<0) return;
+    showSpecimen('force-canvas',specimenKeys[force]);
     const examples=[
       {
-        name:U('破壊用シリンダー回し','Cylinder turning tool'),
+        name:U('強制回転具（破壊用シリンダー回し）','Cylinder turning tool'),
+        point:U('何が内筒の回転を止めている？','What keeps the plug from turning?'),
+        concept:U('切り欠きがそろわないと、ロッキングバーが外筒の溝に引っかかります。鍵穴に入った工具が内筒をねじろうとすると、バーと溝の壁がその力を受け止めます。','When the cuts are out of line, the locking bar engages a groove in the housing. Twisting a tool in the keyway puts a load on that joint.'),
+        note:U('かみ合わせが失われると、切り欠きがそろわなくても内筒が回ることがあります。ロッキングバーが必ず折れるわけではありません。','If the joint fails, the plug may turn even with the cuts out of line. This does not mean the locking bar always breaks.'),
         feature:U('柄と金属の軸が一直線に並び、先端は平たい形です。','A straight metal shaft ends in a flat tip.'),
-        caption:U('鍵穴の形に注目','Watch the keyway'),
+        caption:U('鍵穴の形に注目','Compare the keyway'),
         labels:[U('損傷前','Intact'),U('ねじる力','Torque'),U('変形の例','Deformation')],
         titles:[U('内筒は回らない状態です','The plug is locked'),U('軸を中心にねじる力がかかります','The tool applies torque'),U('鍵穴の縁が変形した例です','The edge of the keyway has bent')],
         bodies:[
           U('中央の鍵穴がある部分が内筒です。正しい鍵なら、ディスクの切り欠きがそろって内筒が回ります。','The plug is the central part with the keyway. A matching key lines up the cuts so the plug can turn.'),
-          U('矢印は、工具で内筒をひねる方向を示しています。ディスクの切り欠きはそろっていません。','The arrows show the turning force on the plug. The cuts in the discs are still out of line.'),
+          U('矢印は内筒を回そうとする力を示します。この時点では、バーが回転を止めています。','The arrows show torque on the plug. The bar is still holding the plug in place.'),
           U('強い力で金属が変形した状態を描いています。どこが壊れるかは錠前の構造によって違います。','This example shows deformed metal. Which parts give way depends on the design of the lock.')
         ],
         why:U('鍵穴が壊れても、必ずしも錠前が開くとは限りません。','A damaged keyway can still leave a lock closed.')
       },
       {
         name:U('ホールソー','Hole saw'),
+        point:U('なぜ削った跡が輪になる？','Why does the cut form a ring?'),
+        concept:U('金属を削るのは筒の縁に並んだ刃です。中央の金色のガイドは刃より手前に突き出しています。横から見ると、ガイドと刃の長さの違いが分かります。','Teeth around the rim cut a ring. The flat gold guide projects beyond the teeth. The side view shows how far the two parts extend.'),
+        note:U('正面から見た輪を真ん中で切ると、横の断面では離れた2か所に削った跡が現れます。','A slice through the center of the ring shows two separate cuts in the side view.'),
         feature:U('筒の縁に刃が並んでいます。この模型では、中央の金色の部品が鍵の形をしたガイドです。鍵穴に収まり、筒の中心がずれるのを防ぎます。','Teeth line the rim of the cup. In this model, the gold key-shaped guide fits the keyway to keep the cup centered.'),
         caption:U('内筒と外筒に注目','Compare the plug and housing'),
         labels:[U('損傷前','Intact'),U('削れた輪','Ring cut'),U('内筒の分離','Plug out')],
@@ -226,6 +360,9 @@
       },
       {
         name:U('ガイド付きドリル','Guided drill'),
+        point:U('丸い穴と輪の違いは？','How does a hole differ from a ring?'),
+        concept:U('ドリルは円の内側も削ります。正面から見た橙色の円は刃が通った範囲です。同じ穴を横から切って見ると、帯の形に見えます。','The drill removes material across the circle. The orange circle marks the path of the bit from the front. A lengthwise section of the same hole looks like a strip.'),
+        note:U('バーが壊れた例と、バーを受ける外筒の壁が壊れた例を比べます。それぞれ別の錠前で起きたと考えてください。','Compare two separate examples. One shows damage to the bar. The other shows damage to the wall of the groove in the housing.'),
         feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
         caption:U('バーと外筒の溝に注目','Check the bar and groove'),
         labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
@@ -239,7 +376,7 @@
       }
     ];
     const data=examples[force];
-    for(const [id,value] of [['name',data.name],['caption',data.caption],['feature',data.feature],
+    for(const [id,value] of [['name',data.name],['point',data.point],['concept',data.concept],['note',data.note],['caption',data.caption],['feature',data.feature],
       ['title',data.titles[phase]],['body',data.bodies[phase]],['aha',data.why]]) setText('force-'+id,value);
     $('force-phase').dataset.kind=String(force);
     data.labels.forEach((label,i)=>setText('force-phase-'+i,label));
@@ -249,12 +386,7 @@
       const tail=wall.firstChild.splitText(lineBreak);
       wall.insertBefore(document.createElement('wbr'),tail);
     }
-    const instrument=$('force-figure');
-    if(instrument.getAttribute('data-kind')!==String(force)){
-      D.renderForce(instrument,force,state.lang);
-      instrument.setAttribute('data-kind',force);
-    }
-    $('force-stage').dataset.view=tool.view;
+    $('force-canvas').setAttribute('aria-label',data.name+U('を回す',' · Rotate'));
     D.renderForceSide($('force-side'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
     D.renderDamage($('force-model'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
   }
@@ -401,15 +533,18 @@
     for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,tool.view],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
       for (const [id] of choices) {
         const b = $(name+'-'+id);
-        b.tabIndex = id === value ? 0 : -1;
+        b.tabIndex = id === (value==='-1' ? '0' : value) ? 0 : -1;
         b.setAttribute('aria-checked', String(id === value));
       }
     }
     $('pick-lesson').hidden = $('pick-panel').hidden = $('tool-dummies').hidden = force;
-    $('force-panel').hidden = $('force-kind').hidden = !force;
+    $('force-choice').hidden = !force;
+    $('force-observe').hidden = $('force-panel').hidden = !force || tool.force<0;
     if (force) return renderForce();
-    const kit=$('pick-kit');
-    if (state.tab==='tool' && kit.childElementCount===0) D.renderKit(kit,state.lang);
+    if (state.tab==='tool') {
+      showSpecimen('pick-canvas','pick');
+      showSpecimen('wrench-canvas','wrench');
+    }
     if (state.tab==='tool' && $('tool-face').childElementCount===0) renderToolFace();
     setText('wrench-state',tool.wrenchVisible?'ON':'OFF');
     $('wrench-toggle').setAttribute('aria-pressed',String(tool.wrenchVisible));
@@ -633,7 +768,7 @@
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
       if (tool.kind === id.slice(10)) return;
       const view=tool.view;
-      tool.kind = id.slice(10); tool.force = 0; tool.phase = 0;
+      tool.kind = id.slice(10); tool.force = -1; tool.phase = 0;
       reset(tool.mech.mode);
       tool.view=view;
       renderTool();

@@ -1,0 +1,85 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../core.js');
+require('../disc-views.js');
+
+function render(kind, yaw, pitch, width=180, height=100) {
+  let result;
+  const context={
+    createImageData(w,h) {
+      assert.equal(w,width);
+      assert.equal(h,height);
+      return {data:new Uint8ClampedArray(w*h*4)};
+    },
+    putImageData(frame,x,y) {
+      assert.equal(x,0);
+      assert.equal(y,0);
+      result=frame.data;
+    }
+  };
+  const canvas={width,height,getContext(type){
+    assert.equal(type,'2d');
+    return context;
+  }};
+  globalThis.RotaryToolViews.draw(canvas,kind,yaw,pitch);
+  return result;
+}
+
+test('all five tool solids can turn past the end view and stay inside the canvas',()=>{
+  for(const kind of ['pick','wrench','twist','saw','drill']) {
+    for(const [angle,elevation] of [[0,0],[46,23],[90,0],[144,-56],[193,20],[-83,77]]) {
+      const w=180, h=angle===46 ? 100 : 124;
+      const image=render(kind,angle,elevation,w,h);
+      let x0=w, y0=h, x1=0, y1=0, area=0;
+      for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+        if(image[(y*w+x)*4+3]===0) continue;
+        x0=Math.min(x0,x); x1=Math.max(x1,x);
+        y0=Math.min(y0,y); y1=Math.max(y1,y);
+        area++;
+      }
+      assert.ok(area>200,kind);
+      assert.ok(x0>1 && x1<w-2 && y0>1 && y1<h-2,kind);
+      assert.ok(x1-x0>w*.8 || y1-y0>h*.8,kind);
+    }
+    assert.notDeepEqual(render(kind,0,0),render(kind,0,27));
+  }
+});
+
+test('the saw has a flat gold guide in front of the cup, with two stepped edges',()=>{
+  const width=320, image=render('saw',90,0,width,200);
+  const gold=(x,y)=>{
+    const i=4*(y*width+x);
+    return image[i+3]>0 && image[i]>image[i+2]+55;
+  };
+  const span=x=>Array.from({length:200},(_,i)=>i).filter(y=>gold(x,y));
+  const row=Array.from({length:width},(_,i)=>i).filter(x=>gold(x,100));
+  const center=span(160);
+  assert.ok(row.length>center.length*3 && center.length>8);
+  const left=span(row[Math.floor(row.length*.21)]);
+  const right=span(row[Math.floor(row.length*.79)]);
+  assert.ok(left[0]>center[0]);
+  assert.ok(right.at(-1)<center.at(-1));
+  assert.equal(gold(160,60),false);
+  assert.equal(gold(160,140),false);
+});
+
+test('changing the view clears the old silhouette and resizing reallocates the buffer',()=>{
+  let image;
+  const context={
+    createImageData(w,h){return {data:new Uint8ClampedArray(w*h*4)};},
+    putImageData(frame){image=frame.data;}
+  };
+  const canvas={width:180,height:100,getContext:()=>context};
+  const draw=globalThis.RotaryToolViews.draw;
+  draw(canvas,'drill',28,14);
+  const first=image.slice();
+  draw(canvas,'saw',90,-5);
+  draw(canvas,'drill',28,14);
+  assert.deepEqual(image,first);
+  canvas.width=120;
+  canvas.height=80;
+  draw(canvas,'drill',28,14);
+  assert.deepEqual(image,render('drill',28,14,120,80));
+});

@@ -1012,3 +1012,32 @@ test('the plug turns and returns through intermediate frames without an early re
   assert.equal(draw().angle,90);
   assert.equal(draw().model.open,true);
 });
+
+test('the force lesson starts with an unselected choice and reveals only the chosen subject',()=>{
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-tool');
+    const markup=page.markup();
+    assert.ok(markup.indexOf('id="force-choice"')<markup.indexOf('id="force-kind"'));
+    assert.ok(markup.indexOf('id="force-question"')<markup.indexOf('id="damage-heading"'));
+    assert.ok(page.elements.get('force-choice').hidden);
+    click(page,'tool-kind-force');
+    assert.equal(page.elements.get('force-choice').hidden,false);
+    assert.equal(page.elements.get('force-panel').hidden,true);
+    assert.equal(page.elements.get('force-observe').hidden,true);
+    assert.equal(page.elements.get('force-kind-0').tabIndex,0);
+    for(const i of [0,1,2]){
+      click(page,'force-kind-'+i);
+      assert.equal(page.elements.get('force-panel').hidden,false);
+      assert.equal(page.elements.get('force-observe').hidden,false);
+      assert.equal(page.elements.get('force-kind-'+i).tabIndex,0);
+      assert.match(text(page,'force-concept'),(lang==='ja'?[/ロッキングバー/,/ガイド/,/橙色の円/]:[/locking bar/,/guide/,/orange circle/])[i]);
+      assert.match(text(page,'force-phase-0'),lang==='ja'?/損傷前/:/Intact/);
+      if(i===0) assert.match(text(page,'force-note'),lang==='ja'?/必ず折れるわけではありません/:/does not mean/);
+      click(page,'force-phase-2');
+    }
+    click(page,'tool-kind-pick');click(page,'tool-kind-force');
+    assert.equal(page.elements.get('force-panel').hidden,true);
+    assert.equal(page.elements.get('force-observe').hidden,true);
+  }
+});

@@ -527,7 +527,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #force-phase[data-kind="2"] button{flex:1 0 auto;height:auto}
 #force-phase[data-kind="2"] #force-phase-2{flex:2 1 auto;white-space:normal;line-height:1.25;text-wrap:balance}
 #force-phase[data-kind="2"] #force-phase-2:lang(ja){word-break:keep-all}
-#force-figure,#pick-kit{width:100%;max-width:500px;justify-self:center;border:1px solid var(--border);border-radius:10px}
 #force-stage [data-show]{opacity:0}
 #force-stage [data-phase="0"] [data-show~="0"],
 #force-stage [data-phase="1"] [data-show~="1"],
@@ -570,16 +569,14 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 
 /* A separate introduction precedes the exercise. Keep its controls and
    feedback together both when the views share a row and when they alternate. */
-#pick-lesson,.kit-lesson,.kit-tools,.keyway-study{display:grid;gap:.7rem;min-width:0;align-content:start}
+#pick-lesson,.kit-lesson,.keyway-study{display:grid;gap:.7rem;min-width:0;align-content:start}
 #pick-lesson{gap:1.1rem}
 .kit-lesson,.practice-head{border-top:1px solid var(--border);padding-top:1rem}
 .kit-lesson h2,.practice-head h2{display:flex;align-items:baseline;gap:.55rem;line-height:1.4;text-wrap:balance}
 .kit-lesson h2 span,.practice-head h2 span{display:inline-grid;place-items:center;flex:none;background:var(--accent);color:var(--on-accent);border-radius:50%;width:1.65em;height:1.65em;font-size:.9em}
 .kit-views{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
-.kit-tools dl,.keyway-study{margin:0}
-.kit-tools dl{display:grid;gap:.65rem}
-.kit-tools dt,.keyway-study figcaption{color:var(--accent);font-weight:700}
-.kit-tools dd{margin:0;line-height:1.6;font-size:.94rem}
+.keyway-study{margin:0}
+.keyway-study figcaption{color:var(--accent);font-weight:700}
 .keyway-study{text-align:center;justify-items:center;gap:.55rem}
 #tool-face{display:block;width:100%;max-width:320px;border:1px solid var(--border);border-radius:10px}
 #wrench-toggle{display:inline-flex;gap:.75rem;align-items:center;font-size:.9rem;font-weight:700}
@@ -598,9 +595,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-turn[aria-disabled=true]:not(:disabled){background:var(--soft);color:var(--accent);border-color:var(--accent);cursor:progress;font-variant-numeric:tabular-nums}
 #tool-stage[aria-busy=true]{pointer-events:none}
 @media(min-width:1024px){
-  .kit-views{grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);align-items:center;gap:1.7rem}
-  .kit-tools,.keyway-study{justify-self:center;width:100%;max-width:500px}
-  .kit-tools dl{gap:.85rem}
+  .keyway-study{justify-self:center;width:100%;max-width:500px}
   #pick-panel .tool-machine .stage{width:min(100%,860px)}
   #pick-panel .tool-machine,#pick-panel .tool-guide,#pick-panel .tool-status{width:min(100%,920px);justify-self:center}
   #pick-panel .tool-actions{width:min(100%,860px);justify-self:center}
@@ -612,7 +607,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
   .kit-lesson h2,.practice-head h2{font-size:1.03rem}
   .kit-lesson>p{font-size:.92rem}
   #tool-dummies{justify-content:center;width:100%}
-  .kit-tools dl,.kit-lesson{gap:.55rem}
+  .kit-lesson{gap:.55rem}
   .keyway-study p{text-align:left}
 }
 
@@ -626,4 +621,63 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
   #settings-caption{display:block;margin:.2rem 0 0;font-size:.82rem}
   #tool-controls{justify-content:center}
   #tool-drag-note{order:1}
+}
+
+/* The first step is a workbench. Changing a view never changes the lock. */
+#force-choice,#force-panel .kit-lesson{min-width:0}
+#force-kind{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem}
+#force-kind button{display:grid;grid-template-rows:1fr auto;text-align:center;position:relative;gap:.3rem;padding:.45rem;background:var(--surface);font-weight:700;color:var(--text)}
+#force-kind button[aria-checked=true]{box-shadow:inset 0 0 0 2px var(--accent);border-color:var(--accent);background:var(--soft);color:var(--accent)}
+#force-kind button[aria-checked=true] .choice-name::before{content:"✓ ";font-weight:800}
+#force-kind svg{width:100%;max-width:230px;margin:auto;border-radius:.4rem}
+#force-kind button>span:first-child{display:block;align-self:center}
+#force-observe{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.25rem;align-items:center;margin-top:.2rem}
+.specimen-info{display:grid;gap:.6rem}
+.specimen-info h3,.pick-specimen figcaption{color:var(--accent);font-weight:700}
+.specimen{isolation:isolate;position:relative;overflow:hidden;padding-top:1.65rem;background:radial-gradient(ellipse at center,#fcfeff,#e4edf1);border:1px solid var(--border);border-radius:.65rem}
+.specimen canvas{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:grab}
+.specimen canvas.turning{cursor:grabbing}
+.specimen canvas:focus-visible{outline:3px solid #006cc4;outline-offset:-4px;border-radius:.65rem}
+.specimen-label,.specimen-angle{position:absolute;pointer-events:none;font-size:.74rem;line-height:1.4;padding:.1rem .35rem;background:#f5fafbea;border-radius:.32rem;color:#254856;font-weight:650;font-variant-numeric:tabular-nums}
+.specimen-label{left:.4rem;top:.3rem}
+.specimen-angle{right:.4rem;top:.3rem}
+#pick-lesson .kit-views{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:1.15rem}
+.pick-specimen{display:grid;align-content:start;gap:.55rem;min-width:0;margin:0}
+.pick-specimen figcaption{text-align:center}
+#pick-lesson .keyway-study{min-width:0;max-width:none}
+#pick-lesson #tool-face{width:100%;max-height:215px;justify-self:center;background:#e8eff2}
+#pick-lesson .keyway-study p,#pick-lesson .pick-specimen p{font-size:.9rem;line-height:1.55;text-align:left}
+#pick-lesson .model-guide{color:var(--accent);margin:0}
+#force-panel .tool-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;justify-items:center;gap:.7rem}
+#force-panel .tool-machine,#force-panel .tool-status{grid-row:auto;grid-column:1;min-width:0;width:min(100%,920px)}
+#force-panel .tool-status{min-height:0}
+@media(min-width:1024px){#force-panel .tool-machine .stage{width:min(100%,860px)}}
+@media(max-width:1023px){#force-panel .tool-machine .stage[data-view=front]{width:min(100%,350px);aspect-ratio:470/664}}
+#force-controls{justify-content:center}
+#force-question{align-items:baseline}
+#force-controls strong{text-wrap:balance}
+@media(max-width:880px){
+  #pick-lesson .kit-views{grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+  #pick-lesson .keyway-study{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+  #pick-lesson .keyway-study figcaption{grid-column:1/-1}
+  #pick-lesson #tool-face{grid-row:2/4}
+}
+@media(max-width:640px){
+  #force-kind{gap:.4rem}
+  #force-kind button{font-size:.87rem;line-height:1.3;padding:.4rem .2rem}
+  #force-observe{grid-template-columns:minmax(0,1fr);gap:.55rem}
+  #force-observe .specimen{width:min(100%,420px);justify-self:center}
+  .specimen-info{gap:.35rem}
+  #force-panel .tool-machine .stage{width:100%}
+}
+@media(max-width:539px){
+  #pick-lesson .kit-views,#pick-lesson .keyway-study{grid-template-columns:minmax(0,1fr)}
+  #pick-lesson #tool-face{grid-row:auto}
+  #pick-lesson .kit-views{gap:1rem}
+  .pick-specimen{gap:.35rem}
+  #force-kind{grid-template-columns:1fr}
+  #force-kind button{display:flex;gap:.85rem;align-items:center;justify-content:flex-start;padding:.3rem .65rem;font-size:.95rem}
+  #force-kind button>span:first-child{width:35%;max-width:110px}
+  #force-kind button[aria-checked=true] .choice-name::before{content:""}
+  #force-kind button[aria-checked=true]::after{content:"✓";margin-inline-start:auto}
 }

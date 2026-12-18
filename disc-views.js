@@ -767,3 +767,271 @@
     renderDisc, renderStack, renderParts, renderSwing
   });
 }(typeof globalThis === 'object' ? globalThis : this));
+
+// Independent, rotatable illustrations for the tool gallery. All proportions
+// are in drawing units. +x runs along the shaft, +y is up and +z faces us.
+(function (root) {
+  'use strict';
+
+  const TAU = 2 * Math.PI;
+  const steel = [157, 180, 190], bright = [206, 220, 222], dark = [61, 82, 94];
+  const grip = [29, 47, 59], hollow = [15, 26, 34], brass = [219, 150, 54], amber = [194, 110, 26];
+  const models = new Map(), buffers = new WeakMap();
+
+  function build(kind) {
+    const faces = [], vertices = new Map();
+    function quad(a, b, c, d, material) {
+      const points=[a,b,c,d].map(v=>{
+        if(!vertices.has(v)) vertices.set(v,[0,0,0]);
+        return vertices.get(v);
+      });
+      faces.push({points,material});
+    }
+
+    // Sweep a section around the shaft. Reverse the path to line a hollow cup.
+    function lathe(profile, mat, offset=0, n=64) {
+      const ring = (x,r,t) => [x,offset+r*Math.cos(t),r*Math.sin(t)];
+      const rows=profile.map(([x,r])=>Array.from({length:n},(_,i)=>ring(x,r,TAU*i/n)));
+      for(let p=1;p<rows.length;p++) {
+        const a=rows[p-1], b=rows[p];
+        for(let i=0;i<n;i++) quad(a[i],b[i],b[(i+1)%n],a[(i+1)%n],mat);
+      }
+    }
+
+    // Join corresponding edges of adjacent cross sections. Two bevels along
+    // each edge catch the light even when the shaft is viewed edge on.
+    function bar(profile,mat,flat=false,y0=0) {
+      const sections=profile.map(([x,lo,hi,half])=>{
+        const e=Math.min(half*.34,(hi-lo)*.22,2.8);
+        return [[hi,half-e],[hi-e,half],[lo+e,half],[lo,half-e],
+          [lo,-half+e],[lo+e,-half],[hi-e,-half],[hi,-half+e]]
+          .map(([a,b])=>flat ? [x,y0+b,a] : [x,y0+a,b]);
+      });
+      for(let i=0;i<8;i++) {
+        const next=(i+1)%8;
+        for(let j=1;j<sections.length;j++) {
+          const a=sections[j-1], b=sections[j];
+          quad(a[i],a[next],b[next],b[i],mat);
+        }
+        const a=sections[0], b=sections[sections.length-1];
+        for(const ring of [a,b]) {
+          const center=ring[i].map((v,k)=>(v+ring[(i+4)%8][k])/2);
+          quad(ring[i],ring[next],center,center,mat);
+        }
+      }
+    }
+    function smallHandle(end,hook) {
+      bar([[0,-3,3,3],[3,-10,10,5],[8,-15,15,8],[16,-18,18,9],
+        [end-15,-17,17,9],[end-4,-15,15,7]],grip);
+      const neck=end-12;
+      bar([[neck,-17.4,17.4,9.4],[end-3,-17.4,17.4,9.4],[end,-14,14,8]],hook?brass:steel);
+      for (const side of [-1,1]) {
+        for (let x=34;x<neck-9;x+=hook?7:10) {
+          const at=(dx,h,z)=>[x+dx+(h+9)*.32,h,side*z];
+          quad(at(0,-9,9.1),at(0,9,9.1),at(2,9,10.2),at(2,-9,10.2),hollow);
+          quad(at(2,-9,10.2),at(2,9,10.2),at(3,9,9.1),at(3,-9,9.1),dark);
+        }
+        for(let i=0;i<32;i++) {
+          const eye=(j,r,h)=>[19+r*Math.cos(j*TAU/32),r*Math.sin(j*TAU/32),side*h];
+          quad(eye(i,7,9.1),eye(i+1,7,9.1),eye(i+1,5,10.4),eye(i,5,10.4),steel);
+          quad(eye(i,5,10.4),eye(i+1,5,10.4),eye(i+1,0,9.2),eye(i,0,9.2),hollow);
+        }
+      }
+    }
+    function hook() {
+      smallHandle(173,true);
+      bar([[165,-10,10,3.5],[188,-10,10,3.5],[207,-5,5,3],
+        [345,-5,5,3],[357,-4,6,3],[367,-1,9,3],[375,4,15,3],
+        [381,11,19,2.9],[384,17,18.8,2]],steel);
+    }
+    function wrench() {
+      smallHandle(194,false);
+      bar([[188,-14,14,7],[246,-14,14,7],[250,-14,9,7],[350,-14,9,7],[357,-7,9,7]],steel);
+      for (const x of [255,326]) {
+        bar([[x,8,28,7],[x+6,8,35,7],[x+25,8,35,7],[x+31,8,28,7]],steel);
+        bar([[x+6,34,49,5],[x+9,34,59,5],[x+21,34,59,5],[x+24,34,49,5]],bright);
+      }
+    }
+    function turning() {
+      lathe([[0,0],[0,27],[3,33],[9,39],[21,43],[100,43],[113,40],[128,31],[151,27]],brass);
+      for(let i=0;i<10;i++) {
+        const ridge=(x,r,b)=>[x,r*Math.cos(i*TAU/10+b),r*Math.sin(i*TAU/10+b)];
+        const rows=[[14,40,.02],[27,43.7,.12],[98,43.7,.12],[112,40,.02]];
+        for(let j=1;j<rows.length;j++) {
+          const [a,r,u]=rows[j-1], [b,s,v]=rows[j];
+          quad(ridge(a,r,-u),ridge(b,s,-v),ridge(b,s,v),ridge(a,r,u),amber);
+          for(const sign of [-1,1])quad(ridge(a,r,sign*u),ridge(b,s,sign*v),
+            ridge(b,s-2,sign*v*1.4),ridge(a,r-2,sign*u*1.4),amber);
+        }
+      }
+      lathe([[141,27],[141,31],[164,31],[175,17]],grip);
+      for(const x of [143,158]) lathe([[x,31],[x,31.5],[x+4,31.5],[x+4,31]],steel);
+      lathe([[170,17],[195,17],[211,12],[326,12]],steel);
+      bar([[319,-12,12,12],[350,-20,20,5],[376,-20,20,4],[381,-18,18,2]],steel,true);
+    }
+    // Channels along the broad faces of a flat guide leave a stepped
+    // outline at the end. The guide and its low seat have no round boss.
+    function guide(y,end,wide) {
+      const w=wide?27:18, h=wide?5.8:4.5;
+      bar([[146,-w-3,w+3,h+3],[169,-w-3,w+3,h+3],[177,-w-1,w+1,h+1]],grip,true,y);
+      const section=[[w,h-1],[w-1,h],[w*.69,h],[w*.69,h*.38],
+        [w*.45,h*.38],[w*.45,h],[-w+1,h],[-w,h-1],[-w,-h+1],[-w+1,-h],
+        [-w*.69,-h],[-w*.69,-h*.38],[-w*.41,-h*.38],[-w*.41,-h],[w-1,-h],[w,-h+1]];
+      const pt=(i,x)=>[x,y+section[i][1],section[i][0]];
+      for(let i=0;i<section.length;i++) {
+        const j=(i+1)%section.length;
+        quad(pt(i,176),pt(i,end),pt(j,end),pt(j,176),i%8===3?amber:brass);
+      }
+      const ranges=[-w,-w+1,-w*.69,-w*.41,w*.45,w*.69,w-1,w];
+      for(let i=1;i<ranges.length;i++) {
+        const left=ranges[i-1], right=ranges[i];
+        const face=(z,t)=>[end,y+t,z];
+        const height=(z,dir)=>{
+          const step=(i===3&&dir<0)||(i===5&&dir>0);
+          return step ? dir*h*.38 : dir*(h-(Math.abs(z)===w?1:0));
+        };
+        const edge=(z,lower)=>face(z,height(z,1)-(lower?1.5:0));
+        const foot=(z,upper)=>face(z,height(z,-1)+(upper ? 1.25 : 0));
+        quad(edge(left,false),edge(right,false),edge(right,true),edge(left,true),[255,232,151]);
+        quad(edge(left,true),edge(right,true),foot(right,true),foot(left,true),[255,179,61]);
+        quad(foot(left,true),foot(right,true),foot(right,false),foot(left,false),amber);
+      }
+    }
+    function saw() {
+      lathe([[0,0],[0,13],[6,18],[94,18],[94,45],[111,58],[141,65]],dark);
+      lathe([[140,65],[147,69],[253,69],[253,60],[246,59]],steel);
+      lathe([[247,59],[147,59],[147,0]],grip);
+      for(const x of [149,154,159]) lathe([[x,69.1],[x+2,69.1]],dark);
+      const pt=(a,r,x)=>[x,r*Math.cos(a),r*Math.sin(a)];
+      for(let j=0;j<6;j++) {
+        const a=j*TAU/6;
+        for(let i=-4;i<4;i++) {
+          const hole=(k,side)=>pt(a+k*.033,69.2,205+side*(15+9*Math.sqrt(1-k*k/16)));
+          quad(hole(i,-1),hole(i,1),hole(i+1,1),hole(i+1,-1),hollow);
+        }
+      }
+      for(let j=0;j<18;j++) {
+        const a=j*TAU/18;
+        const rows=[[a,252],[a+.04,267],[a+.16,267],[a+.30,252]];
+        for(let i=1;i<rows.length;i++) {
+          const [u,r]=rows[i-1], [v,s]=rows[i];
+          quad(pt(u,69,r),pt(u,60,r),pt(v,60,s),pt(v,69,s),i===2?bright:dark);
+          for(const rad of [60,69])quad(pt(u,rad,252),pt(u,rad,r),pt(v,rad,s),pt(v,rad,252),steel);
+        }
+      }
+      guide(0,396,true);
+    }
+    function drill() {
+      lathe([[0,0],[0,8],[85,8]],steel,-33);
+      lathe([[80,0],[80,56],[86,64],[148,64],[153,59],[153,0]],grip);
+      for(let x=90;x<132;x+=5) lathe([[x,64],[x+1,65],[x+2,64]],dark);
+      lathe([[152,60],[156,59],[156,0]],dark);
+      lathe([[155,59],[158,59],[158,56],[155,56]],steel);
+      lathe([[155,16],[159,16],[159,14],[157,14]],steel,-33);
+      lathe([[157,14],[157,0]],hollow,-33);
+      guide(26,283,false);
+      const radius=[11,11,11,11,11,10,6,4,4,5,8,11];
+      function spiral(i,j) {
+        const a=j*TAU/24-i*.153, r=radius[j%12]*(i===84 ? .07 : 1);
+        return [i===84?389:156+i*2.6,-33+r*Math.cos(a),r*Math.sin(a)];
+      }
+      const turns=Array.from({length:85},(_,i)=>Array.from({length:24},(_,j)=>spiral(i,j)));
+      for(let i=0;i<84;i++) for(let j=0;j<24;j++) {
+        quad(turns[i][j],turns[i+1][j],turns[i+1][(j+1)%24],turns[i][(j+1)%24],
+          j%12<4?steel:j%12===4?bright:dark);
+      }
+    }
+
+    ({pick:hook,wrench,twist:turning,saw,drill})[kind]();
+    return {faces,vertices};
+  }
+
+  // Rasterize into a shared depth buffer so the ring obscures only the
+  // appropriate part of the guide, even when looking straight into the cup.
+  function triangle(a,b,c,mat,frame) {
+    const [x,y,z]=a, u=b[0]-x, v=b[1]-y, w=b[2]-z;
+    const p=c[0]-x, q=c[1]-y, r=c[2]-z, area=u*q-v*p;
+    if(Math.abs(area)<.0001) return;
+    const {width,height,pixels,depth}=frame;
+    const left=Math.max(0,Math.ceil(Math.min(x,b[0],c[0])));
+    const right=Math.min(width-1,Math.floor(Math.max(x,b[0],c[0])));
+    const top=Math.max(0,Math.ceil(Math.min(y,b[1],c[1])));
+    const bottom=Math.min(height-1,Math.floor(Math.max(y,b[1],c[1])));
+    const dzdx=(q*w-v*r)/area, dzdy=(u*r-p*w)/area;
+    const nz=1/Math.hypot(dzdx,dzdy,1), nx=-dzdx*nz, ny=-dzdy*nz;
+    const illumination=.53+.62*Math.max(0,nz*.52-nx*.28-ny*.8);
+    const gloss=mat===hollow ? .08 : mat===grip ? .32 : mat===amber ? .48 : 1;
+    const highlight=gloss*(148*Math.exp(-90*(ny+.42)**2)
+      +85*Math.exp(-120*(ny-.73)**2)+52*Math.exp(-90*(ny+.18)**2));
+    const red=illumination*mat[0]+highlight;
+    const green=illumination*mat[1]+highlight;
+    const blue=illumination*mat[2]+highlight;
+    for(let j=top;j<=bottom;j++) {
+      for(let i=left;i<=right;i++) {
+        const s=((i-x)*q-(j-y)*p)/area;
+        const t=((j-y)*u-(i-x)*v)/area;
+        if(s<-.000001 || t<-.000001 || s+t>1.000001)continue;
+        const at=j*width+i, h=z+s*w+t*r;
+        if(h<=depth[at])continue;
+        depth[at]=h;
+        const shine=((i+j*.45)/width-.57);
+        const shade=(1.06-.15*j/height)*(1+.16*gloss/(1+180*shine*shine));
+        pixels[at*4]=red*shade;
+        pixels[at*4+1]=green*shade;
+        pixels[at*4+2]=blue*shade;
+        pixels[at*4+3]=255;
+      }
+    }
+  }
+
+  function draw(canvas,kind,yaw=0,pitch=0) {
+    const ctx=canvas.getContext('2d'), {width,height}=canvas;
+    if(!ctx || !width || !height) return;
+    if(!models.has(kind)) models.set(kind,build(kind));
+    const a=yaw*TAU/360, b=pitch*TAU/360;
+    const ca=Math.cos(a), sa=Math.sin(a), cb=Math.cos(b), sb=Math.sin(b);
+    let left=Infinity,right=-Infinity,bottom=-Infinity,top=Infinity;
+    const {faces,vertices}=models.get(kind);
+    const lens=kind==='saw' ? 755 : 1160;
+    vertices.forEach((p,[x,y,z])=>{
+      const d=(x-190)*sa+z*ca, distance=d*cb+y*sb;
+      const zoom=lens/(lens-distance);
+      const u=((x-190)*ca-z*sa)*zoom, v=(d*sb-y*cb)*zoom;
+      left=Math.min(left,u); right=Math.max(right,u);
+      top=Math.min(top,v); bottom=Math.max(bottom,v);
+      p[0]=u; p[1]=v; p[2]=distance*zoom;
+    });
+    const scale=.90*Math.min(width/(right-left),height/(bottom-top));
+    const tx=(width-(left+right)*scale)/2, ty=(height-(top+bottom)*scale)/2;
+    let frame=buffers.get(canvas);
+    if(!frame || frame.width!==width || frame.height!==height) {
+      const image=ctx.createImageData(width,height);
+      frame={width,height,image,pixels:image.data,depth:new Float32Array(width*height)};
+      buffers.set(canvas,frame);
+    }
+    const {image,pixels,depth}=frame;
+    depth.fill(-Infinity);
+    pixels.fill(0);
+    vertices.forEach(p=>{
+      p[0]=p[0]*scale+tx;
+      p[1]=p[1]*scale+ty;
+      p[2]*=scale;
+    });
+    for(const {points,material} of faces) {
+      triangle(points[0],points[1],points[2],material,frame);
+      triangle(points[0],points[2],points[3],material,frame);
+    }
+    // A fine edge at depth discontinuities makes overlapping parts legible.
+    for(let j=1;j<height-1;j++) for(let i=1;i<width-1;i++) {
+      const k=j*width+i;
+      if(depth[k]===-Infinity)continue;
+      const front=Math.max(depth[k-1],depth[k+1],depth[k-width],depth[k+width]);
+      const back=Math.min(depth[k-1],depth[k+1],depth[k-width],depth[k+width]);
+      const m=back===-Infinity ? .45 : front-depth[k]>4 ? .65 : 1;
+      if(m<1) for(let q=0;q<3;q++)pixels[k*4+q]*=m;
+    }
+    ctx.putImageData(image,0,0);
+  }
+
+  root.RotaryToolViews=Object.freeze({draw});
+}(typeof globalThis === 'object' ? globalThis : this));

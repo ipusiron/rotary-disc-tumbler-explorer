@@ -1261,3 +1261,50 @@ test('horizontal guides show only their thin edge in the side projection',()=>{
     assert.equal(group.childNodes.filter(node=>node.getAttribute('fill')!=='none').length,1);
   }
 });
+
+test('the saw guide projects above its recessed foot and has a stepped, flat end',()=>{
+  const svg=new Node('svg');
+  D.renderDamage(svg,1,0,'ja','Title','Description');
+  const guide=svg.parts('guide-end')[0];
+  const [foot,shank,tip]=guide.childNodes;
+  assert.deepEqual([foot,shank,tip].map(n=>n.dataset.part),['guide-foot','guide-shank','guide-tip']);
+  assert.ok(foot.childNodes.length && shank.childNodes.length);
+  assert.equal(tip.tag,'path');
+  assert.match(tip.getAttribute('d'),/V-5H-22V-11.*V5H22V11/);
+  assert.ok(!guide.childNodes.some(n=>n.tag==='circle'||n.tag==='ellipse'));
+  const slot=svg.parts('keyway')[0].childNodes[0];
+  assert.ok(num(slot,'width')>108 && num(slot,'height')>22);
+});
+
+test('each drill example has a circular end and a matching, separate hatched strip',()=>{
+  const front=new Node('svg'),side=new Node('svg');
+  D.renderDamage(front,2,0,'ja','Title','Description');
+  D.renderForceSide(side,2,0,'ja','Title','Description');
+  const ends=[];
+  for (const part of ['bar-loss','housing-loss']){
+    const [a,b]=[front,side].map(svg=>svg.parts(part)[0]);
+    const circle=a.parts('bore-end')[0], strip=b.parts('bore-section')[0];
+    assert.equal(a.dataset.show,b.dataset.show);
+    assert.equal(circle.tag,'circle');
+    assert.ok(num(circle,'r')>0);
+    assert.equal(strip.tag,'rect');
+    assert.ok(num(strip,'width')>num(strip,'height'));
+    for(const n of [circle,strip]) assert.match(n.getAttribute('fill'),/^url\(#loss-/);
+    ends.push(circle);
+  }
+  assert.equal(num(ends[0],'cx'),0);
+  assert.equal(num(ends[0],'r'),num(ends[1],'r'));
+  assert.ok(num(ends[1],'cx')>num(ends[0],'r'));
+  assert.notEqual(ends[0].parent.dataset.show,ends[1].parent.dataset.show);
+});
+
+test('side and end views of the drill bit have the same center and diameter relative to the body',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  D.renderForceSide(side,2,0,'en','Title','Description');
+  D.renderDamage(front,2,0,'en','Title','Description');
+  const section=side.parts('bit-side')[0], tip=front.parts('bit-end')[0];
+  const [,y,scale]=section.getAttribute('transform').match(/translate\(0 ([-.\d]+)\) scale\(1 ([.\d]+)\)/).map(Number);
+  const yEnd=Number(tip.getAttribute('transform').match(/translate\(0 ([-.\d]+)\)/)[1]);
+  assert.ok(Math.abs((y-116)/128-yEnd/198)<.001);
+  assert.ok(Math.abs(9*scale/128-num(tip.childNodes[0],'ry')/198)<.001);
+});

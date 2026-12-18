@@ -1071,6 +1071,22 @@
   function damage(g,d,fill='#ffebd5') {
     metalPath(g,d,fill,'#b64712',3).setAttribute('stroke-dasharray','6 4');
   }
+  // The two examples are alternatives. A hole is circular in the end view
+  // and a strip in the section. Only the affected metal is hatched.
+  const bores = [
+    {part:'bar-loss',phase:'1',cx:0,cy:101,y:255,height:12},
+    {part:'housing-loss',phase:'2',cx:34,cy:110,y:279,height:29}
+  ];
+  function boreEnds(g,m) {
+    for(const {part,phase,cx,cy} of bores){
+      const end=onPhase(g,part,phase);
+      el(end,'circle',{cx,cy,r:18,fill:m.loss,stroke:'#92360e','stroke-width':3,'data-part':'bore-end'});
+      // A shadow on the upper lip and a glint below distinguish the recess.
+      const edge=el(end,'g',{transform:`translate(${cx} ${cy})`});
+      shine(edge,'M-15 0A15 15 0 0 1 11 -10','#a84914',3);
+      shine(edge,'M-10 11A15 15 0 0 0 15 0','#fff0d1',2.5);
+    }
+  }
   function torque(g,x,y) {
     const path=el(g,'g',{transform:`translate(${x} ${y})`});
     for(const angle of [0,180]) {
@@ -1123,8 +1139,7 @@
     if(kind===2) {
       metalPath(g,'M-28 99L0 128L28 99',m.hollow);
       metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
-      damage(onPhase(g,'housing-loss','2'),'M19 109L34 94L60 111L27 135Z',m.loss);
-      damage(onPhase(g,'bar-loss','1'),'M-18 89H18V101L0 119L-18 101Z',m.loss);
+      boreEnds(g,m);
     }
   }
 
@@ -1226,17 +1241,20 @@
       const loose=onPhase(g,'loose-label','2');
       heading(loose,-213,353,en?'Plug':'内筒');
     } else {
-      // Both strips span the row of discs. Keep the bar's upper half visible.
-      const strip={...bar,fill:m.loss,stroke:'#b64712','stroke-width':3,'stroke-dasharray':'6 4'};
-      el(onPhase(g,'housing-loss','2'),'rect',{...strip,y:279,height:31});
-      el(onPhase(g,'bar-loss','1'),'rect',{...strip,y:256,height:11});
+      // The longitudinal cut through the bar leaves the upper edge visible.
+      for(const {part,phase,y,height} of bores) {
+        const section=onPhase(g,part,phase);
+        el(section,'rect',{...bar,y,height,fill:m.loss,stroke:'#92360e','stroke-width':3,'data-part':'bore-section'});
+        shine(section,`M${bar.x+2} ${y+height-2}h${bar.width-4}`,'#fff0d1',1.8);
+      }
     }
   }
   // The horizontal guide shows only its thin edge in a strict side view.
   // Scale the end view to the side drawing using the two housing diameters.
   const guideCenterY=kind=>kind===1 ? 0 : -37;
+  const endToSide=128/198, bitY=51, bitRadius=18;
   function guideEdgeOn(g,kind,x,length,m) {
-    const scale=128/198, y=116+guideCenterY(kind)*scale, half=11*scale;
+    const y=116+guideCenterY(kind)*endToSide, half=11*endToSide;
     const edge=el(g,'g',{'data-part':'guide-blade',transform:`translate(${x} ${n(y)})`});
     el(edge,'rect',{x:0,y:n(-half),width:length,height:n(2*half),rx:1,
       fill:m.brass,stroke:'#574226','stroke-width':1.5,'data-part':'guide-edge-on'});
@@ -1255,16 +1273,34 @@
       for(const y of [78,140])metalPath(g,`M188 ${y}h41a7 7 0 0 1 0 14h-41a7 7 0 0 1 0 -14Z`,m.hollow);
       for(let i=0;i<10;i++)metalPath(g,`M270 ${52+i*13}h14l-3 6l-11 5Z`,m.face);
     } else {
-      metalPath(g,'M18 146H401L413 155L401 164H18Z',m.steel);
+      const bit=el(g,'g',{'data-part':'bit-side',transform:`translate(0 ${n(116+bitY*endToSide)}) scale(1 ${n(bitRadius*endToSide/9)})`});
+      metalPath(bit,'M18 -9H401L413 0L401 9H18Z',m.steel);
       guideEdgeOn(g,kind,174,127,m);
       for(let i=0;i<7;i++){
-        metalPath(g,`M${203+27*i} 146q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
-        shine(g,`M${205+27*i} 146q12 4 17 17`,'#fff');
+        metalPath(bit,`M${203+27*i} -9q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
+        shine(bit,`M${205+27*i} -9q12 4 17 17`,'#fff');
       }
       metalPath(g,'M99 52H191V180H99L91 172V60Z',m.black);
       for(let i=0;i<12;i++)shine(g,`M${105+i*5} 55v122`,'#5e737a',1.6);
       metalPath(g,'M173 52H191V180H173Z',m.steel);
     }
+  }
+  function sawGuideEnd(guide,m) {
+    // A recessed, flat mounting shoe and foreshortened flanks leave the
+    // guide's full stepped profile in the foreground, above the dark cup.
+    const foot=layer(guide,'guide-foot');
+    oval(foot,4,31,49,15,'#071a20','none').setAttribute('opacity',.45);
+    metalPath(foot,'M-38 -8H38L45 -1V27L35 36H-35L-45 27V-1Z',m.black,'#0c191f',2);
+    shine(foot,'M-44 26L-34 34H34L44 26','#687c82',2);
+    const shank=layer(guide,'guide-shank');
+    metalPath(shank,'M-54 9L-32 28H32L54 9Z',m.bronze,'#583613',2);
+    metalPath(shank,'M22 5H34L20 24H13Z','#824811','#512d0d',1.4);
+    shine(shank,'M-51 11L-31 27M-34 11L-20 27M31 27L52 11','#ffe79b',2);
+    const tip=metalPath(guide,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z','#f1b849','#593917',2.4);
+    tip.setAttribute('data-part','guide-tip');
+    shine(guide,'M-52 8V-9H-36V-3H-20V-9H52','#fff1bd',2.6);
+    shine(guide,'M-51 9H20V3H36V9H52V-8','#b66c13',2);
+    shine(guide,'M-15 -3H36','#ffdc85',2.5);
   }
   function attachmentEnd(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-end',transform:'translate(235 521)'});
@@ -1285,11 +1321,14 @@
           shine(tooth,'M-10 -96L5 -98','#fff',1.8);
         }
       } else {
-        oval(g,0,47,22,22,m.steel);
-        metalPath(g,'M-20 43L-3 26L2 48L20 51L3 68L-2 46Z',m.hollow);
+        const tip=el(g,'g',{'data-part':'bit-end',transform:`translate(0 ${bitY})`});
+        oval(tip,0,0,bitRadius,bitRadius,m.steel);
+        metalPath(tip,'M-17 -3L-3 -17L2 1L17 3L3 17L-2 -1Z',m.hollow);
+        shine(tip,'M-16 -3L-2 -1L3 16M16 3L2 1L-3 -16','#f6fbfb',1.4);
       }
       const y=guideCenterY(kind);
       const guide=el(g,'g',{'data-part':'guide-end',transform:'translate(0 '+y+')'});
+      if(kind===1) return sawGuideEnd(guide,m);
       oval(guide,0,0,34,34,m.steel);
       metalPath(guide,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z',m.brass,'#593917',2);
       shine(guide,'M-52 0H52','#ffeeb7',2);

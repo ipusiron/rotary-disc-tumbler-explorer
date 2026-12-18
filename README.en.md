@@ -134,7 +134,9 @@ Both A and C line up eight discs. Set “Locking bar” to “Without” and try
 
 In “Open with tools,” choose “Picking.”
 
-① Switch “Show wrench” on and off to compare front views of the horizontal keyway with and without the wrench. This leaves the simulator settings unchanged.
+① Compare the hook pick and tension wrench in 3D. Drag either model or focus it and press the arrow keys to rotate it. Click or tap to cycle through views. Home restores the starting angle.
+
+Switch “Show wrench” on and off to compare front views of the horizontal keyway with and without the wrench. This leaves the simulator settings unchanged.
 
 ② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.
 
@@ -165,13 +167,15 @@ Switching to “Forced entry” resets the tension and the disc positions.
 
 ### Compare the effects of damage
 
-In “Forced entry,” the lock appears above the tool. Compare the side and front views. On narrow screens, switch between “Side” and “Front.”
-The hole saw in this model has a key-shaped guide at its center. It fits the horizontal keyway to keep the cup centered.
-Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
+① Choose the turning tool, hole saw, or drill in “Forced entry.” The 3D model and steps 2 and 3 appear below. Choosing a different tool restores the intact view.
 
-- Twist shows the direction of torque and one possible form of keyway deformation.
-- Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
-- Select Drill to compare two independent examples. “Bar damage” shows a broken locking bar tip. “Housing damage (groove wall)” shows a broken wall of the groove that holds the bar.
+② Look for the part that changes.
+
+- Turning tool. The locking bar engages the groove in the housing. If that engagement fails, the plug may turn. The bar itself may remain intact.
+- Hole saw. The gold key-shaped guide projects beyond the teeth. The teeth cut a ring.
+- Drill. The bit removes material across a circle. The orange area appears circular from the front and looks like a strip in a lengthwise section.
+
+③ Compare the lock above with the tool below. On narrow screens, switch between “Side” and “Front.” The drill illustrations show two separate examples of damage, one to the bar and the other to the wall of the groove in the housing. Choose “Intact” to restore the original view.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 
@@ -258,6 +262,8 @@ The teaching model uses just the lower bar to show how the sloping wall of the h
 
 The tool illustrations draw on the reference book and [photos published by the National Police Agency of Japan](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html).
 [Japanese patent application JP2008050804A, Cylinder lock](https://patents.google.com/patent/JP2008050804A/en), describes a design that helps resist damage to the locking bar. The simplified examples illustrate the role of each part.
+
+[The National Police Agency's test description (PDF, page 9)](https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf#page=9) checks whether the cylinder turns and the lock opens under torque. It does not specify which part must break. [Japanese patent JP4008302B2, paragraph 0013](https://patents.google.com/patent/JP4008302B2/ja) describes possible deformation of a C-shaped tumbler under load in an earlier design. That example concerns a mismatched key.
 
 Card 13 uses these Japanese sources on security ratings.
 
