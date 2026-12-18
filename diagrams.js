@@ -1616,6 +1616,43 @@
     return 'M'+(x-r)+' '+y+'h'+(2*r)+'V'+bottom+'H'+(x+half)+'V'+top+'H'+(x-half)+'V'+bottom+'H'+(x-r)+'Z';
   }
 
+  // Use the same step-2 disc for all three profiles. Space the recesses
+  // apart for legibility, keeping their widths and depths on one scale.
+  function renderGrooveProfile(svg, mode, lang) {
+    const c=core(), en=lang==='en';
+    const disc=c.sampleTool(c.createToolState(mode)).discs.find(d=>d.step===2 && d.side==='R');
+    const grooves=disc.grooves;
+    // Seen from the front, a right disc has C on the left and A on the right.
+    const names=[grooves.C?'C':null,'B',grooves.half?'half':grooves.A?'A':null];
+    const label=name=>name==='half' ? (en?'Half cut':'半切り欠き') : (en?name:name+'溝');
+    const caption=names.filter(Boolean).map(label).join(en?', ':'、');
+    reset(svg,320,120,en?'Step 2, from left to right: '+caption:'段差2のディスク。左から'+caption);
+    const m=finishes(svg,true), unit=56, edge=82;
+    const ref=edge-c.CUT_DEPTH*unit;
+    let outline='M10 9V'+edge;
+    const recesses=[];
+    names.forEach((name,i)=>{
+      if(!name) return;
+      const full=name==='B', trap=name==='half', x=58+i*102;
+      const r=(full || trap ? c.CUT_WIDTH : DUMMY_WIDTH)*unit/2;
+      const depth=full?c.CUT_DEPTH:trap?c.CUT_DEPTH/2:c.DUMMY_DEPTH;
+      const top=edge-depth*unit;
+      outline+=`H${x-r}V${top}H${x+r}V${edge}`;
+      recesses.push({name,x,r,top});
+    });
+    outline+='H310V9Z';
+    metalPath(svg,outline,C.rightEdge,C.rightEdge).setAttribute('transform','translate(0 4)');
+    metalPath(svg,outline,m.amber,C.rightEdge,1.8);
+    shine(svg,'M13 12H307','#fff0ca',1.5);
+    line(svg,4,ref,316,ref,{stroke:ink,'stroke-width':2,'stroke-dasharray':'5 4'});
+    for(const {name,x,r,top} of recesses) {
+      const color=name==='B'?C.good:C.blocked;
+      shine(svg,`M${x-r-2} 80V${top-2}H${x+r+2}V80`,'#fff0ca',1.5);
+      line(svg,x-r,top,x+r,top,{stroke:color,'stroke-width':3,'data-groove':name});
+      text(svg,x,109,label(name),{'text-anchor':'middle','font-size':18,'font-weight':700,fill:color});
+    }
+  }
+
   function renderCuts(svg, d, lang) {
     const en = lang === 'en', c = core();
     const title = en ? 'Compare the depth of the cut' : '溝の深さを比べる図';
@@ -2204,5 +2241,5 @@
     else if (kind === 'detainer') lessonDetainer(g,m,label);
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderGrooveProfile, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

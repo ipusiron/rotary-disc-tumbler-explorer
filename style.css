@@ -731,6 +731,19 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #wrench-state{padding:.05rem .35rem;border:1px solid currentColor;border-radius:1rem;min-width:3.2em;font-size:.8rem}
 .keyway-study p{max-width:27em}
 .kit-lesson p{line-height:1.65}
+.groove-examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.groove-examples figure{margin:0;display:grid;align-content:start;justify-items:center;gap:.4rem;min-width:0}
+.groove-examples figcaption{font-weight:700;color:var(--accent)}
+.groove-examples svg{display:block;width:100%;max-width:340px;border-radius:.5rem;border:1px solid var(--border)}
+.groove-examples p{justify-self:stretch;font-size:.93rem}
+@media(max-width:759px){
+  .groove-examples{grid-template-columns:minmax(0,1fr)}
+  .groove-examples figure{grid-template-columns:minmax(0,46%) minmax(0,1fr);align-items:center;column-gap:.9rem}
+  .groove-examples figcaption{grid-column:1/-1}
+}
+@media(max-width:499px){
+  .groove-examples figure{grid-template-columns:minmax(0,1fr)}
+}
 .kit-result{background:var(--soft);border-left:4px solid var(--accent);padding:.6rem .9rem;border-radius:0 .5rem .5rem 0}
 .practice-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-top:.45rem}
 #pick-panel .tool-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:.7rem}

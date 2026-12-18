@@ -145,7 +145,9 @@ Switch “Show wrench” on and off to compare front views of the horizontal key
 
 ② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.
 
-③ In the simulator, a pick moves the discs in place of the key.
+③ Compare the bottom edge of a right disc at step 2. The three front views show the grooves spaced farther apart to make their depths easier to compare. “None” shows the full cut B alone. “All” adds shallow dummy grooves A and C. With “Some traps,” a half cut replaces A on two of the nine discs. It is as wide as B but only half as deep. Use the dashed line to compare depths.
+
+④ In the simulator, a pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
 
 Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.

@@ -91,6 +91,22 @@
   const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
+  function grooveExamples() {
+    const notes = {
+      none: U('深いB溝だけがあります。バーが奥まで入る深さを見てください。',
+        'Only the full cut B is present. Notice how far the bar can enter.'),
+      all: U('B溝の左にC溝、右にA溝があります。どちらも浅く、バーの先が少しだけ入ります。',
+        'C is to the left of B and A to the right. Both are shallow. Only the tip of the bar fits into them.'),
+      trap: U('9枚のうち2枚で、A溝が半切り欠きに替わります。幅はB溝と同じで、深さは半分です。',
+        'On two of the nine discs, a half cut replaces A. It is as wide as B but only half as deep.')
+    };
+    return grooveKinds.map(([mode,ja,en]) => `
+      <figure>
+        <figcaption>${U(ja,en)}</figcaption>
+        ${svg('groove-example-'+mode)}
+        <p>${notes[mode]}</p>
+      </figure>`).join('');
+  }
   const forceKinds = [['0','強制回転具','Turning tool'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
   const forceViews = [['stack','真横から','Side'],['front','正面から','Front']];
   const forcePhases = [['0','',''],['1','',''],['2','','']];
@@ -265,12 +281,19 @@
           <h2 id="approach-heading"><span>2</span>${U('9枚を少しずつそろえる','Bring the nine cuts into line gradually')}</h2>
           <p>${U('シアラインは、内筒と外筒の境目です。ピンタンブラー錠ではピンの切れ目をこの境目に合わせます。この模型では、9枚のディスクの下端にある切り欠きに注目します。','The shear line is the boundary between the plug and the housing. In a pin tumbler lock, the gaps between pins line up with that boundary. Here, watch the cuts along the bottom of the nine discs.')}</p>
           <p>${U('<strong>コツは、バーの側から9枚を見比べ、少しずつそろえることです。</strong>この模型では、1回押しても切り欠きがバーの真上に来ないことがあります。','<strong>Compare the disc you move with the other eight.</strong> In this model, some discs need more than one step. Watch from the bar side as the nine cuts gradually form a line.')}</p>
-          <p class="kit-result">${U('切り欠きが一列に並ぶと、回転に伴ってロッキングバーがそこに入ります。バーがシアラインをまたがなくなり、内筒が回ります。','When the cuts line up, the bar can slide into them as the plug turns. Once it clears the shear line, the plug can keep turning.')}</p>
+          <p class="kit-result">${U('9枚の本物の切り欠きが一列に並ぶと、回転に伴ってロッキングバーがそこに入ります。バーがシアラインをまたがなくなり、内筒が回ります。','When all nine full cuts line up, the bar can slide into them as the plug turns. Once it clears the shear line, the plug can keep turning.')}</p>
+        </section>
+        <section class="kit-lesson" aria-labelledby="groove-heading">
+          <h2 id="groove-heading"><span>3</span>${U('ダミーの溝とトラップを見比べよう','Compare dummy grooves and traps')}</h2>
+          <p>${U('④の「ダミーの溝」で選べる3つのパターンを比べます。図は段差2の右のディスクを正面から見たものです。下端の溝の間隔を広げ、破線で本物の切り欠き（B溝）の深さを示しています。','Compare the three dummy groove settings in step 4. Each diagram shows the lower edge of a right disc at step 2, seen from the front. The grooves are spaced farther apart for clarity. The dashed line marks the depth of the full cut B.')}</p>
+          <div class="groove-examples">${grooveExamples()}</div>
+          <p class="small">${U('「全部」でも、ダミーの溝は段差によって違います。段差0・1ではA溝だけ、2・3ではA溝とC溝、4ではC溝だけです。','With “All” selected, the dummy grooves depend on the step. Steps 0 and 1 have A only, steps 2 and 3 have A and C, and step 4 has C only.')}</p>
+          <p class="kit-result">${U('半切り欠きのあるディスクを<strong>トラップタンブラー</strong>と呼びます。半切り欠きにバーが入ると、手応えはB溝に入ったときと似ています。ところが、バーの先は外筒の溝に残り、内筒は途中で止まります。','A disc with a half cut is called a <strong>trap tumbler</strong>. The half cut can feel like B, but the tip of the bar stays in the housing groove and stops the plug from turning farther.')}</p>
         </section>
       </div>
       <div id="pick-panel">
         <div class="practice-head">
-          <h2><span>3</span>${U('シミュレーターで試そう','Try the simulator')}</h2>
+          <h2><span>4</span>${U('シミュレーターで試そう','Try the simulator')}</h2>
           <details id="tool-settings"${state.open.toolSettings?' open':''}>
             <summary>${U('実験の設定','Settings')}<span id="settings-caption"></span></summary>
             <div class="settings-body">
@@ -821,13 +844,18 @@
     if (state.tab==='tool') {
       showSpecimen('pick-canvas','pick');
       showSpecimen('wrench-canvas','wrench');
+      for (const [kind] of grooveKinds) {
+        const figure = $('groove-example-'+kind);
+        if (figure.childElementCount===0) D.renderGrooveProfile(figure,kind,state.lang);
+      }
     }
     if (state.tab==='tool' && $('tool-face').childElementCount===0) renderToolFace();
     setText('wrench-state',tool.wrenchVisible?'ON':'OFF');
     $('wrench-toggle').setAttribute('aria-pressed',String(tool.wrenchVisible));
     const m = C.sampleTool(tool.mech);
     setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + (tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
-      U('本物の切り欠きがB溝です。その手前のA溝と、通り過ぎた先のC溝は浅いダミーの溝です。','B is the full cut. The shallow dummy grooves are A before B and C beyond it.')));
+      trap ? U('2枚のディスクに半切り欠きがあります。手応えとバーの動きを見比べてください。','Two discs have half cuts. Compare the feedback with how far the bar moves.') :
+      U('B溝の手前にあるのがA溝、通り過ぎた先にあるのがC溝です。','A comes before the full cut B, and C comes after it.')));
     $('step-a').hidden = simple;
     $('step-trap').hidden = !trap;
     setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));

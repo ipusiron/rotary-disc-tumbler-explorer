@@ -76,7 +76,7 @@ function boot(lang, options = {}) {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
     renderToolFace() {}, renderKit() {}, renderCountEdge() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
-    renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
+    renderCuts() {}, renderGrooveProfile() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
     damageTravel:context.RotaryDiagrams.damageTravel,
     renderTurnDemo(side,front,scene) { drawn.push(scene); }
   };
@@ -125,6 +125,22 @@ for (const lang of ['ja', 'en']) {
     // Keys, the bar, the views, insert, turn, two folds with controls. The
     // key and the numbered circles in the drawing make two more.
     assert.equal(shownControls(keyPanel(page.markup())) + 2, 9);
+  });
+
+  test('three groove examples precede the simulator in step 4 ('+lang+')',()=>{
+    const page=boot(lang);
+    const html=page.markup();
+    const pick=html.slice(html.indexOf('<div id="pick-lesson"'),html.indexOf('<div id="force-panel"'));
+    assert.deepEqual([...pick.matchAll(/<h2[^>]*><span>(\d)<\/span>/g)].map(m=>m[1]),['1','2','3','4']);
+    const section=pick.slice(pick.indexOf('id="groove-heading"'),pick.indexOf('<div id="pick-panel"'));
+    assert.deepEqual([...section.matchAll(/id="groove-example-(\w+)"/g)].map(m=>m[1]),['none','all','trap']);
+    assert.match(section,lang==='ja'?/トラップタンブラー/:/trap tumbler/);
+    assert.ok(pick.includes('<span>4</span>'+(lang==='ja'?'シミュレーターで試そう':'Try the simulator')));
+    click(page,'tab-tool');
+    click(page,'tool-groove-trap');
+    assert.match(text(page,'tool-intro'),lang==='ja'?/半切り欠き/:/half cuts/);
+    click(page,'tool-groove-none');
+    assert.doesNotMatch(text(page,'tool-intro'),/半切り欠き|half cuts/);
   });
 
   test('the tool tab offers two modes (' + lang + ')', () => {

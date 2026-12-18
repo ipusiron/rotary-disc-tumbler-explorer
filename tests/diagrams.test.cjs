@@ -1066,6 +1066,40 @@ test('the side lessons keep the correct blocker, the contacts and the reverse or
   assert.equal(clicks.parts('pick').length,1);
 });
 
+test('the three step-2 profiles keep B and replace only A with a half cut',()=>{
+  for(const lang of ['ja','en']){
+    const profiles={};
+    for(const [mode,names] of [['none',['B']],['all',['C','B','A']],['trap',['C','B','half']]]){
+      const svg=new Node('svg');
+      D.renderGrooveProfile(svg,mode,lang);
+      const lines=svg.all().filter(node=>node.dataset.groove);
+      assert.deepEqual(lines.map(node=>node.dataset.groove),names);
+      const reference=svg.all().find(node=>node.tag==='line' && node.getAttribute('stroke-dasharray'));
+      const result=profiles[mode]={};
+      for(const line of lines) {
+        result[line.dataset.groove]={x:(num(line,'x1')+num(line,'x2'))/2,
+          width:round3(num(line,'x2')-num(line,'x1')),y:num(line,'y1')};
+      }
+      assert.equal(result.B.y,num(reference,'y1'));
+      if(mode==='trap') assert.match(svg.all().find(n=>n.tag==='title').textContent,lang==='ja'?/半切り欠き/:/Half cut/);
+    }
+    const {A,B,C:other}=profiles.all, trap=profiles.trap;
+    assert.deepEqual(profiles.none.B,B);
+    assert.deepEqual(trap.B,B);
+    assert.deepEqual(trap.C,other);
+    // The front view uses step - 1 for C and step + 1 for A.
+    const xs=[1,2,3].map(step=>C.cutCenter('R',step,2)[0]);
+    assert.ok(xs[0]<xs[1] && xs[1]<xs[2]);
+    assert.ok(other.x<B.x && B.x<A.x);
+    assert.equal(trap.half.x,A.x);
+    assert.equal(trap.half.width,B.width);
+    assert.ok(A.width<B.width && A.y===other.y);
+    const unit=B.width/C.CUT_WIDTH;
+    assert.equal(round3(trap.half.y-B.y),round3(unit*C.CUT_DEPTH/2));
+    assert.equal(round3(A.y-B.y),round3(unit*(C.CUT_DEPTH-C.DUMMY_DEPTH)));
+  }
+});
+
 test('the enlarged grooves and keys compare the dimensions used in the model', () => {
   const grooves=lesson('grooves'), keys=lesson('edges');
   assert.deepEqual(grooves.parts('groove-section').map(e=>num(e,'data-depth')),[C.DUMMY_DEPTH,C.CUT_DEPTH,C.DUMMY_DEPTH]);
