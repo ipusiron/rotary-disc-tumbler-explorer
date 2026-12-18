@@ -133,7 +133,7 @@
               <p class="small">${U('赤紫の印が次の操作の目印です。ピックの先端や丸い番号を左右にドラッグすると、番号を選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. Slide the tip or a numbered circle to select a disc. Lift the pick and release to push once.')}</p>
             </div>
             ${svg('pick-kit')}
-            <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。','The curved pick moves a disc. The forked wrench applies a turning force to the plug.')}</p>
+            <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。この模型では、ばねの力や摩擦は計算しません。','The curved pick moves a disc. The forked wrench turns the plug slightly. This model omits spring force and friction.')}</p>
           </aside>
         </div>
       </div>
@@ -637,7 +637,7 @@
       <b>${label}</b><div>${Array.from({length:C.MAX_DEPTH},(_,i)=>countCut(side,i+1)).join('')}</div></div>`;
     return `<div class="card count-card">
       <h2>${U('何通りの鍵が<wbr>作れる？','How many different keys can we make?')}</h2>
-      <p class="guide">${U('「鍵で開ける」では、鍵山が1か所違うだけで切り欠きがそろいませんでした。今度は、左右を選べる場合と片側だけの場合を比べてください。','In “Open with a key,” changing one depth kept the cuts from lining up. Compare choosing a side for each disc with using one side for all of them.')}</p>
+      <p class="guide">${U('ディスクが読むのは鍵の片側だけです。同じ位置の反対側だけを変えても、鍵を奥まで差したときの板の位置は同じです。左右を選べる場合と片側だけの場合を比べましょう。','Each disc reads one edge of the key. Changing only the opposite edge at that position gives the same result with the key fully inserted. Compare using either edge with using just one.')}</p>
       <dl class="count-def">
         <dt>${U('鍵違い','Key patterns')}</dt><dd>${U('鍵山の並びが違うために、別の鍵が必要になることです。各ディスクが読む側の縁だけを刻み、同じ形の鍵は1通りと数えます。','Each distinct pattern of cuts counts as one key. At each position, only the edge the disc reads may be cut.')}</dd>
       </dl>
@@ -878,9 +878,10 @@
       on('quiz-review-'+q,'click',event=>{
         event.preventDefault();
         state.quizBack = {card:answer.card,q};
-        switchTab('learn');
+        switchTab('learn',false,true);
         renderQuiz();
         const card=$('theory-'+answer.card);
+        selectedLesson=card.id;
         card.focus({preventScroll:true});
         card.scrollIntoView({block:'start'});
       });
@@ -892,6 +893,8 @@
       event.target.selectedIndex=0;
     });
     on('panel-learn','click',event=>{
+      const card=event.target.closest('.theory-card');
+      if (card) selectedLesson=card.id;
       const link=event.target.closest('.quiz-back,.quiz-jump');
       if(!link)return;
       event.preventDefault();
@@ -1226,9 +1229,36 @@
     const top=document.querySelector('header').offsetHeight;
     if(window.scrollY>top)window.scrollTo(0,top);
   }
-  function switchTab(tab,focus=false) {
+  // Keep a place within the card for this page visit only. Changing the
+  // language or layout can move a card by several screens.
+  let lessonPlace = null, selectedLesson = null;
+  function currentLessonPlace() {
+    if (!window.scrollY || window.scrollY <= document.querySelector('header').offsetHeight) return null;
+    const top = document.querySelector('.tabs').getBoundingClientRect().bottom;
+    // Ignore a sliver of the preceding row below the sticky tabs. In a
+    // multi-column row prefer the last card the reader selected.
+    let first = null;
+    for (const card of document.querySelectorAll('#panel-learn .theory-card')) {
+      const rect = card.getBoundingClientRect();
+      if (rect.bottom <= top + 24) continue;
+      if (first && rect.top > first.top) break;
+      if (!first || card.id===selectedLesson) first={id:card.id, top:rect.top};
+    }
+    return first && {id:first.id, offset:first.top-top, width:window.innerWidth, lang:state.lang};
+  }
+  function switchTab(tab,focus=false,review=false) {
+    if (state.tab==='learn' && tab!=='learn') lessonPlace=currentLessonPlace();
+    const resume = tab==='learn' && state.tab!=='learn' && !review && lessonPlace;
     pause();state.tab=tab;
-    render();showPanelTop();if(focus)$('tab-'+tab).focus({preventScroll:true});
+    render();
+    if (resume) {
+      const card = $(resume.id);
+      if (resume.width===window.innerWidth && resume.lang===state.lang) {
+        const y = window.scrollY + card.getBoundingClientRect().top;
+        window.scrollTo(0, y - document.querySelector('.tabs').getBoundingClientRect().height - resume.offset);
+      } else card.scrollIntoView({block:'start'});
+    } else showPanelTop();
+    if(focus)$('tab-'+tab).focus({preventScroll:true});
   }
   function fullInsertion() { if(!canMoveKey())return;pause();setKeyInsertion(state.insertion);render(); }
   function keyDirection() {

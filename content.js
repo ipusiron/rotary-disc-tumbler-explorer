@@ -64,7 +64,7 @@
           'Step: the depth of a cut on the key, from 0 to 4. A larger step is a deeper cut, that is, a lower bitting']],
       ['Controls',
         ['3D models in “How a disc works”: drag or use the arrow keys to change the view. Home restores the original view.',
-          'Four discs: select “Turn key” to try a key and “Turn back” to reverse the turn. The wrong key stops at disc 3. Change the view to inspect the contact point inside the red circle.',
+          'Four discs: the entrance starts on the right in 3D and is on the left in the nine-disc side view. Disc 1 is closest to the entrance in both. Select “Turn key” to try a key and “Turn back” to reverse the turn. The wrong key stops at disc 3. Change the view to inspect the contact point inside the red circle.',
           'Key: drag the key in the view from the bar side left or right. “Insert key” moves it too. With the keyboard, select the key in the drawing and use the left and right arrow keys (Home and End for the ends)',
           'Plug: when the key is all the way in and the plug can turn, “Turn the plug” turns it by 90°. Press “Turn back” before pulling the key out. With the bar and a key that does not fit all the way in, the button still works: the plug turns a little, until the bar meets the lower edge of a disc, and comes back',
           'Numbered circles: the front view shows that disc',
@@ -107,7 +107,7 @@
           '段差：鍵の刻みの深さ（0から4）。数が大きいほど深く削る（鍵山が低い）']],
       ['動かし方',
         ['「ディスクのしくみ」の立体：ドラッグか矢印キーで視点を変える。Homeキーで最初の視点に戻す',
-          '4枚の立体：「鍵を回す」で試し、「鍵を戻す」で逆に回す。合わない鍵は3番で止まる。止まったまま視点を変えて、赤い丸の所を観察できる',
+          '4枚の立体：最初の視点では入口が右、9枚の側面図では左。どちらも入口に近い順に1番から数える。「鍵を回す」で試し、「鍵を戻す」で逆に回す。合わない鍵は3番で止まる。止まったまま視点を変えて、赤い丸の所を観察できる',
           '鍵：バーの側から見た図の鍵を左右にドラッグする。「鍵を入れる」でも動く。キーボードでは図の鍵を選び、左右の矢印キーで動かす（HomeとEndで端へ）',
           '内筒：鍵を奥まで入れて回せるとき、「内筒を回す」で90°回る。鍵を抜く前に「元に戻す」を押す。ロッキングバーありで合わない鍵を奥まで入れたときも押せて、内筒はバーがディスクの下端に当たる所まで少し回り、元に戻る',
           '番号の丸：正面から見た図がそのディスクに替わる',
@@ -410,8 +410,8 @@
       : '扉の表面にシリンダーがあります。扉の端から出たかんぬきの先が、枠にある受け金具の穴に入っています。';
     return '<h4>' + (en ? 'Locked door from above' : '施錠した扉を上から見る') + '</h4>' +
       '<svg class="theory-svg" data-example="door" role="img" aria-label="' + escape(alt) + '"></svg>' +
-      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. Now look inside the cylinder, where the key goes.'
-        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。次に、鍵を差すシリンダーの中を見てみましょう。') + '</p>' +
+      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. The keyhole at the bottom of the cylinder in this drawing is on the left in the next one.'
+        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。上の図でシリンダーの下端にある鍵穴が、次の図の左端にある「入口」です。') + '</p>' +
       '<h4>' + (en ? 'Inside the cylinder from the side' : 'シリンダーの中を横から見る') + '</h4>';
   }
 

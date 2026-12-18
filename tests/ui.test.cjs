@@ -40,6 +40,7 @@ function boot(lang, options = {}) {
       set innerHTML(value) { if (id === 'app') markup = String(value); },
       textContent: '', dataset: {}, hidden: false, disabled: false, value: '', tabIndex: -1, checked: false
     };
+    if (options.rect) { own.id=id; own.getBoundingClientRect=()=>options.rect(id); }
     if (id==='tool-stack' && options.toolScale) own.getScreenCTM=()=>({a:options.toolScale});
     return standIn(own);
   };
@@ -50,6 +51,7 @@ function boot(lang, options = {}) {
       if (!elements.has(id)) elements.set(id, element(id));
       return elements.get(id);
     },
+    querySelector(selector) { return options.rect ? options.rect(selector) : standIn(); },
     querySelectorAll() { return []; },
     addEventListener() {},
     hidden: false
@@ -82,7 +84,7 @@ function boot(lang, options = {}) {
   const record = name => (svg, state) => { discDrawn.push({ name, state: JSON.parse(JSON.stringify(state)) }); };
   context.RotaryDiscViews = Object.assign({}, context.RotaryDiscViews, { renderDisc: record('disc'), renderStack: record('stack'), renderParts: record('parts'), renderSwing: record('swing') });
   vm.runInContext(read('app.js'), context, { filename: 'app.js' });
-  return { requested, listeners, elements, saved, markup: () => markup, drawn, discDrawn, views: context.RotaryDiscViews };
+  return { viewport:context, requested, listeners, elements, saved, markup: () => markup, drawn, discDrawn, views: context.RotaryDiscViews };
 }
 
 const idsIn = markup => [...markup.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
@@ -896,4 +898,32 @@ test('drill options identify the bar first and the housing groove wall second',(
       assert.match(text(page,'force-body'),part);
     });
   }
+});
+
+test('座学と実験の往復でカード内の位置を保ち、問題の復習では指定のカードを優先する', () => {
+  const page = boot('ja',{rect(id){
+    if(id==='header')return {offsetHeight:80};
+    if(id==='.tabs')return {getBoundingClientRect:()=>({bottom:50,height:50})};
+    if(id==='theory-04')return {top:-600,bottom:56};
+    if(id==='theory-05')return {top:2500-win.scrollY,bottom:3200-win.scrollY};
+    return {top:0,bottom:10};
+  }});
+  const win = page.viewport;
+  const scrolls = [];
+  win.scrollTo = (_, y) => { win.scrollY = y; scrolls.push(y); };
+  win.document.querySelectorAll = selector => selector.includes('.theory-card') ?
+    ['theory-04','theory-05'].map(id=>win.document.getElementById(id)) : [];
+  click(page,'tab-learn');
+  win.scrollY = 2670;
+  click(page,'tab-key');
+  win.scrollY = 0;
+  click(page,'tab-learn');
+  assert.equal(scrolls.at(-1),2670);
+  click(page,'tab-quiz');
+  win.scrollY = 0;
+  scrolls.length = 0;
+  page.listeners.get('quiz-review-0:click')({preventDefault(){}});
+  assert.ok(!scrolls.includes(2670));
+  assert.equal(page.elements.get('theory-back-01').hidden,false);
+  assert.deepEqual(page.saved,{});
 });
