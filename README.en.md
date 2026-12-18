@@ -75,7 +75,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 - In “Picking,” choose a disc number and use the button or drag the pick to move one step at a time.
 - Switch between “None,” “All,” and “Some traps” under “Dummy grooves.” Compare the descriptions of resistance with the actual movement of the bar.
-- In “Forced entry,” compare three still drawings of where force acts when using a twisting tool, a hole saw, or a drill.
+- In “Forced entry,” compare a turning tool, a hole saw, and a guided drill with illustrations of possible damage.
 
 ### How many keys?
 
@@ -129,6 +129,16 @@ If you go too far, choose “Restart” to reset all nine discs and reapply tens
 Now choose “Some traps.” The bar can still stop short even if the feedback feels the same.
 When the bar stops, choose a disc number. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
 Switching to “Forced entry” resets the tension and the disc positions.
+
+### Compare the effects of damage
+
+Select “Forced entry” in “Open with tools.” Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
+
+- Twist shows the direction of torque and one possible form of keyway deformation.
+- Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
+- Drill shows two independent examples. One affects the groove in the housing. The other affects the end of the locking bar.
+
+A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 11 explains how a hard plate can help protect the mechanism.
 
 ### Count distinct key shapes
 
@@ -194,6 +204,9 @@ IPUSIRON, *Hacker no Gakko: Kagiake no Kyokasho* (Data House, in Japanese), prov
 
 [Japanese patent JP6282399B2, Rotary disc tumbler lock](https://patents.google.com/patent/JP6282399B2/ja) shows an example with two bars, one above and one below.
 The teaching model uses just the lower bar to show how the sloping wall of the housing groove presses it inward.
+
+The tool illustrations draw on the reference book and [photos published by the National Police Agency of Japan](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html).
+[Japanese patent application JP2008050804A, Cylinder lock](https://patents.google.com/patent/JP2008050804A/en), describes a design that helps resist damage to the locking bar. The simplified examples illustrate the role of each part.
 
 Card 12 uses these Japanese sources on security ratings.
 

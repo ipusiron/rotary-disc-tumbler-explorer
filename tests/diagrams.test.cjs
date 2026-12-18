@@ -914,3 +914,53 @@ test('the depth comparison keeps the reference fixed and draws the second cut to
   const depths = profiles.map(e=>71-Number(e.getAttribute('d').match(/V71H[.0-9]+V([.0-9]+)/)[1]));
   assert.ok(Math.abs(depths[0]-2*depths[1])<1e-6);
 });
+
+test('the two picking tools and the three attachments have independent drawings', () => {
+  for (const lang of ['ja','en']) {
+    const kit=new Node('svg');
+    D.renderKit(kit,lang);
+    for (const name of ['hook-pick','forked-wrench']) assert.equal(kit.parts(name).length,1);
+    const svg=new Node('svg');
+    for (let i=0;i<3;i++) {
+      D.renderForce(svg,i,lang);
+      assert.equal(svg.parts('force-'+i).length,1);
+      assert.equal(svg.parts('saw-teeth').length,Number(i===1));
+      assert.equal(svg.parts('twist-bit').length,Number(i===2));
+      if(i===1) {
+        const parts=svg.all();
+        const rear=parts.indexOf(svg.parts('rear-teeth')[0]);
+        const near=parts.indexOf(svg.parts('saw-teeth')[0]);
+        const guide=parts.indexOf(svg.parts('guide-blade')[0]);
+        assert.ok(rear<guide && guide<near);
+      }
+    }
+  }
+});
+
+test('the plug can separate and the two types of material loss remain independent', () => {
+  const svg=new Node('svg');
+  for(const lang of ['ja','en']) for(let kind=0;kind<3;kind++){
+    let moving;
+    for(const phase of [0,1,2,0]){
+      D.renderDamage(svg,kind,phase,lang,'Example '+phase,'View '+phase);
+      assert.equal(svg.getAttribute('data-scene'),kind+'-'+lang);
+      assert.equal(svg.getAttribute('data-phase'),String(phase));
+      assert.equal(svg.childNodes[0].textContent,'Example '+phase);
+      for(const [i,names] of ['torsion distortion','cut-ring plug-body plug-window','front-context bar-loss housing-loss'].entries()){
+        for(const name of names.split(' ')) assert.equal(svg.parts(name).length,Number(i===kind));
+      }
+      if(kind===1){
+        const body=svg.parts('moving-plug')[0];
+        if(moving)assert.equal(body,moving);
+        moving=body;
+      }
+      const ids=svg.all().map(x=>x.getAttribute('id')).filter(Boolean);
+      assert.equal(ids.length,new Set(ids).size);
+      for(const node of svg.all()) for(const value of node.attrs.values()) {
+        assert.doesNotMatch(value,/NaN|undefined/);
+        const link=value.match(/^url\(#([^)]+)\)$/);
+        if(link)assert.ok(ids.includes(link[1]));
+      }
+    }
+  }
+});

@@ -70,7 +70,7 @@
           'Side & bar side and Front: below 1024px wide, the switch above the drawing chooses the view. From 1024px both are shown side by side',
           'Locking bar: With | Without: takes the bar out of the model. Without it, any key all the way in turns the plug',
           'Make your own key: choose 0, left 1 to 4, or right 1 to 4 for each of the nine places',
-          'Open with tools: apply tension, choose a disc and press Push once or drag the gold handle up. In Forced entry, select a tool to see where it applies force',
+          'Open with tools: apply tension, choose a disc and press Push once or drag the handle with the gold band up. In Forced entry, choose a tool and compare an intact lock with examples of damage',
           'How many keys? Choose the number of depths, the number of discs and the edges available. Both edges share depth zero',
           'Learn and Quiz: select an answer for a hint or an explanation. Review a card and follow its return link to resume the quiz',
           'Help: press Esc to close'],
@@ -111,7 +111,7 @@
           '真横とバー側｜正面から：幅1024px未満では、図の上の切り替えで図を選ぶ。幅1024px以上では2つの図を並べて出す',
           'ロッキングバー：あり｜なし：模型からバーを外す。なしでは、奥まで入れたどの鍵でも内筒が回る',
           '自分で鍵を作る：9か所それぞれで、0、左の1から4、右の1から4のどれかを選ぶ',
-          '道具で開ける：テンションをかけ、手前から番号を選ぶ。「1段押す」か金色の柄を上にドラッグ。「破錠」では道具を選んで力が加わる場所を比べる',
+          '道具で開ける：テンションをかけ、手前から番号を選ぶ。「1段押す」か金色の帯が付いた柄を上にドラッグ。「破錠」では道具を選び、損傷前の図と比べる',
           '鍵違いを数える：段差の数、枚数、鍵に刻む縁を選ぶ。段差0は左右共通',
           '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら問題番号のリンクで続ける',
           'ヘルプ：Escキーで閉じる'],
@@ -193,7 +193,7 @@
         ['錠前を壊して開けることを破錠（はじょう）といいます。ピッキングではディスクを動かしますが、破錠では錠前の部品に力を加えたり、削ったりします。'],
         '', ['道具による違い', ['道具', '何をするか'], [
           ['強制回転の工具', '内筒を強くひねる'],
-          ['ホールソー', '筒の周りを円形に削る'],
+          ['ホールソー', '金属を輪の形に削る'],
           ['ドリル', '穴を開ける']
         ]], 'ドリルが進むのを防ぐために、とても硬い板（超硬板）を入れた錠前もあります。'],
       ['「5分以上」は|何の時間？', '',
@@ -294,8 +294,8 @@
       ['What does a hard plate protect?', '',
         ['Picking moves the discs. Forcing a lock open can damage its parts by twisting or cutting them.'],
         '', ['Three tools', ['Tool', 'Action'], [
-          ['Turning tool', 'Forces the plug to turn'],
-          ['Hole saw', 'Cuts a circle around the cylinder'],
+          ['Turning tool', 'Applies torque to the plug'],
+          ['Hole saw', 'Cuts a ring in the metal'],
           ['Drill', 'Bores a hole']
         ]], 'Some locks have a very hard carbide plate that can stop a drill.'],
       ['What does “5 minutes or more” mean?', '',

@@ -222,9 +222,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-status{padding:.55rem .75rem;font-size:.9rem;line-height:1.45;min-height:9em}
 .tool-status strong{font-size:1rem}
 #tool-stack [data-handle]{cursor:grab;touch-action:none}
-#force-kind,#force-figure{justify-self:center}
-#force-figure{background:#fff;width:min(100%,530px);border-radius:10px;border:1px solid var(--border)}
-#force-panel .status{min-height:9em}
 @media(min-width:500px){.tool-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1024px){
   #tool-view{display:none}
@@ -414,3 +411,49 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 }
 #tool-start{margin:0}
 @media(min-width:1024px){#tool-start{display:none}}
+
+/* Object and cutaway have separate scales. Keep the controls in reach
+   even when the illustration is stacked below the photograph-like view. */
+.force-options,.force-pair{display:grid;gap:.8rem;min-width:0;align-items:start}
+.force-pair figure{min-width:0;margin:0;display:grid;gap:.5rem;align-content:start}
+.force-pair figcaption{font-weight:700;font-size:1.05rem}
+.force-pair svg,#pick-kit{width:100%;background:#f6f9f9;border:1px solid var(--border);border-radius:10px}
+#force-kind,#force-phase{justify-self:center;height:auto;max-width:100%;border-radius:24px}
+#force-panel .view-switch button{min-height:44px;padding:0 .8rem;font-size:.9rem;border-radius:22px}
+#force-panel .view-switch button::after{inset:0}
+#force-feature{margin:0;font-size:.9rem;line-height:1.5}
+#force-panel .status{min-height:8.5rem;align-content:start}
+#force-panel .status strong{color:var(--accent)}
+#force-model [data-part=plug-shadow],#force-model [data-part=plug-body],#force-model [data-part=cut-ring],
+#force-model [data-part=distortion],#force-model [data-part=torsion],
+#force-model [data-part=bar-loss],#force-model [data-part=housing-loss]{opacity:0}
+#force-model[data-phase="1"] [data-part=torsion],
+#force-model[data-phase="1"] [data-part=housing-loss],
+#force-model[data-phase="2"] [data-part=bar-loss],
+#force-model[data-phase="2"] [data-part=distortion],
+#force-model[data-phase="2"] [data-part=plug-shadow],
+#force-model[data-phase="2"] [data-part=plug-body],
+#force-model:not([data-phase="0"]) [data-part=cut-ring]{opacity:1}
+#force-model[data-scene^="1-"][data-phase="2"] [data-part=moving-plug]{transform:translateX(-174px)}
+@media(prefers-reduced-motion:no-preference){
+  #force-model [data-part=moving-plug]{transition:transform .62s cubic-bezier(.25,.65,.35,1)}
+  #force-model [data-part]:not([data-part=moving-plug]){transition:opacity .24s ease}
+  #force-model[data-phase="2"] [data-part=moving-plug]{transition-delay:.12s}
+  #force-model:not([data-phase="2"]) [data-part=plug-body]{transition-delay:.45s}
+}
+@media(max-width:420px){
+  #force-panel .view-switch button{padding:0 .5rem;font-size:.8125rem}
+  .force-pair{gap:.65rem}
+}
+@media(max-width:359px){
+  #force-panel .view-switch button{padding:0 .36rem;font-size:.8rem}
+}
+@media(min-width:800px){
+  .force-pair{grid-template-columns:1fr 1fr;gap:1.4rem}
+  .force-options{grid-template-columns:1fr auto;align-items:center}
+  #force-feature{max-width:34em}
+}
+@media(min-width:1024px){
+  .tool-guide #pick-kit{margin-top:.2rem}
+}
+@media(max-width:1023px){#pick-kit{max-width:500px;justify-self:center}}

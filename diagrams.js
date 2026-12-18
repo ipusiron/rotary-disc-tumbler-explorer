@@ -561,7 +561,7 @@
       const tip = -c.sign(disc.side) * c.keyEdge(disc.depth);
       line(moving, cx, cy, FX(tip), cy, { stroke: C.keyEdge, 'stroke-width': 5, 'data-part': 'pick-front' });
       el(moving, 'circle', { cx: FX(tip), cy, r: 4, fill: C.key, stroke: C.keyEdge });
-      el(moving, 'path', { d: 'M250 228h12v15', stroke: C.rod, 'stroke-width': 5, fill: 'none', 'data-part': 'wrench-front' });
+      el(moving, 'path', { d: 'M212 216v16h46v-16', stroke: C.rod, 'stroke-width': 4, fill: 'none', 'stroke-linejoin': 'round', 'data-part': 'wrench-front' });
     }
     const along = disc.x - c.TIP * (m.insertion - 1);
     if (along >= 0 && along <= c.TIP) {
@@ -693,51 +693,315 @@
     text(svg, 4, 99, en ? '↓ Lower side = left edge' : '↓ 下の縁＝鍵の左の縁', { 'font-size': 11, 'font-weight': 700, fill: C.leftEdge, 'data-part': 'edge-name-left' });
   }
 
-  // The grey wrench and gold pick are separate from the nine discs.
-  function tools(svg, x, depth, tension) {
-    const set = el(svg, 'g', { 'pointer-events': 'none' });
-    el(set, 'path', { d: 'M479 208V174H608', fill: 'none', stroke: C.rod, 'stroke-width': 9, 'stroke-linejoin': 'round', 'data-part': 'wrench' });
-    if (tension) el(set, 'path', { d: 'M464 221Q481 237 504 214L507 225L519 199L490 201L499 207Q481 224 464 212Z', fill: C.barEdge });
-    el(set, 'rect', { x: 457, y: 108, width: 96, height: 88, 'data-handle': 'true', fill: 'transparent', 'pointer-events': 'all' });
-    const pick = el(set, 'g', { 'data-part': 'pick', 'data-depth': depth });
-    el(pick, 'path', { d: 'M516 155H' + (x - 16) + 'l16 -' + (6 + 3 * (5 - depth)), fill: 'none', stroke: C.keyEdge, 'stroke-width': 7, 'stroke-linecap': 'round' });
-    el(pick, 'rect', { x: 462, y: 142, width: 78, height: 26, rx: 8, fill: C.key, stroke: C.keyEdge, 'stroke-width': 2 });
-    for (let i = 0; i < 5; i++) line(pick, 475 + i * 9, 148, 475 + i * 9, 162, { stroke: C.keyEdge, 'stroke-width': 2 });
+  // Brushed metal and the dark, moulded grips share a light source. Each
+  // illustration owns its paint servers so it can be replaced independently.
+  function finishes(svg) {
+    const defs = el(svg, 'defs');
+    const id = 'finish-' + (++titleSequence) + '-';
+    function ramp(key, colors, diagonal) {
+      const g = el(defs, 'linearGradient', { id:id+key, x1:0, y1:0, x2:diagonal?1:0, y2:1 });
+      colors.forEach((color,i)=>el(g,'stop',{ offset:i/(colors.length-1), 'stop-color':'#'+color }));
+      return 'url(#'+id+key+')';
+    }
+    return {
+      steel:ramp('steel',['435766','92a4ac','f7faf5','b7c7cf','657d8b','405665','2a404e','84979d']),
+      face:ramp('face',['52696f','d4dbd8','fcfbef','afc0c6','647982','d8dcd3'],true),
+      brass:ramp('brass',['6a4c2d','d39a49','fff4bc','e7bc68','b37638','714427','c08a3c']),
+      bronze:ramp('bronze',['76502e','ffdb8b','d89a46','704024','edc267'],true),
+      black:ramp('black',['0d1a23','42525a','24353e','15212c','07121a','263b48']),
+      hollow:ramp('inside',['06131e','142831','263b47','54636a','192b33']),
+      grip:ramp('grip',['603509','b97210','ffcf50','f9af20','ce7610','8c4b08','c07916']),
+      green:ramp('green',['0c594f','3bc7bb','147b77','064944']),
+      shadow:ramp('shadow',['e3eaeb','f7f9f8','ffffff'],true)
+    };
+  }
+  const ink = '#263e4a';
+  function metalPath(g,d,fill,stroke=ink,width=1.4) {
+    return el(g,'path',{d,fill,stroke,'stroke-width':width,'stroke-linejoin':'round','stroke-linecap':'round'});
+  }
+  function oval(g,x,y,rx,ry,fill,stroke=ink,width=1.4) {
+    return el(g,'ellipse',{cx:x,cy:y,rx,ry,fill,stroke,'stroke-width':width});
+  }
+  function shine(g,d,color='#fff',width=1) {
+    return metalPath(g,d,'none',color,width);
+  }
+  function plate(svg,title,desc) {
+    reset(svg,440,232,title,desc);
+    const m=finishes(svg);
+    el(svg,'rect',{width:440,height:232,fill:m.shadow});
+    for(let y=1;y<12;y++)for(let x=1;x<22;x++)
+      el(svg,'circle',{cx:20*x,cy:20*y,r:.85,fill:'#a4b4b6',opacity:.42});
+    return m;
+  }
+  function castShadow(g,x,y,rx,ry) {
+    for(let i=0;i<6;i++) {
+      const shade=oval(g,x,y,rx*(1-i*.11),ry*(1-i*.12),'#132f39','none');
+      shade.setAttribute('opacity',.035+i*.008);
+    }
+  }
+  function nameplate(g,x,y,words) {
+    text(g,x,y,words,{'text-anchor':'middle','font-size':19,'font-weight':700,fill:'#1b3540'});
   }
 
-  function renderForce(svg, kind, lang) {
-    const en = lang === 'en';
-    const names = en ? ['Twisting force', 'Hole saw', 'Guided drill'] : ['強制回転', 'ホールソー', 'ガイド付きドリル'];
-    reset(svg, 500, 254, names[kind]);
-    const face = el(svg, 'g', { 'data-part': 'cylinder' });
-    [96, 79, 59].forEach((r, i) => el(face, 'circle', { cx: 362, cy: 124, r, fill: [C.housing, C.spacer, C.plug][i], stroke: C.stroke, 'stroke-width': 2 }));
-    el(face, 'path', { d: 'M353 86h18v28h10v16h-10v30h-18v-20h-9v-18h9Z', fill: C.rod });
-    el(face, 'path', { d: 'M351 175h22v12l-11 6 -11 -6Z', fill: C.bar, stroke: C.barEdge, 'stroke-width': 2 });
-    const instrument = el(svg, 'g', { 'data-part': 'force-' + kind, 'stroke-linejoin': 'round', 'stroke-width': 2, stroke: C.stroke, fill: C.spacer });
-    if (kind === 0) {
-      el(instrument, 'path', { d: 'M69 111H222V91H245V157H222V137H69Z' });
-      el(instrument, 'rect', { x: 51, y: 43, width: 28, height: 164, rx: 10, fill: C.key, stroke: C.keyEdge });
-      el(instrument, 'path', { d: 'M119 75C166 1 193 175 144 175', stroke: C.blocked, 'stroke-width': 6, fill: 'none' });
-      el(instrument, 'path', { d: 'M129 175l22 -13v26Z', stroke: 'none', fill: C.blocked });
-    } else {
-      el(instrument, 'path', { d: 'M20 99H85V149H20Z' });
-      if (kind === 1) {
-        el(instrument, 'path', { d: 'M85 44H229V204H85Q62 124 85 44Z' });
-        el(instrument, 'ellipse', { cx: 229, cy: 124, rx: 21, ry: 80, fill: C.rod });
-        for (let y = 54; y <= 194; y += 14) {
-          const x = 229 - 21 * Math.sqrt(1 - ((y - 124) / 80) ** 2);
-          el(instrument, 'path', { d: 'M' + x + ' ' + y + 'l13 -4 -13 14Z', fill: C.plug });
-        }
-        el(face, 'circle', { cx: 362, cy: 124, r: 83, stroke: C.blocked, 'stroke-width': 4, 'stroke-dasharray': '8 6', fill: 'none' });
-      } else {
-        el(instrument, 'path', { d: 'M85 85H166V209H85Z M166 117H241V131H166Z' });
-        el(instrument, 'path', { d: 'M166 175H237L253 184L237 193H166Z', fill: C.key, stroke: C.keyEdge });
-        for (let i = 0; i < 5; i++) line(instrument, 176 + i * 13, 175, 169 + i * 13, 193, { stroke: C.keyEdge });
-        line(instrument, 260, 184, 342, 184, { stroke: C.blocked, 'stroke-dasharray': '6 5' });
+  // A hook pick with a flat grip, and a forked tension tool as seen
+  // from outside. The instrument in the section below is foreshortened.
+  function renderKit(svg,lang) {
+    const en=lang==='en';
+    reset(svg,440,186,en?'Two tools, two jobs':'2本の道具の役割',
+      en?'The hook moves one disc. The forked wrench turns the plug slightly.':'フックピックはディスクを動かし、先が二股のテンションレンチは内筒に力をかけます。');
+    const m=finishes(svg);
+    el(svg,'rect',{width:440,height:186,fill:m.shadow});
+    castShadow(svg,212,63,177,7);
+    const pick=el(svg,'g',{'data-part':'hook-pick'});
+    metalPath(pick,'M164 42H215L227 47H371Q389 47 399 36Q405 31 408 36Q401 54 377 55H227L215 60H164Z',m.steel);
+    shine(pick,'M224 49H375Q393 47 402 37');
+    metalPath(pick,'M46 34Q27 35 27 51T46 68L194 65Q201 64 201 58V43Q201 37 194 37Z',m.black);
+    oval(pick,46,51,6,6,m.steel);
+    oval(pick,46,51,3,3,'#e9efef');
+    metalPath(pick,'M188 37H198V65H188Z',m.brass);
+    for(let i=0;i<29;i++)shine(pick,'M'+(67+4*i)+' 43l-4 15','#54616a',.85);
+    shine(pick,'M44 36L191 39','#9eaeb6');
+    nameplate(svg,220,24,en?'Hook pick':'フックピック');
+    castShadow(svg,207,169,164,10);
+    const fork=el(svg,'g',{'data-part':'forked-wrench'});
+    metalPath(fork,'M98 126L309 125V138H342V125H371V163L97 162Z',m.steel);
+    metalPath(fork,'M46 123Q27 124 27 144T47 165H232V123Z',m.black);
+    shine(fork,'M43 126H227','#84949a',1.5);
+    oval(fork,50,144,7,7,m.steel);
+    oval(fork,50,144,4.5,4.5,'#122632');
+    for(const x of [281,343]){
+      const jaw=el(fork,'g',{transform:'translate('+x+' 0)'});
+      metalPath(jaw,'M0 136V119Q0 112 7 112H23Q28 112 28 119V136Z',m.steel);
+      metalPath(jaw,'M7 118L9 99L14 97L18 116Z',m.face);
+      shine(jaw,'M2 120H26');
+    }
+    nameplate(svg,152,104,en?'Tension wrench':'テンションレンチ');
+  }
+
+  function tools(svg, x, depth, tension) {
+    const m=finishes(svg);
+    const set=el(svg,'g',{'pointer-events':'none'});
+    const wrench=el(set,'g',{'data-part':'wrench'});
+    metalPath(wrench,'M488 198H534V174H569V181H545V212H488Z',m.steel);
+    metalPath(wrench,'M462 195H512V215H462Q451 205 462 195Z',m.black);
+    oval(wrench,467,205,4,4,m.steel);
+    if(tension) {
+      shine(set,'M486 226Q512 252 536 227',C.barEdge,5);
+      metalPath(set,'M529 222L543 215L541 231Z',C.barEdge,'none');
+    }
+    const pick=el(set,'g',{'data-part':'pick','data-depth':depth});
+    const h=11;
+    pick.setAttribute('transform','translate(0 '+(-3*(5-depth))+')');
+    metalPath(pick,'M521 151H'+(x-21)+'q10 0 18 -'+h+'q4 -4 6 2q-7 '+(h+6)+' -24 '+(h+6)+'H521Z',m.steel);
+    metalPath(pick,'M469 141L534 143Q540 143 540 149V162Q540 167 534 167L469 169Q456 155 469 141Z',m.black);
+    oval(pick,475,155,5,5,m.steel);
+    for(let i=0;i<7;i++)shine(pick,'M'+(491+6*i)+' 146l-4 17','#83939a',1.4);
+    metalPath(pick,'M531 143H540V167H531Z',m.brass);
+    el(set,'rect',{x:457,y:108,width:96,height:88,'data-handle':'true',fill:'transparent','pointer-events':'all'});
+  }
+
+  // Render each attachment on its own. The separate model shows the
+  // effect on the mechanism without overlaying a cutting path on a lock.
+  function blade(g,x,y,length,m) {
+    const b=el(g,'g',{'data-part':'guide-blade',transform:'translate('+x+' '+y+')'});
+    metalPath(b,'M0 -15H'+(length-23)+'L'+length+' 0L'+(length-23)+' 15H0Z',m.brass,'#574226');
+    metalPath(b,'M0 -7H'+(length-16)+'L'+(length-6)+' -1H0Z','#664625','#a27a41',1);
+    shine(b,'M0 4H'+(length-14),'#ffeeb7',2);
+    shine(b,'M0 -12H'+(length-23),'#ffefc3',1.5);
+  }
+  function turningTool(g,m) {
+    metalPath(g,'M153 104H351L381 97H406V135H381L351 128H153Z',m.steel);
+    metalPath(g,'M350 104L380 97H406V104L380 107L350 110Z',m.face);
+    metalPath(g,'M351 123L381 127H406V135H381L351 128Z','#354956');
+    shine(g,'M175 110H347L381 106H403','#f7fcff',1.3);
+    metalPath(g,'M29 86Q36 73 52 73H130Q142 74 154 84L174 90V142L154 148Q142 158 130 159H52Q36 158 29 146Q20 118 29 86Z',m.grip,'#584324',2);
+    for(const [y,h] of [[81,7],[100,13],[129,12],[148,6]]){
+      metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<100?'#fce296':'#955610','#7c500c',1);
+      shine(g,'M54 '+(y+h)+'h72','#ffe39e',1);
+    }
+    metalPath(g,'M170 88H190L200 99V133L190 144H170Z',m.black);
+    for(const x of [170,185])metalPath(g,'M'+x+' 89h4v54h-4Z',m.steel);
+    metalPath(g,'M199 99H223L235 104V128L223 133H199Z',m.steel);
+    shine(g,'M36 89Q40 77 60 77H125','#fff1c6',2);
+  }
+  function saw(g,m) {
+    metalPath(g,'M23 104L31 99H111V133H31L23 128Z',m.black);
+    shine(g,'M28 110H102','#8798a1',2);
+    metalPath(g,'M92 75L112 59L186 50V182L112 173L92 157Z',m.black);
+    for(const x of [103,112,165])shine(g,'M'+x+' 73v86','#748387',1);
+    metalPath(g,'M166 50Q131 116 166 182H275V50Z',m.steel);
+    for(let j=0;j<3;j++)shine(g,'M'+(175+j*4)+' 52q-30 64 0 128','#273f4a',1);
+    metalPath(g,'M201 72H229Q237 72 237 79T229 86H201Q193 86 193 79T201 72Z',m.hollow);
+    shine(g,'M203 87H229','#fff',1.5);
+    metalPath(g,'M201 144H226Q234 144 234 150T226 156H201Q194 156 194 150T201 144Z',m.hollow);
+    oval(g,275,116,28,66,m.face);
+    oval(g,275,116,23,58,m.hollow);
+    let rim=el(g,'g',{'data-part':'rear-teeth'});
+    function tooth(angle) {
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const pt=(a,b,k)=>[275+Math.cos(angle+a)*b+k,116+Math.sin(angle+a)*b*2.35];
+      const outer=[pt(-.14,28,0),pt(-.16,28,12),pt(.05,28,12),pt(.12,28,0)];
+      const edge=[outer[1],pt(-.16,24,12),pt(.05,24,12),outer[2]];
+      el(rim,'polygon',{points:points(outer),fill:c<0?m.steel:'#98a6a9',stroke:ink,'stroke-width':1});
+      el(rim,'polygon',{points:points(edge),fill:s<0?'#fffaf0':'#bcc7ca',stroke:ink,'stroke-width':1});
+    }
+    for(let i=-4;i<=4;i++)tooth(i*Math.PI/9);
+    blade(g,271,116,140,m);
+    const near=el(g,'g',{'data-part':'near-rim'});
+    metalPath(near,'M276 50C237 50 237 182 276 182L276 174C245 174 245 58 276 58Z',m.steel);
+    rim=el(g,'g',{'data-part':'saw-teeth'});
+    for(let i=5;i<=13;i++)tooth(i*Math.PI/9);
+  }
+  function drill(g,m) {
+    metalPath(g,'M22 140H149V158H22L17 153V145Z',m.steel);
+    metalPath(g,'M129 52Q63 116 129 180H190V52Z',m.black);
+    for(let x=131;x<159;x+=4)shine(g,'M'+x+' 55q-48 61 0 122','#53636a',1);
+    oval(g,190,116,41,64,m.face);
+    oval(g,190,116,36,59,m.black);
+    oval(g,193,116,33,55,'#435559');
+    oval(g,195,88,14,20,m.hollow);
+    oval(g,184,149,13,17,m.hollow);
+    blade(g,194,88,114,m);
+    const bit=el(g,'g',{'data-part':'twist-bit'});
+    metalPath(bit,'M185 139H395L411 149L395 159H185Z',m.steel);
+    for(let x=211;x<382;x+=27){
+      metalPath(bit,'M'+x+' 139q15 3 19 20h13q-4 -17 -20 -20Z',m.hollow,'#172832',.8);
+      shine(bit,'M'+(x+1)+' 140q13 4 17 18','#eff5f3',1.2);
+    }
+    metalPath(bit,'M395 139L411 149L391 151Z',m.face);
+  }
+  function renderForce(svg,kind,lang) {
+    const en=lang==='en';
+    const name=en?['Turning tool','Hole saw','Guided drill']:['破壊用シリンダー回し','ホールソー','ガイド付きドリル'];
+    const desc=en?['A molded handle, a metal shaft and a flat tip.','A toothed cup with a guide in the center.','A round guide holds a guide blade and a spiral bit.']:
+      ['握りやすい柄と金属の軸。先端は平たい形です。','筒の縁に刃が並び、中心にガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
+    const m=plate(svg,name[kind],desc[kind]);
+    castShadow(svg,215,194,179,13);
+    const group=el(svg,'g',{'data-part':'force-'+kind,transform:'rotate(-10 220 116)'});
+    [turningTool,saw,drill][kind](group,m);
+  }
+
+  function layer(parent,name) {
+    return el(parent,'g',{'data-part':name});
+  }
+  function cylinder(svg,m,sawView) {
+    castShadow(svg,243,203,151,16);
+    const shell=el(svg,'g',{'data-part':'cylinder',transform:'rotate(-9 220 116)'});
+    const x=sawView ? 247 : 175, y=116;
+    const housing=layer(shell,'housing');
+    metalPath(housing,'M'+x+' 32H339A60 84 0 0 1 339 200H'+x+'Z',m.steel);
+    for(const p of [x+12,x+19,322,329,334]){
+      shine(housing,'M'+p+' 33a60 83 0 0 1 0 166','#263b47',2.3);
+      shine(housing,'M'+(p+2)+' 33a60 83 0 0 1 0 166','#e1e9e7',.9);
+    }
+    for(const [rx,ry,color] of [[62,85,m.face],[58,80,m.steel],[55,76,m.face],[47,65,m.black],[43,59,m.hollow]])
+      oval(housing,x,y,rx,ry,color);
+    oval(housing,x+4,y,39,54,m.hollow,'#122532');
+    if(sawView) {
+      const ring=layer(shell,'cut-ring');
+      oval(ring,x,y,50,69,'none','#662f1b',6);
+      oval(ring,x,y,50,69,'none','#fba557',3);
+      for(let i=0;i<26;i++){
+        const a=i*2.4;
+        const chip=el(ring,'g',{transform:'translate('+(x+51*Math.cos(a))+' '+(y+69*Math.sin(a))+') rotate('+(i*57)+')'});
+        metalPath(chip,'M-3 -3L5 0L0 3Z',i%2?m.steel:m.face,'#6b4431',.7);
       }
     }
-    text(svg, 136, 239, names[kind], { 'font-size': 21, 'font-weight': 700, 'text-anchor': 'middle' });
+    const aperture=sawView ? layer(shell,'plug-window') : shell;
+    if(sawView) {
+      // Only the part of the plug outside the opening is visible from the side.
+      const clipId='opening-'+(++titleSequence);
+      const clip=el(el(svg,'defs'),'clipPath',{id:clipId});
+      el(clip,'rect',{x:-5,y:0,width:x+5,height:232});
+      el(clip,'ellipse',{cx:x,cy:y,rx:43,ry:59});
+      aperture.setAttribute('clip-path','url(#'+clipId+')');
+      castShadow(layer(shell,'plug-shadow'),102,180,72,9);
+    }
+    const plug=layer(aperture,'moving-plug');
+    const insert=el(plug,'g',{transform:'translate('+x+' '+y+')'});
+    if(sawView) {
+      const barrel=layer(insert,'plug-body');
+      barrel.setAttribute('transform','scale(.74 1)');
+      metalPath(barrel,'M0 -57H96A40 57 0 0 1 96 57H0Z',m.black);
+      for(const pos of [11,26,86,92]) {
+        const d='M'+pos+' -57A40 57 0 0 1 '+pos+' 57';
+        shine(barrel,d,'#192d37',7);
+        shine(barrel,d,m.steel,4);
+      }
+      metalPath(barrel,'M60 -46H94L110 -33H74Z',m.steel);
+      shine(barrel,'M69 20H126','#798690',2);
+    }
+    oval(insert,0,0,42,58,m.steel);
+    oval(insert,-2,0,40,54,m.face);
+    oval(insert,-2,0,36,49,'none','#809396',.9);
+    const slot=layer(insert,'keyway');
+    metalPath(slot,'M-11 -34H5V-16H13V0H7V11H12V34H-9V18H-15V3H-8V-10H-11Z',m.hollow);
+    shine(slot,'M6 -14H11V-2H5V13H10V32','#ecebe4',1.5);
+    if(!sawView) {
+      const stress=layer(shell,'torsion');
+      for(const angle of [12,192]){
+        const a=el(stress,'g',{transform:'translate('+x+' '+y+') rotate('+angle+')'});
+        shine(a,'M-69 -21Q-55 -89 7 -91','#a04119',6);
+        metalPath(a,'M7 -101L29 -91L7 -81Z','#a04119','none');
+      }
+      const damaged=layer(insert,'distortion');
+      metalPath(damaged,'M-11 -31L10 -25L8 -15L20 -5L10 8L15 19L8 35L-11 31L-9 20L-23 4L-12 -5Z',m.hollow,'#bd5825',2);
+      shine(damaged,'M-21 3l-7 -7l2 -7l-8 -6M10 11l10 1l4 11l7 4','#773b27',2);
+      shine(damaged,'M9 15l11 1l3 8','#ffcb84',1.8);
+    }
   }
+
+  // Enlarged schematic of the interface only. Two independent failure
+  // examples share the same intact outline, with no tool over the drawing.
+  function barDetail(svg,m,en) {
+    const front=layer(svg,'front-context');
+    for(const [r,fill] of [[56,m.steel],[52,m.face],[39,m.hollow],[37,m.face]])
+      oval(front,67,103,r,r,fill);
+    metalPath(front,'M60 79H74V92H80V103H74V125H60V110H55V100H60Z',m.hollow);
+    metalPath(front,'M57 130H77V145L67 151L57 145Z',m.green,'#074944');
+    el(front,'rect',{x:49,y:125,width:36,height:33,rx:4,stroke:'#08736c','stroke-width':2.5,fill:'none'});
+    for(const d of ['M85 125L150 31','M85 158L150 201'])
+      shine(front,d,'#08736c',1.8).setAttribute('stroke-dasharray','4 4');
+    nameplate(front,67,193,en?'Front':'正面図');
+    const scene=layer(svg,'bar-section');
+    scene.setAttribute('transform','translate(58 0)');
+    metalPath(scene,'M92 28H369V124H92Z',m.face);
+    metalPath(scene,'M92 130H179L190 157L220 181L250 157L261 130H369V204H92Z',m.steel);
+    metalPath(scene,'M156 28H284V124H156Z',m.hollow);
+    metalPath(scene,'M175 33H265V124H175Z',m.black);
+    const bar=layer(scene,'bar-in-groove');
+    metalPath(bar,'M186 51H254V127L249 156L220 178L191 156L186 127Z',m.green,'#064843',2);
+    shine(bar,'M191 57V126L201 149L220 163','#8ce9d5',2);
+    const lostWall=layer(scene,'housing-loss');
+    metalPath(lostWall,'M220 181L250 157L261 130H318L317 149L298 157L286 176L257 189L229 189Z','#fff5df','#a34b20',2);
+    shine(lostWall,'M220 181L250 157L261 130H318','#c25b28',3).setAttribute('stroke-dasharray','6 5');
+    const lostBar=layer(scene,'bar-loss');
+    metalPath(lostBar,'M184 104L203 110L215 100L223 113L243 104L256 110V129L250 157L220 180L190 157L184 129Z','#fff5df','#b95521',2);
+    shine(lostBar,'M186 129L191 156L220 178L249 156L254 129','#bd612f',2.5).setAttribute('stroke-dasharray','5 5');
+    for(const [piece,x,y] of [[lostWall,285,152],[lostBar,220,130]]){
+      for(let i=0;i<5;i++){
+        const chip=el(piece,'g',{transform:'translate('+(x-12+i*6)+' '+(y+(i%2?8:-4))+') rotate('+(i*68)+')'});
+        metalPath(chip,'M-3 2L1 -4L5 3Z',piece===lostWall?m.steel:m.green,'#81431f',.7);
+      }
+    }
+    for(const [x,y,s] of [[132,82,en?'Plug':'内筒'],[136,175,en?'Housing':'外筒'],[220,80,en?'Bar':'バー']]) {
+      el(scene,'rect',{x:x-40,y:y-22,width:80,height:32,rx:5,fill:x===220?'#074a48':'#f7faf9',opacity:.94});
+      text(scene,x,y,s,{'font-size':19,'font-weight':700,'text-anchor':'middle',fill:x===220?'white':'#183440'});
+    }
+  }
+  function renderDamage(svg,kind,phase,lang,title,desc) {
+    const key=kind+'-'+lang;
+    if(svg.getAttribute('data-scene')!==key) {
+      const m=plate(svg,title,desc);
+      if(kind===2)barDetail(svg,m,lang==='en');
+      else cylinder(svg,m,kind===1);
+      svg.setAttribute('data-scene',key);
+    }
+    svg.setAttribute('data-phase',phase);
+    svg.childNodes[0].textContent=title;
+    svg.childNodes[1].textContent=desc;
+  }
+
 
   // An enlarged profile: both grooves use exactly the same scale.
   function renderCuts(svg, d, lang) {
@@ -852,5 +1116,5 @@
     }
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderKit, renderDamage, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));
