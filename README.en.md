@@ -82,8 +82,9 @@ The spacers have openings for the key and rods and a notch for the bar. This cut
 
 ### How many keys?
 
-- Choose 2 to 5 depths and 1 to 9 discs.
-- Compare the key shapes and totals when each disc can sit on either side and when all discs must sit on the same side.
+- Trace the point of contact from the C-shaped disc to the edge of the key.
+- Choose 2 to 5 depths. Count the shapes at one slot, then combine all nine slots.
+- Fit 0 to 9 discs and see how empty slots affect the number of patterns the lock can distinguish.
 
 ### Learn
 
@@ -181,21 +182,31 @@ A damaged keyway or a missing plug does not tell you whether the door bolt has r
 
 ### Count distinct key shapes
 
-In “How many keys?” choose 5 depths and 1 disc.
-With “Either side,” each edge has five possible depths. At depth 0 the two edges are both uncut, so we counted the same shape twice.
-Subtract one to get 2 × 5 − 1 = 9 shapes.
+Each of the nine slots can hold one disc. In “How many keys?” find the dot where the disc touches the key.
+Find the same dot on the flat face of the key. Blue marks the left edge and orange marks the right.
 
-Choose 2 discs. Each choice for the first disc leaves nine choices for the second, giving 9 × 9 = 81.
-Now choose 9 discs and compare the two settings.
+Choose 5 depths and “Either side.” There are four cuts on the left and four on the right.
+Depth 0 leaves both edges uncut. Count that shape just once to get 4 + 1 + 4 = 9 shapes.
+For two slots, each choice at the first slot leaves nine choices at the second, giving 9 × 9 = 81.
+Compare the results for all nine slots.
 
 | Key edge | Choices per position | Theoretical key differs for 9 discs |
 | --- | ---: | ---: |
 | Either side | 9 | 9⁹ = 387,420,489 |
-| One side | 5 | 5⁹ = 1,953,125 |
+| Left only | 5 | 5⁹ = 1,953,125 |
+
+#### What if one slot is empty?
+
+With “Either side” selected, choose 8 discs in step 4. Slots 1 to 8 have discs. Slot 9 is empty.
+Imagine two keys that differ only at slot 9. One has depth 0 there and the other has depth 4.
+With no disc to check that position, both pass it equally well.
+
+Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
+There are still 387,420,489 possible key shapes. Choose a slot number to add or remove just that disc.
 
 #### What if a disc treats different depths alike?
 
-Open “Explore further · Group depths by disc.” Initially, only disc 1 groups depths 1 and 2 together.
+Choose 9 discs again and open “Explore further.” Initially, only disc 1 groups depths 1 and 2 together.
 This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
 The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
 

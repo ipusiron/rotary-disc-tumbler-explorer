@@ -74,7 +74,7 @@ function boot(lang, options = {}) {
   const drawn = [];
   context.RotaryDiagrams = {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
-    renderToolFace() {}, renderKit() {},
+    renderToolFace() {}, renderKit() {}, renderCountEdge() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
   };
@@ -1040,4 +1040,68 @@ test('the force lesson starts with an unselected choice and reveals only the cho
     assert.equal(page.elements.get('force-panel').hidden,true);
     assert.equal(page.elements.get('force-observe').hidden,true);
   }
+});
+
+for (const lang of ['ja','en']) {
+  test('an empty slot ignores every shape, including any saved grouping ('+lang+')',()=>{
+    const page=boot(lang);
+    click(page,'tab-count');
+    const change=value=>page.listeners.get('count-discs:change')({target:{value}});
+    const el=id=>page.elements.get(id);
+    change('8');
+    assert.equal(el('room-9').dataset.empty,'true');
+    assert.equal(text(page,'count-total'),'43,046,721');
+    assert.equal(text(page,'count-factors'),'9 × 9 × 9 × 9 × 9 × 9 × 9 × 9 × 1');
+    assert.equal(text(page,'group-total'),'33,480,783');
+    change('slot-1');
+    assert.equal(text(page,'group-total'),'4,782,969');
+    assert.equal(text(page,'group-original'),text(page,'count-total'));
+    assert.equal(el('group-disc-1').hidden,true);
+    assert.equal(el('group-disc-2').tabIndex,0);
+    change('slot-3');
+    page.listeners.get('group-disc-2:keydown')({key:'ArrowRight',preventDefault(){}});
+    assert.equal(el('group-disc-4').tabIndex,0);
+    change('0');
+    assert.equal(el('group-experiment').hidden,true);
+    assert.equal(el('group-no-disc').hidden,false);
+    assert.equal(text(page,'count-total'),'1');
+    assert.equal(text(page,'group-total'),'1');
+    assert.match(text(page,'count-all'),/387,420,489/);
+    click(page,'count-one');
+    assert.equal(text(page,'count-total'),'1');
+    change('slot-1');
+    assert.equal(text(page,'count-total'),'5');
+    assert.equal(text(page,'group-total'),'4');
+    assert.equal(el('group-disc-1').tabIndex,0);
+    change('9');
+    click(page,'count-both');
+    assert.equal(el('group-experiment').hidden,false);
+    assert.equal(text(page,'group-total'),'301,327,047');
+    assert.equal(text(page,'count-total'),'387,420,489');
+  });
+}
+
+test('closed slot selector stops at zero and distinguishes a custom eight from the preset',()=>{
+  const page=boot('ja');
+  click(page,'tab-count');
+  const control=page.elements.get('count-discs');
+  const key=(key,altKey=false)=>{
+    let handled=false;
+    page.listeners.get('count-discs:keydown')({key,altKey,preventDefault(){handled=true;}});
+    return handled;
+  };
+  page.listeners.get('count-discs:change')({target:{value:'slot-1'}});
+  assert.equal(control.value,'custom');
+  assert.equal(key('ArrowDown',true),false);
+  assert.equal(key('8'),true);
+  assert.equal(control.value,'8');
+  assert.equal(page.elements.get('room-9').dataset.empty,'true');
+  assert.equal(page.elements.get('room-1').dataset.empty,'false');
+  for(let i=0;i<12;i++)key('ArrowDown');
+  assert.equal(control.value,'0');
+  assert.equal(text(page,'count-total'),'1');
+  key('ArrowUp');
+  assert.equal(control.value,'1');
+  key('Home');
+  assert.equal(control.value,'9');
 });

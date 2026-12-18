@@ -1308,3 +1308,41 @@ test('side and end views of the drill bit have the same center and diameter rela
   assert.ok(Math.abs((y-116)/128-yEnd/198)<.001);
   assert.ok(Math.abs(9*scale/128-num(tip.childNodes[0],'ry')/198)<.001);
 });
+
+test('the key count diagrams use the same C-disc, pivot and contact as the live front view', () => {
+  for (const side of ['L','R']) for (let depth=0;depth<=C.MAX_DEPTH;depth++) {
+    const key=C.keyFromCuts(Array.from({ length:C.COUNT },()=>({side,depth})));
+    const lock={sides:Array(C.COUNT).fill(side),steps:Array(C.COUNT).fill(depth)};
+    const live=draw('renderFront',{selected:0,key,lock,bar:false});
+    const svg=draw('renderCountEdge',{side,depth});
+    for (const [id,attr] of [['disc-front','d'],['disc-turning','transform'],['axis-rod','cx'],
+      ['backup-pin','cy'],['tumbler-spring','d'],['key-section','width']]) {
+      const value=svg.parts(id)[0].getAttribute(attr);
+      assert.ok(value);
+      assert.equal(value,live.parts(id)[0].getAttribute(attr));
+    }
+    assert.equal(num(svg.parts('key-contact-edge')[0],'x1'),round3(D.FACE.cx+D.FACE.s*C.keyEdgeX(side,depth)));
+    assert.equal(num(svg.parts('key-pass-edge')[0],'x1'),round3(D.FACE.cx+D.FACE.s*C.sign(side)*C.KEY.half));
+  }
+});
+
+test('key counting keeps the same highlighted left or right edge in both projections, including depth zero', () => {
+  for (const lang of ['ja','en']) for (const side of ['L','R']) {
+    const left=side==='L', color=left?'#185789':'#984506';
+    const title=lang==='ja'?(left?'鍵の左の縁':'鍵の右の縁'):(left?'Left edge of key':'Right edge of key');
+    for (let depth=0;depth<=C.MAX_DEPTH;depth++) {
+      const svg=draw('renderCountEdge',{lang,side,depth});
+      assert.equal(svg.parts('count-edge-name')[0].textContent,title);
+      const profile=svg.parts('count-edge-profile')[0];
+      assert.equal(profile.getAttribute('stroke'),color);
+      assert.equal(svg.parts('key-contact-edge')[0].getAttribute('stroke'),color);
+      const [a,b,c,d]=polygon(profile);
+      const band=svg.parts('count-key-band')[0];
+      const width=num(band,'width');
+      assert.equal(a[0],d[0]);
+      assert.equal(b[0],c[0]);
+      assert.equal(b[0],round3(num(band,'x')+(left?0:width)));
+      assert.equal(round3((b[0]-a[0])*C.sign(side)/width),round3(C.KEY.step*depth/(C.KEY.half+C.keyEdge(depth))));
+    }
+  }
+});

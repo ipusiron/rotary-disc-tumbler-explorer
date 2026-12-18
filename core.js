@@ -505,10 +505,16 @@
 
   // Entry j joins depths j and j+1. The resulting groups are disjoint.
   // The group containing the uncut shape is shared by both edges.
-  function countGroupedKeys(settings, joins) {
+  // At an empty position no disc reads either edge. All depths belong
+  // to one group, but keep the user's joins for when the disc returns.
+  function countGroupedKeys(settings, joins, empty=Array(COUNT).fill(false)) {
     const {steps,discs,both}=settings;
     const {total:original}=countKeyDiffers(settings);
     if (!Array.isArray(joins) || joins.length<discs || joins.length>COUNT) throw new RangeError('Invalid disc list.');
+    if (!Array.isArray(empty) || empty.length<discs || empty.length>COUNT) throw new RangeError('Invalid position list.');
+    for (const value of empty) {
+      if (typeof value!=='boolean') throw new TypeError('Specify whether each position is empty.');
+    }
     const groups=Array.from({length:discs},(_,i)=>{
       const row=joins[i];
       if (!Array.isArray(row) || row.length<steps-1 || row.length>MAX_DEPTH) throw new RangeError('Invalid depth list.');
@@ -516,7 +522,7 @@
       for(let depth=1;depth<steps;depth++){
         const join=row[depth-1];
         if(typeof join!=='boolean') throw new TypeError('Choose which depths to group.');
-        if(!join) sets.push([]);
+        if(!empty[i] && !join) sets.push([]);
         sets[sets.length-1].push(depth);
       }
       return sets;

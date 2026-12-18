@@ -43,7 +43,7 @@
     speed: 'normal', tab: 'disc',
     quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, recap:false, beforeReset:null,
     count: {
-      steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,
+      steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,empty:Array(C.COUNT).fill(false),
       joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
     },
     // The tab "How a disc works": how the solid disc and the four discs are
@@ -837,7 +837,7 @@
   function countExtension() {
     const discs=Array.from({length:C.COUNT},(_,i)=>`<button type="button" role="radio"
       id="group-disc-${i+1}" aria-checked="false" tabindex="-1">
-      <span>${U((i+1)+'番','Disc '+(i+1))}</span><b id="group-ways-${i+1}"></b>
+      <span>${U((i+1)+'番','Slot '+(i+1))}</span><b id="group-ways-${i+1}"></b>
     </button>`).join('');
     const pairs=Array.from({length:C.MAX_DEPTH},(_,i)=>`<label id="join-label-${i+1}">
       <input id="join-${i+1}" type="checkbox">${U(i+'と'+(i+1),i+' &amp; '+(i+1))}
@@ -845,106 +845,164 @@
     const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
       id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i)}<b>${i}</b></span>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
-      <summary>${U('発展　板ごとに段差をまとめる','Explore further · Group depths by disc')}</summary>
+      <summary>${U('発展　ディスクが段差の違いを見分けられないと？','Explore further · What if a disc accepts more than one depth?')}</summary>
       <div class="group-lab">
-        <p>${U('板（ディスク）を選び、段差が違っても同じ扱いにする組にチェックを入れます。別の板に切り替えても、前の板の設定は残ります。','Choose a disc and check each pair of depths it should treat alike. Switching discs keeps your other settings.')}</p>
-        <p id="group-example" class="note">${U('最初の例では、1番だけ段差1と2を1組にしています。全ての板を同じ条件に戻すには「すべての組を解除」を押してください。','The example groups depths 1 and 2 on disc 1 only. Choose “Clear all groups” to start with every depth separate.')}</p>
-        <div class="group-heading">
-          <h3 id="group-select">${U('板を選ぶ','Choose a disc')}</h3>
-          ${button('group-reset','すべての組を解除','Clear all groups')}
-        </div>
-        <div class="group-discs" role="radiogroup" aria-labelledby="group-select">${discs}</div>
-        <div class="group-editor">
-          <fieldset>
-            <legend id="group-label"></legend>
-            <div class="group-pairs" id="group-pairs">${pairs}</div>
-            <p class="small" id="group-chain"></p>
-          </fieldset>
-          <div class="group-results" role="status" aria-atomic="true">
-            <div class="group-totals" id="group-totals">
-              <div>${U('通常の鍵違い数','Original count')}<b id="group-original"></b></div>
-              <div>${U('板が区別できる数','Distinct patterns')}<strong id="group-total"></strong></div>
+        <p>${U('空の部屋では、どの段差も通りました。では、ディスクを入れても、一部の段差を見分けられないとしたらどうでしょうか。','An empty slot accepts every depth. Now keep a disc in place and let it treat some neighboring depths alike.')}</p>
+        <p id="group-example" class="note">${U('まず1番だけ、段差1と2のどちらでも通るとします。下の図で、1と2が同じ枠に入っているのを確かめましょう。','The example groups depths 1 and 2 on disc 1 only. Choose “Clear all groups” to start with every depth separate.')}</p>
+        <p id="group-no-disc" class="note" hidden>${U('今は9部屋とも空です。④でディスクを1枚以上入れると、段差を選べます。','All slots are empty. Fit at least one disc in step 4 to explore depth groups.')}</p>
+        <div id="group-experiment">
+          <div class="group-heading">
+            <h3 id="group-select">${U('ディスクが入っている部屋を選ぶ','Choose an occupied slot')}</h3>
+            ${button('group-reset','すべての組を解除','Clear all groups')}
+          </div>
+          <div class="group-discs" role="radiogroup" aria-labelledby="group-select">${discs}</div>
+          <div class="group-editor">
+            <fieldset>
+              <legend id="group-label"></legend>
+              <div class="group-pairs" id="group-pairs">${pairs}</div>
+              <p class="small" id="group-chain"></p>
+            </fieldset>
+            <div class="group-demo">
+              <div class="group-pieces">${shapes}</div>
+              <p id="group-names"></p>
             </div>
-            <p id="group-change"></p>
-            <p id="group-rule"></p>
-            <p id="group-product"></p>
-          </div>
-          <div class="group-demo">
-            <div class="group-pieces">${shapes}</div>
-            <p id="group-names"></p>
+            <div class="group-results" role="status" aria-atomic="true">
+              <p id="group-rule"></p>
+              <p id="group-product"></p>
+              <div class="group-totals" id="group-totals">
+                <div>${U('④の組み合わせ','Count in step 4')}<b id="group-original"></b></div>
+                <div>${U('段差をまとめた後','Distinct patterns')}<strong id="group-total"></strong></div>
+              </div>
+              <p id="group-change"></p>
+            </div>
           </div>
         </div>
-        <p class="small" id="group-saved" hidden>${U('上の設定で範囲外になった板や段差は、計算から外しています。範囲を戻すと設定も戻ります。','Groups outside the selected range are ignored. They return when you restore those discs or depths.')}</p>
-        <p class="small">${U('上で数えた鍵の形は減りません。ここで減るのは、板が区別できる組み合わせです。この計算は模型の例です。','The number of physical key shapes stays the same. This example counts the patterns the model can distinguish.')}</p>
+        <p class="small" id="group-saved" hidden>${U('空の部屋や、選んだ範囲を超える段差の設定は計算に入りません。元に戻すと、前の設定を使えます。','Groups outside the selected range are ignored. They return when you restore those discs or depths.')}</p>
+        <p class="small">${U('④で空にした部屋は、ここでも1通りです。ほかの部屋の設定はそのまま残ります。','Each empty slot from step 4 still contributes a factor of 1. The settings for the other slots stay in place.')}</p>
       </div>
     </details>`;
   }
 
   function countPanel() {
-    const select = (id, label, min, max) => `<label>${label}
-      <select id="count-${id}">${Array.from({length:max-min+1},(_,i)=>`<option value="${i+min}">${i+min}</option>`).join('')}</select></label>`;
-    const edge = (side, label) => `<div id="count-edge-${side}" class="count-edge">
+    const edge=(side,label)=>`<div id="count-edge-${side}" class="count-edge">
       <b>${label}</b><div>${Array.from({length:C.MAX_DEPTH},(_,i)=>countCut(side,i+1)).join('')}</div></div>`;
+    const figure=(side,label)=>`<figure class="disc-reading edge-${side}">
+      <figcaption>${label}</figcaption>${svg('count-disc-'+side)}
+    </figure>`;
+    const positions=Array.from({length:C.COUNT},(_,i)=>i+1);
     return `<div class="card count-card">
       <h2>${U('何通りの鍵が<wbr>作れる？','How many different keys can we make?')}</h2>
-      <p class="guide">${U('ディスクが読むのは鍵の片側だけです。同じ位置の反対側だけを変えても、鍵を奥まで差したときの板の位置は同じです。左右を選べる場合と片側だけの場合を比べましょう。','Each disc reads one edge of the key. Changing only the opposite edge at that position gives the same result with the key fully inserted. Compare using either edge with using just one.')}</p>
-      <dl class="count-def">
-        <dt>${U('鍵違い','Key patterns')}</dt><dd>${U('鍵山の並びが違うために、別の鍵が必要になることです。各ディスクが読む側の縁だけを刻み、同じ形の鍵は1通りと数えます。','Each distinct pattern of cuts counts as one key. At each position, only the edge the disc reads may be cut.')}</dd>
-      </dl>
-      <div class="count-controls">
-        <div class="count-sizes">
-          ${select('steps',U('段差の数','Depths'),2,C.MAX_DEPTH+1)}
-          ${select('discs',U('ディスクの枚数','Discs'),1,C.COUNT)}
+      <p class="guide">${U('この模型には、ディスクを1枚ずつ入れる「部屋」が9つあります。まず、1部屋だけを見てみましょう。','This lock has nine slots, each with room for one disc. Start with just one slot.')}</p>
+      <div class="count-lesson">
+        <h3><span>1</span>${U('ディスクは鍵のどこに当たる？','Where does the disc touch the key?')}</h3>
+        <p>${U('金色の部分が鍵です。鍵の左右の端を「縁（ふち）」と呼びます。C字のディスクは、鍵を奥まで差すと、左右どちらか一方の縁に当たります。','The gold piece is the key. Its two long sides are the left and right edges. With the key fully inserted, the C-shaped disc touches just one edge.')}</p>
+        <div class="count-diagrams">
+          ${figure('L',U('左のディスク','Left disc'))}
+          ${figure('R',U('右のディスク','Right disc'))}
         </div>
-        <div class="count-side"><span id="count-side-label">${U('刻む縁','Key edge')}</span>
-          <div class="view-switch" role="radiogroup" aria-labelledby="count-side-label">
-            <button type="button" role="radio" id="count-both" aria-checked="false" tabindex="-1">${U('左右を選ぶ','Either side')}</button>
-            <button type="button" role="radio" id="count-one" aria-checked="false" tabindex="-1">${U('片側だけ','One side')}</button>
+        <p class="edge-takeaway">${U('青は鍵の左の縁、オレンジは右の縁です。縁にある刻みの深さを「段差」と呼びます。','Blue marks the left edge of the key and orange marks the right. The disc reads the depth of the cut on the edge it touches.')}</p>
+      </div>
+      <div class="count-lesson">
+        <h3><span>2</span>${U('1部屋分の鍵の形を数えよう','Count the shapes at one slot')}</h3>
+        <p>${U('ここではディスクが当たる縁だけを刻みます。数字が大きいほど刻みが深くなります。段差0はどちらの縁も刻まない形です。','In this model, only the edge the disc reads can have a cut. Larger numbers mean deeper cuts. Zero means both edges are uncut.')}</p>
+        <div class="count-controls">
+          <div class="count-sizes">
+            <label>${U('段差の数','Depths')}<select id="count-steps">${Array.from({length:C.MAX_DEPTH},(_,i)=>`<option value="${i+2}">${i+2} (0–${i+1})</option>`).join('')}</select></label>
+          </div>
+          <div class="count-side"><span id="count-side-label">${U('刻む縁','Key edge')}</span>
+            <div class="view-switch" role="radiogroup" aria-labelledby="count-side-label">
+              <button type="button" role="radio" id="count-both" aria-checked="false" tabindex="-1">${U('左右を選ぶ','Either side')}</button>
+              <button type="button" role="radio" id="count-one" aria-checked="false" tabindex="-1">${U('左だけ','Left only')}</button>
+            </div>
           </div>
         </div>
+        <figure class="count-chart">
+          <div class="count-pieces">
+            ${edge('L',U('左の縁','Left edge'))}
+            <div class="count-edge count-zero"><b>${U('刻まない','Uncut')}</b><div>${countCut('Z',0)}</div></div>
+            ${edge('R',U('右の縁','Right edge'))}
+          </div>
+          <figcaption><strong id="count-formula"></strong><p id="count-body"></p></figcaption>
+        </figure>
       </div>
-      <figure class="count-chart">
-        <figcaption><h3>${U('1か所で選べる鍵の形','Shapes at one position')}</h3>
-          <p>${U('数字は刻みの深さです。段差0では両方の縁がそのままなので、左右を区別しません。','The numbers show cut depths. At depth 0 both edges stay uncut, so either side gives the same shape.')}</p>
-        </figcaption>
-        <div class="count-pieces">
-          ${edge('L',U('左の縁','Left'))}
-          <div class="count-edge count-zero"><b>${U('共通','Uncut')}</b><div>${countCut('Z',0)}</div></div>
-          ${edge('R',U('右の縁','Right'))}
+      <div class="count-lesson">
+        <h3><span>3</span>${U('9部屋すべてにディスクを入れたら？','What if all nine slots hold discs?')}</h3>
+        <p id="count-twice"></p>
+        <div class="count-example">
+          <p id="count-all-factors"></p><strong id="count-all"></strong>
         </div>
-        <p id="count-formula"></p>
-      </figure>
-      <div class="count-sum">
-        <div><strong id="count-multiply"></strong><p id="count-factors"></p></div>
-        <p><span id="count-power"></span><sup id="count-exponent"></sup> = <strong id="count-total"></strong></p>
+        <dl class="count-def">
+          <dt>${U('鍵違い','Key differs')}</dt><dd>${U('鍵の刻みの並びが違い、別の鍵が必要になることです。ここまでは、どの部屋でも段差をすべて区別できると仮定しました。','Different cut patterns require different keys. So far, the model assumes every slot can distinguish all its allowed shapes.')}</dd>
+        </dl>
       </div>
-      <div id="count-status" class="status" role="status" aria-atomic="true">
-        <strong id="count-title"></strong><p id="count-body"></p>
-        <p class="aha"><b class="aha-label">${U('なるほど','Aha')}</b><span id="count-single"></span><span id="count-aha"></span></p>
+      <div class="count-lesson">
+        <h3><span>4</span>${U('部屋を空にするとどうなる？','What changes if a slot is empty?')}</h3>
+        <p>${U('9部屋すべてにディスクを入れる必要はありません。空の部屋には鍵の縁を読むディスクがないので、その位置はどの段差でも通ります。','An empty slot reads neither edge. Every cut passes that position, but the discs in the other slots still check their own positions.')}</p>
+        <div class="room-options">
+          <label for="count-discs">${U('入れるディスク','Discs to fit')}</label>
+          <select id="count-discs" aria-describedby="count-task">
+            <option id="count-custom" value="custom" disabled hidden></option>
+            <optgroup label="${U('手前から順に入れる','Fill from the first slot')}">
+              ${[...positions,0].sort((a,b)=>b-a).map(i=>`<option value="${i}">${U(i+'枚',i===1?'1 disc':i+' discs')}</option>`).join('')}
+            </optgroup>
+            <optgroup label="${U('1部屋だけ変える','Change one slot')}">
+              ${positions.map(i=>`<option id="room-action-${i}" value="slot-${i}"></option>`).join('')}
+            </optgroup>
+          </select>
+          <span id="count-task" class="small"></span>
+        </div>
+        <ol class="room-rack" aria-label="${U('鍵を差す側から順に並んだ9部屋','Nine slots in order from the entrance')}">
+          ${positions.map(i=>`<li id="room-${i}"><b>${U(i+'番','Slot '+i)}</b>
+            <span class="room-icon" aria-hidden="true"><svg viewBox="0 0 54 54">
+              <path d="M48 12L40 6L31 4Q10 2 5 23Q2 38 18 48L24 49L25 43L30 44L30 50L40 48L48 44L45 39L35 38L24 39L18 34L16 26L20 19L27 15L45 15Z" fill="#b9d8ef" stroke="#21567c" stroke-width="1.7" stroke-linejoin="round"/>
+              <circle cx="32" cy="10" r="3" fill="#fff" stroke="#21567c" stroke-width="1.5"/>
+              <path d="M17 24H51V31H17Z" fill="#edc76b" stroke="#785920" stroke-width="1.4"/>
+            </svg></span>
+            <span class="room-empty-text">${U('空','Empty')}</span><strong id="room-value-${i}"></strong>
+          </li>`).join('')}
+        </ol>
+        <div id="count-status" class="status" role="status" aria-atomic="true">
+          <strong id="count-title"></strong>
+          <p id="count-multiply"></p>
+          <div class="count-sum">
+            <p id="count-factors"></p>
+            <p><span id="count-power"></span><sup id="count-exponent"></sup> = <strong id="count-total"></strong>${U('通り','')}</p>
+          </div>
+          <p id="room-explain"></p>
+        </div>
+        <p class="small" id="count-compare"><span id="count-single"></span><span id="count-aha"></span></p>
       </div>
-      <p class="guide">${U('左右を選べると、枚数を増やさずに鍵の種類を増やせます。その分、組み立てるときに段差と左右の両方を確かめる必要があります。','Choosing a side for each disc gives more key shapes without adding discs. It also means checking both the depth and the side of every disc during assembly.')}</p>
-      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。この模型とは別の数え方です。参照した資料では、計算の条件までは公表されていません。鍵違いが多いほど壊しにくいとは限りません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. More key patterns do not necessarily mean better resistance to forced entry.')}</p>
       ${countExtension()}
+      <p class="small count-limit">${U('この模型の計算では、各部屋で自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。数え方の詳細は参照した資料にありません。鍵違いの数だけで錠の壊しにくさは判断できません。','This model assumes independent choices at every slot. A widely used lock in Japan has a published figure of about 150 million key differs. The reference does not give the full counting rules. A higher count alone does not tell you how hard a lock is to break.')}</p>
     </div>`;
   }
 
   function renderGroups() {
-    const {discs,steps,both,joins}=state.count;
-    state.count.selected=Math.min(state.count.selected,discs-1);
+    const {discs,steps,both,joins,empty}=state.count;
+    if(empty[state.count.selected] || state.count.selected<0)state.count.selected=empty.indexOf(false);
     const selected=state.count.selected;
-    const {groups,factors,total,original}=C.countGroupedKeys(state.count,joins);
-    const current=groups[selected], n=selected+1, size=current.length;
+    const settings={steps,discs:C.COUNT,both};
+    const {groups,factors,total}=C.countGroupedKeys(settings,joins,empty);
+    const original=C.countKeyDiffers(settings).perPlace**discs;
+    $('group-no-disc').hidden=discs!==0;
+    $('group-experiment').hidden=!discs;
+    const current=groups[selected]||[], n=selected+1, size=current.length;
     const fmt=value=>value.toLocaleString('en-US');
     for(let i=0;i<C.COUNT;i++){
       const b=$('group-disc-'+(i+1));
-      b.hidden=i>=discs;
+      b.hidden=empty[i];
       b.tabIndex=i===selected?0:-1;
       b.setAttribute('aria-checked',String(i===selected));
-      b.classList.toggle('group-changed',i<discs && groups[i].length<steps);
-      if(i<discs) setText('group-ways-'+(i+1),U(factors[i]+'通り',factors[i]===1?'1 way':factors[i]+' ways'));
+      b.classList.toggle('group-changed',!empty[i] && groups[i].length<steps);
+      if(!empty[i]) setText('group-ways-'+(i+1),U(factors[i]+'通り',factors[i]===1?'1 way':factors[i]+' ways'));
     }
-    setText('group-label',U(`${n}番で同じ扱いにする段差`,`Depths to group on disc ${n}`));
-    $('group-example').hidden=steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
+    $('group-saved').hidden=!joins.some((r,i)=>r.some((v,j)=>v && (empty[i] || j+1>=steps)));
+    $('group-example').hidden=true;
+    setText('group-original',fmt(original));
+    setText('group-total',fmt(total));
+    if(!discs)return;
+    setText('group-label',U(`${n}番で区別しない段差にチェック`,`Select depths to group in slot ${n}`));
+    $('group-example').hidden=empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
     for(let i=0;i<=C.MAX_DEPTH;i++){
       if(i>0){
@@ -961,20 +1019,17 @@
       U('選ぶと、段差0と1を区別しません。','Select the pair to count both depths as one.'));
     const names=current.map(group=>'['+group.join(U('・',', '))+']').join(' ');
     setText('group-names',names+U(`　${size}組`,size===1?' · 1 group':` · ${size} groups`));
-    const rule=both ? U('左右で同じようにまとめ、0を含む組は左右共通で1通りと数えます。','Both edges use the same groups. Count the group containing 0 only once.'):
+    const rule=both ? U(`左右にそれぞれ${size}組で、合わせて${2*size}通り。段差0を含む組は左右共通なので、1つ引きます。`,`Each edge has ${size} ${size===1?'group':'groups'}, giving ${2*size} in total. Subtract one because both edges share the group containing 0.`):
       U('片側だけなので、組の数がそのまま通り数になります。','With one edge, each group counts once.');
     const expression=both ? `2 × ${size} − 1 = ${factors[selected]}` : String(size);
     setText('group-rule',rule+U(`${n}番は${expression}通りです。`,` Disc ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
     $('group-product').hidden=discs===1;
     setText('group-product',factors.join(' × '));
-    setText('group-original',fmt(original));
-    setText('group-total',fmt(total));
-    const changed=groups.filter(g=>g.length<steps).length;
+    const changed=groups.filter((g,i)=>!empty[i] && g.length<steps).length;
     setText('group-change',changed ?
-      U(`${changed}枚の板で段差をまとめると、通常より${fmt(original-total)}通り減ります。`,
+      U(`${changed}枚のディスクで段差をまとめると、④より${fmt(original-total)}通り減ります。`,
         `Grouping depths on ${changed} ${changed===1?'disc':'discs'} gives ${fmt(original-total)} fewer ${original-total===1?'pattern':'patterns'}.`) :
-      U('すべての段差を区別すると、通常の数と一致します。','All depths are distinct. The two totals match.'));
-    $('group-saved').hidden=!joins.some((r,i)=>r.some((v,j)=>v && (i>=discs || j+1>=steps)));
+      U('すべての段差を区別すると、④と同じ数になります。','All depths are distinct. The two totals match.'));
   }
 
   // After a deliberate action on a small screen, reveal just the missing
@@ -998,13 +1053,27 @@
     const count=state.count;
     on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
     const ids=count.joins.map((_,i)=>'group-disc-'+(i+1));
-    radioKeys(ids,id=>{
-      const i=ids.indexOf(id);
-      if(i<count.discs){count.selected=i;renderGroups();}
-    },()=>count.discs);
+    // Empty slots can be anywhere, so keyboard navigation must skip gaps.
+    function choose(i){
+      if(!count.empty[i]){count.selected=i;renderGroups();}
+    }
+    ids.forEach((id,i)=>{
+      on(id,'click',()=>choose(i));
+      on(id,'keydown',e=>{
+        const available=ids.filter((_,j)=>!count.empty[j]);
+        const n=available.length;
+        if(!n)return;
+        const k=available.indexOf(id);
+        const dest={Home:0,End:n-1,ArrowLeft:(k+n-1)%n,ArrowUp:(k+n-1)%n,ArrowRight:(k+1)%n,ArrowDown:(k+1)%n}[e.key];
+        if(!Number.isInteger(dest))return;
+        e.preventDefault();
+        choose(ids.indexOf(available[dest]));
+        $(available[dest]).focus();
+      });
+    });
     for(let i=1;i<=C.MAX_DEPTH;i++){
       on('join-'+i,'change',e=>{
-        if(i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
+        if(count.selected>=0 && i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
         // The introductory example can disappear or return above the editor.
         // Keep the same pair under the user's finger for a second tap.
         const pair = $('join-label-'+i);
@@ -1023,58 +1092,112 @@
   }
 
   function renderCount() {
-    const { steps, discs, both } = state.count;
-    const { perPlace, total } = C.countKeyDiffers(state.count);
+    const {steps,discs,both,empty}=state.count;
+    const {perPlace,total:all}=C.countKeyDiffers({steps,discs:C.COUNT,both});
     const format = n => n.toLocaleString('en-US');
-    for (const id of ['steps','discs']) $('count-'+id).value = String(state.count[id]);
-    for (const id of ['count-both','count-one']) {
-      const active = both === (id === 'count-both');
-      $(id).setAttribute('aria-checked', String(active));
-      $(id).tabIndex = active ? 0 : -1;
+    const total=perPlace**discs;
+    $('count-steps').value=String(steps);
+    // Keep a hand-picked arrangement distinct from a preset of the same size.
+    const custom=empty.some((absent,i)=>absent!==(i>=discs));
+    setText('count-custom',U(`指定の${discs}枚`,`Custom (${discs})`));
+    $('count-discs').value=custom?'custom':String(discs);
+    for(const id of ['count-both','count-one']) {
+      const active=both===(id==='count-both');
+      $(id).setAttribute('aria-checked',String(active));
+      $(id).tabIndex=active?0:-1;
     }
-    for (const side of C.SIDES) {
-      for (let i = 1; i <= C.MAX_DEPTH; i++) $('count-cut-'+side+i).hidden = i >= steps;
+    for(const side of C.SIDES) {
+      const figure=$('count-disc-'+side);
+      const depth=Math.min(2,steps-1);
+      if(figure.dataset.depth!==String(depth)){
+        D.renderCountEdge(figure,{lang:state.lang,side,depth});
+        figure.dataset.depth=String(depth);
+      }
+      for(let i=1;i<=C.MAX_DEPTH;i++)$('count-cut-'+side+i).hidden=i>=steps;
     }
-    $('count-edge-R').hidden = !both;
-    const formula = both ? `2 × ${steps} − 1` : `${steps - 1} + 1`;
-    setText('count-formula',U(`1か所で${formula}＝${perPlace}通り`,`${formula} = ${perPlace} shapes`));
-    setText('count-multiply', discs === 1
-      ? U('ディスクが1枚なら','With one disc')
-      : U(`1か所${perPlace}通りを${discs}枚分掛ける`,`${perPlace} choices at each of ${discs} positions`));
-    setText('count-factors',discs === 1 ? U('1か所の数と同じです。','Use the count for one position.') : Array(discs).fill(perPlace).join(' × '));
+    $('count-edge-R').hidden=!both;
+    const cuts=steps-1;
+    setText('count-formula',both
+      ? U(`左${cuts}通り ＋ 刻まない1通り ＋ 右${cuts}通り ＝ ${perPlace}通り`,`${cuts} left + 1 uncut + ${cuts} right = ${perPlace} shapes`)
+      : U(`左${cuts}通り ＋ 刻まない1通り ＝ ${perPlace}通り`,`${cuts} left + 1 uncut = ${perPlace} shapes`));
+    setText('count-body',both
+      ? U(`左右どちらも段差0は同じ形なので、真ん中に1つだけ置きます。${steps} ＋ ${steps} − 1 ＝ ${perPlace} です。`,`Depth 0 is the same on both edges, so it appears just once in the center. ${steps} + ${steps} − 1 = ${perPlace}.`)
+      : U('右の縁は刻みません。左の縁を刻まない形も1通りです。','The right edge stays uncut. Include one shape with the left edge uncut too.'));
+    setText('count-twice',U(`1番の形を1つ決めても、2番の形は${perPlace}通りから選べます。2部屋なら ${perPlace} × ${perPlace} ＝ ${perPlace*perPlace}通り。9部屋なら、${perPlace}を9個並べて掛けます。`,
+      `Each of the ${perPlace} shapes in slot 1 can go with any of the ${perPlace} shapes in slot 2. Two slots give ${perPlace} × ${perPlace} = ${perPlace*perPlace} patterns. For nine slots, multiply nine factors of ${perPlace}.`));
+    setText('count-all-factors',Array(C.COUNT).fill(perPlace).join(' × '));
+    setText('count-all',U(`${perPlace}⁹ ＝ ${format(all)}通り`,`${perPlace}⁹ = ${format(all)} patterns`));
+    const factors=empty.map((absent,i)=>{
+      const n=i+1, factor=absent?1:perPlace;
+      $('room-'+n).dataset.empty=String(absent);
+      setText('room-value-'+n,U(factor+'通り',absent?'1 way':factor+' ways'));
+      setText('room-action-'+n,absent?U(`入れる（${n}番）`,`Fill slot ${n}`):U(`空にする（${n}番）`,`Empty slot ${n}`));
+      return factor;
+    });
+    setText('count-task',discs===C.COUNT?
+      U('メニューで「8枚」を選び、9番を見てみましょう。部屋を指定するには「1部屋だけ変える」を使います。','Choose 8 discs and look at slot 9. Open the menu and use “Change one slot” to pick a specific slot.'):
+      U('枚数を選ぶと1番から順に入ります。同じメニューの「1部屋だけ変える」では、部屋を指定できます。','Choose a count to fill from slot 1, or use “Change one slot” in the same menu to add or remove a single disc.'));
+    const blanks=C.COUNT-discs;
+    setText('count-title',U(`ディスク${discs}枚・空き${blanks}部屋`,`${discs} ${discs===1?'disc':'discs'} in 9 slots · ${blanks} empty`));
+    setText('count-multiply',!blanks?
+      U(`今はすべての部屋で${perPlace}通りの形を区別できます。`,`Every slot distinguishes ${perPlace} shapes.`):
+      U(`空の部屋では${perPlace}通りの形を区別できず、全部を1通りと数えます。`,`An empty slot treats all ${perPlace} shapes alike, so its factor is 1.`));
+    setText('count-factors',factors.join(' × '));
     setText('count-power',String(perPlace));
     setText('count-exponent',String(discs));
     setText('count-total',format(total));
-    setText('count-title',U(`理論上の鍵違い数は${format(total)}通り`,`${format(total)} possible keys`));
-    setText('count-body',both
-      ? U(`左と右に各${steps}通り。段差0を2回数えたので、1を引きます。`,`Each side has ${steps} depths. Subtract one because we counted depth 0 twice.`)
-      : U(`左だけにすると、刻む深さが${steps - 1}通り、刻まない形が1通りです。`,`The left edge has ${steps - 1} cut ${steps === 2 ? 'depth' : 'depths'} plus the uncut shape.`));
-    const single = C.countKeyDiffers({steps, discs, both:false}).total;
-    const double = C.countKeyDiffers({steps, discs, both:true}).total;
-    const ratio = double / single;
-    const rounded = Number(ratio.toFixed(ratio < 10 ? 1 : 0));
-    const approx = rounded === ratio ? '' : U('約','about ');
-    setText('count-single',U(
-      `片側だけなら1か所${steps}通り、${discs}枚で${format(single)}通り。`,
-      `One side gives ${steps} shapes per disc and ${format(single)} keys. `));
-    setText('count-aha',U(
-      `左右を選べると${format(double)}通りで、${approx}${rounded}倍です。`,
-      `Either side gives ${format(double)} keys, ${approx}${rounded} times as many.`));
+    const first=empty.indexOf(true)+1;
+    setText('room-explain',!discs?
+      U(`9部屋とも空なので、${format(all)}通りの鍵をすべて同じものとして扱います。区別できるのは1通りです。`,
+        `All nine slots are empty. All ${format(all)} shapes count as one pattern.`):
+      blanks?
+      U(`ほかの8か所が同じなら、${first}番の段差が0でも${cuts}でも、この錠は2本の鍵を区別できません。鍵の形は${format(all)}通りのままです。`,
+        `Two keys that differ only in slot ${first}, one at depth 0 and one at depth ${cuts}, count as the same pattern. There are still ${format(all)} possible key shapes.`):
+      U('ディスクを外しても、作れる鍵の形は減りません。変わるのは錠が区別できる数です。','Removing a disc changes how many patterns the lock can distinguish. The physical key shapes stay the same.'));
+    const single=steps**discs, double=(2*steps-1)**discs;
+    const ratio=double/single, rounded=Number(ratio.toFixed(ratio<10?1:0));
+    const approx=rounded===ratio?'':U('約','about ');
+    setText('count-single',discs?U(`${discs}枚で、左だけなら${format(single)}通り。`,`Left only gives ${format(single)} patterns. `):'');
+    setText('count-aha',discs?U(`左右を選べると${format(double)}通りで、${approx}${rounded}倍です。`,`Either side gives ${format(double)} patterns, ${approx}${rounded} times as many.`):'');
+    $('count-compare').hidden=!discs;
     renderGroups();
   }
 
   function bindCount() {
     bindGroups();
-    for (const id of ['steps','discs']) {
-      on('count-'+id,'change',e=>{
-        const n = Number(e.target.value);
-        const [min,max] = id === 'steps' ? [2,C.MAX_DEPTH+1] : [1,C.COUNT];
-        if (Number.isInteger(n) && n >= min && n <= max) state.count[id] = n;
-        renderCount();
-      });
+    const count=state.count;
+    on('count-steps','change',e=>{
+      const n=Number(e.target.value);
+      if(Number.isInteger(n) && n>=2 && n<=C.MAX_DEPTH+1)count.steps=n;
+      renderCount();
+    });
+    function setRooms(choice){
+      if(choice.startsWith('slot-')){
+        const i=Number(choice.slice(5))-1;
+        if(Number.isInteger(i) && i>=0 && i<C.COUNT)count.empty[i]=!count.empty[i];
+      }else{
+        const n=Number(choice);
+        if(choice!=='' && Number.isInteger(n) && n>=0 && n<=C.COUNT)count.empty=count.empty.map((_,i)=>i>=n);
+      }
+      count.discs=count.empty.filter(absent=>!absent).length;
+      renderCount();
     }
+    on('count-discs','change',e=>setRooms(e.target.value));
+    // A closed select commits each arrow immediately. Stop at 0 discs
+    // instead of running the individual slot actions while browsing counts.
+    on('count-discs','keydown',e=>{
+      if(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing)return;
+      if(typeof CSS!=='undefined' && CSS.supports('selector(:open)') && e.currentTarget.matches(':open'))return;
+      const n=count.discs;
+      const presets={ArrowDown:n-1,ArrowRight:n-1,ArrowUp:n+1,ArrowLeft:n+1,
+        Home:C.COUNT,End:0,PageUp:C.COUNT,PageDown:0};
+      const next=/^[0-9]$/.test(e.key)?Number(e.key):presets[e.key];
+      if(!Number.isInteger(next))return;
+      e.preventDefault();
+      setRooms(String(Math.max(0,Math.min(C.COUNT,next))));
+    });
     radioKeys(['count-both','count-one'],id=>{
-      state.count.both = id === 'count-both';
+      count.both=id==='count-both';
       renderCount();
     });
     renderCount();
