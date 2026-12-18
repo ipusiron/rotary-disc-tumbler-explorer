@@ -154,6 +154,8 @@ The close-up below the front view shows the grooves and bar tip at 4× magnifica
 
 Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.
 
+In ④, choose “Watch demo” to see all nine discs line up with the current settings. Pause to compare the drawings with the explanation above them. Choose “Resume” to keep watching or select a disc to take over. Once the lock opens, choose “Replay” to watch again.
+
 Hints start on. Look above the controls for the current step, your progress and what to do next. The magenta marks show where to act in the drawing. Expand “Line up all nine discs” to see all the steps.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 

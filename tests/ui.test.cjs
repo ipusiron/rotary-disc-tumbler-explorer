@@ -62,7 +62,10 @@ function boot(lang, options = {}) {
     location: { search: '?lang=' + lang },
     localStorage: { getItem() { return null; }, setItem(key, value) { saved[key] = value; } },
     // With reduce, movements jump straight to where they end.
-    matchMedia(query) { return { matches: (Boolean(options.reduce) && query.includes('reduced-motion')) || (Boolean(options.wide) && query.includes('min-width: 1024px')), addEventListener() {} }; },
+    matchMedia(query) {
+      if (options.motion && query.includes('reduced-motion')) return options.motion;
+      return { matches: (Boolean(options.reduce) && query.includes('reduced-motion')) || (Boolean(options.wide) && query.includes('min-width: 1024px')), addEventListener() {} };
+    },
     requestAnimationFrame(cb) { return options.frames ? options.frames.push(cb) : 0; },
     cancelAnimationFrame(id) { if (options.frames && id) options.frames[id - 1] = null; },
     setTimeout() { return 0; },
@@ -1750,4 +1753,123 @@ test('the upper hint switches to restart when the drawing shows an overshoot',()
     assert.equal(page.drawn.at(-1).cue.action,'restart');
     assert.ok(text(page,'tool-drag-note').includes(text(page,'tool-next')));
   }
+});
+
+function demoPlayer(lang,mode,reduce=false) {
+  const frames=[];
+  const motion={matches:reduce,addEventListener(type,listener){ this[type]=listener; }};
+  const page=boot(lang,{frames,motion});
+  click(page,'tab-tool');
+  click(page,'tool-groove-'+mode);
+  let cursor=0,time=0;
+  const draw=()=>page.drawn.at(-1);
+  const button=page.elements.get('tool-next');
+  const toggle=()=>{ assert.equal(button.disabled,false); click(page,'tool-next'); };
+  function tick() {
+    time+=80;
+    const end=frames.length;
+    while (cursor<end) frames[cursor++]?.(time);
+  }
+  function until(done) {
+    for (let i=0;i<1000;i++) {
+      if (done(draw())) return;
+      tick();
+    }
+    assert.fail('Demo did not reach the expected state');
+  }
+  return {page,draw,button,toggle,tick,until,motion};
+}
+
+test('the demo plays all three settings through the normal model and stops at the open position',()=>{
+  for (const [lang,mode,reduce] of [['ja','all',false],['en','none',true],['en','trap',false]]) {
+    const {page,button,draw,toggle,tick,until}=demoPlayer(lang,mode,reduce);
+    assert.equal(button.dataset.demo,'start');
+    toggle();
+    let compared=false;
+    until(()=>{
+      compared ||= !page.elements.get('compare-cuts').hidden;
+      return button.dataset.demo==='replay';
+    });
+    assert.equal(compared,mode==='trap');
+    const poses=page.drawn;
+    assert.equal(poses.some(p=>p.model.blocked),mode==='trap');
+    for (const kind of ['slide','pick','wrench']) assert.equal(poses.some(p=>p.gesture?.kind===kind),!reduce);
+    assert.equal(poses.some(p=>p.angle>30 && p.angle<90),!reduce);
+    assert.ok(poses.every(p=>!p.model.over));
+    assert.ok(draw().model.open && draw().angle===90);
+    assert.equal(draw().model.alignedCount,9);
+    const end=poses.length;
+    for (let i=0;i<40;i++) tick();
+    assert.equal(poses.length,end);
+    toggle();
+    assert.equal(button.dataset.demo,'pause');
+    assert.equal(draw().angle,0);
+    assert.equal(draw().model.alignedCount,0);
+  }
+});
+
+test('the demo can pause inside a gesture and inside the final rotation without skipping frames',()=>{
+  const {button,draw,toggle,tick,until}=demoPlayer('ja','all');
+  toggle();
+  for (const wait of [p=>p.gesture?.kind==='pick' && p.gesture.lift>0, p=>p.angle>30 && p.angle<70]) {
+    until(wait);
+    const before=draw();
+    toggle();
+    assert.equal(button.dataset.demo,'resume');
+    for (let i=0;i<100;i++) tick();
+    assert.equal(draw().angle,before.angle);
+    assert.deepEqual(draw().gesture,before.gesture);
+    toggle();
+    assert.equal(button.dataset.demo,'pause');
+  }
+  until(p=>p.model.open);
+  assert.equal(button.dataset.demo,'replay');
+});
+
+test('the demo returns to the disc view after comparison and honors a change to reduced motion',()=>{
+  const {page,button,draw,toggle,until,motion}=demoPlayer('ja','trap');
+  toggle();
+  until(p=>p.model.blocked);
+  const view=()=>page.elements.get('tool-stage').dataset.view;
+  assert.equal(view(),'front');
+  until(p=>p.gesture?.kind==='slide');
+  assert.equal(view(),'stack');
+  motion.matches=true;
+  motion.change();
+  assert.equal(button.dataset.demo,'resume');
+  assert.ok(!draw().gesture);
+  const start=page.drawn.length;
+  toggle();
+  until(p=>p.model.open);
+  assert.equal(view(),'front');
+  assert.ok(page.drawn.slice(start).every(p=>!p.gesture && p.displayAngle===undefined));
+});
+
+test('manual control, tab changes and new settings cannot leave a demo running in the background',()=>{
+  const {page,draw,button,toggle,tick,until}=demoPlayer('en','trap');
+  click(page,'tool-hints');
+  toggle();
+  until(p=>p.selected>0);
+  click(page,'tab-disc');
+  for (let i=0;i<100;i++) tick();
+  click(page,'tab-tool');
+  assert.equal(button.dataset.demo,'resume');
+  assert.equal(draw().cue,null);
+  toggle();
+  tick();
+  page.listeners.get('tool-disc:change')({target:{value:'4'}});
+  assert.equal(button.dataset.demo,'');
+  const manual=draw();
+  assert.equal(manual.selected,4);
+  for (let i=0;i<100;i++) tick();
+  assert.equal(draw(),manual);
+  click(page,'tool-tension');
+  toggle();
+  until(p=>p.selected>0);
+  click(page,'tool-groove-all');
+  assert.equal(button.dataset.demo,'start');
+  const reset=draw();
+  for (let i=0;i<100;i++) tick();
+  assert.equal(draw(),reset);
+  assert.equal(reset.angle,0);
 });

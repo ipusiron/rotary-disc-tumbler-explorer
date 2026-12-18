@@ -749,6 +749,8 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
 .tool-actions label{flex-wrap:nowrap;justify-content:center;font-weight:700}
 .tool-actions button,.tool-actions select{font-weight:700;font-size:inherit;padding:.2rem;line-height:1.2}
+#tool-next[data-demo]:not([data-demo=""]){border:2px solid var(--accent);color:var(--accent);background:var(--soft)}
+#tool-next[data-demo]:is([data-demo=pause],[data-demo=resume]){background:var(--accent);color:var(--on-accent)}
 #tool-disc{width:4rem}
 #tool-drag-note{grid-column:1/-1;text-align:center;color:var(--accent);font-weight:700;line-height:1.45;padding:.12rem;border-radius:6px}
 #tool-drag-note.ready{background:var(--accent);color:var(--on-accent)}

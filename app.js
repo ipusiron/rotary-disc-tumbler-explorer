@@ -318,6 +318,7 @@
                   <span>${U('9枚をそろえるには','Line up all nine discs')}</span>
                   <span class="tool-path">${pickSteps.map(([id,ja,en])=>`<span id="path-${id}">${U(ja,en)}</span>`).join('')}</span>
                 </summary>
+                <p class="small" id="tool-demo-help"></p>
                 <ol>${pickSteps.map(([id])=>`<li id="step-${id}"></li>`).join('')}</ol>
                 <p class="small">${U('番号の真上と真下は同じディスクです。ピックを左右に動かすと番号を選べます。真横から見ると、先端は奥や手前に動くので、高さは変わりません。下から見た図で、左のディスクなら下へ、右なら上へピックを動かして離します。','Slide the pick sideways to select the same disc in both views. From the side, the tip moves into or out of the screen. In the lower drawing, drag the pick down for a left disc or up for a right disc. Release to push once.')}</p>
               </details>
@@ -711,6 +712,12 @@
     }
   }
 
+  function nextToolDisc(m, selected) {
+    const needsPush = x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half';
+    const d = m.discs[selected];
+    return needsPush(d) ? d : m.discs.find(needsPush);
+  }
+
   function toolFeedback(m, selected=tool.selected, mech=tool.mech) {
     const { mode, tension, tried } = mech;
     const d = m.discs[selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
@@ -721,8 +728,7 @@
     $('compare-cuts').hidden = !compare || !tool.hints;
     if (compare && tool.hints) D.renderCuts($('cut-example'),d,state.lang);
     setText('tool-ready',U(`準備：${prep}/7枚`,`First pass: ${prep}/7`));
-    const needsPush = x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half';
-    const next = needsPush(d) ? d : m.discs.find(needsPush);
+    const next = nextToolDisc(m,selected);
     const go = next === d ? U(`${num}番をもう1段押します。`,`Push disc ${num} once more.`) : next ? U(`次は${next.index}番です。`,`Try disc ${next.index} next.`) : U('内筒を回してみましょう。','Try turning the plug.');
     let title = m.firstPass ? U(`A溝に乗った：${m.shallow}/7枚`,`At A: ${m.shallow}/7 discs`) :
       U(`B溝にそろった：${m.apparent}/9枚`,`At B: ${m.apparent}/9 discs`);
@@ -794,6 +800,9 @@
         if (tried && !m.blocked) body += U('バーが止まりました。',' The bar stopped.');
       }
     }
+    if (demo?.playing && tension && !m.open && d.depth===C.REST && !tool.revealed && (simple || d.step!==4)) {
+      body=U(`${num}番の切り欠きとバーの位置に注目してください。`,`Watch the cut on disc ${num} as it moves toward the bar.`);
+    }
     setText('tool-title', title); setText('tool-body', body); setText('tool-aha', why);
     showPickStep(step);
     $('tool-status').classList.toggle('warn', Boolean(m.over || m.blocked));
@@ -803,7 +812,6 @@
   // Navigation and both drawings use the same cue. A false cut is never
   // singled out until the learner has tried turning and selected that disc.
   function toolCue(m, next) {
-    if (!tool.hints) return null;
     const index=tool.selected, d=m.discs[index];
     if (!tool.mech.tension) return {action:'tension',index};
     if (m.open) return {action:'open',index};
@@ -813,11 +821,103 @@
     return next && next.index!==d.index ? {action:'next',index:next.index-1} : {action:'push',index};
   }
 
+  // A demonstration uses the same cues and actions as the manual controls.
+  // Only completed gestures change the model. Pausing keeps the preview.
+  let demo = null;
+  function stopDemo() {
+    if (demo) cancelAnimationFrame(demo.frame);
+    demo=null;
+  }
+  function pauseDemo() {
+    if (!demo?.playing) return;
+    cancelAnimationFrame(demo.frame);
+    demo.playing=false;
+    if (toolMotion) {
+      cancelAnimationFrame(toolMotion.frame);
+      toolMotion.last=null;
+    }
+    renderTool();
+  }
+
+  function demoMove(m) {
+    const {action,index}=toolCue(m,nextToolDisc(m,tool.selected));
+    if (m.blocked) return {action:'turn',ms:2200};
+    if (action==='compare') return {action:'next',index:(index+1)%C.COUNT,ms:1050};
+    if (action==='next') return {action,index,ms:600+60*Math.abs(index-tool.selected)};
+    return {action,ms:action==='turn'?1600:tool.revealed?1450:800};
+  }
+
+  function playDemo(act,select) {
+    const run=demo={elapsed:0,...demo,playing:true,last:null};
+    if (toolMotion) toolMotion.frame=requestAnimationFrame(toolMotion.step);
+    function tick(time) {
+      if (demo!==run || !run.playing) return;
+      if (!toolMotion) {
+        if (!run.move) {
+          run.model=C.sampleTool(tool.mech);
+          run.move=demoMove(run.model);
+        }
+        const {action,index,ms}=run.move;
+        if (run.last!==null) run.elapsed+=clamp(time-run.last,0,80);
+        const progress=1-(ms-run.elapsed)/Math.min(ms*.55,500);
+        if (run.elapsed>=ms) {
+          run.elapsed=0;
+          run.move=run.gesture=null;
+          if (action==='next') select(index,true);
+          else act(action,true);
+        } else if (!reducedMotion.matches && progress>0) {
+          const f=progress*progress*(3-2*progress);
+          run.gesture=action==='next'
+            ? {kind:'slide',position:tool.selected+f*(index-tool.selected),lift:0}
+            : {kind:action==='push'?'pick':'wrench',position:tool.selected,lift:f};
+          drawTools(run.model,null,tool.selected,run.gesture);
+        }
+      }
+      run.last=time;
+      if (demo===run && run.playing) run.frame=requestAnimationFrame(tick);
+    }
+    run.frame=requestAnimationFrame(tick);
+    renderTool();
+  }
+
+  function demoControls(m) {
+    const button=$('tool-next');
+    const id=demo ? (demo.playing?'pause':'resume') :
+      toolMotion ? '' : m.open ? 'replay' : !tool.mech.tension ? 'start' : '';
+    button.dataset.demo=id;
+    if (!id) return;
+    button.classList.remove('primary');
+    setText('tool-next',{
+      start:U('▶ 自動で見る','▶ Watch demo'), pause:U('Ⅱ 一時停止','Ⅱ Pause'),
+      resume:U('▶ 再開','▶ Resume'), replay:U('↻ もう一度','↻ Replay')
+    }[id]);
+    if (!demo) return;
+    if (demo.playing) {
+      $('tool-push').classList.remove('primary');
+      $('tool-turn').classList.remove('primary');
+    }
+    if (!demo.playing) {
+      setText('tool-drag-note',toolMotion ? U('一時停止中　再開で続きを見る','Paused · Resume to finish the turn') :
+        U('一時停止中　番号を選ぶと手動に戻ります','Paused · Select a disc to take over'));
+      return;
+    }
+    const move=demoMove(m);
+    const n=tool.selected+1;
+    setText('tool-drag-note',U('自動再生中　','Demo · ')+(
+      toolMotion ? U('内筒の回転に注目','Watch the plug turn') :
+      m.blocked ? U('半切り欠きで止まりました','Stopped at a half cut') :
+      move.action==='tension' ? U('レンチに注目','Watch the wrench') :
+      move.action==='turn' ? U('9枚がそろったか確認','Check all nine discs') :
+      move.action==='next' ? U(`${n}番 → ${move.index+1}番`,`Disc ${n} → ${move.index+1}`) :
+      U(`${n}番を1段押します`,`Push disc ${n} once`)));
+  }
+
   // The mechanical model has two end states. Draw intermediate angles for
   // the trip between them and only announce the result at the end.
   let toolMotion = null;
   function finishToolTurn() {
     if (!toolMotion) return;
+    if (demo && toolMotion.to<toolMotion.from) tool.view='stack';
     cancelAnimationFrame(toolMotion.frame);
     toolMotion=null;
   }
@@ -842,6 +942,7 @@
       drawTools(motion.drawing,null,tool.selected);
       motion.frame=requestAnimationFrame(step);
     }
+    motion.step=step;
     motion.frame=requestAnimationFrame(step);
   }
   function renderToolFace() {
@@ -879,6 +980,7 @@
       trap ? U('2枚に半切り欠きがあります。','Two discs have half cuts.') :
       U('段差によってダミーの溝の数が変わります。','The step determines which dummy grooves appear.');
     setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + intro);
+    setText('tool-demo-help',U('「自動で見る」で見本を再生します。一時停止して番号を選ぶと、そこから自分で試せます。','Choose “Watch demo” to see the sequence. Pause and select a disc to take over.'));
     $('step-a').hidden = $('path-a').hidden = simple;
     $('step-trap').hidden = $('path-trap').hidden = !trap;
     setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));
@@ -890,6 +992,8 @@
     setText('step-trap',U('途中で止まったら、溝の深さを見比べます。','If it stops, compare the cut depths.'));
 
     const turning=Boolean(toolMotion);
+    if (m.open && !turning) stopDemo();
+    $('tool-status').setAttribute('aria-live',demo?.playing?'off':'polite');
     $('tool-tension').disabled=turning;
     $('tool-disc').disabled=turning;
     $('tool-turn').setAttribute('aria-disabled',String(turning || !tension));
@@ -903,32 +1007,37 @@
     setText('settings-caption',hintLabel + U('　ダミーの溝：'+jaGrooves,' · Dummy grooves: '+enGrooves));
     $('tool-steps').hidden = $('tool-why').hidden = !tool.hints;
     $('tool-solo').hidden = tool.hints;
+    setText('tool-solo',demo ? U('ヒントOFF','Hints off') : U('ヒントOFF　自分で試そう','Hints off · Try on your own'));
     if (turning) {
       const forward=toolMotion.to>toolMotion.from;
-      $('tool-push').disabled=$('tool-next').disabled=true;
+      $('tool-push').disabled=true;
+      $('tool-next').disabled=!demo;
+      if (!demo) setText('tool-next',U('次の1枚','Next disc'));
       $('compare-cuts').hidden=$('tool-ready').hidden=true;
       $('tool-drag-note').classList.remove('ready');
       $('tool-status').classList.remove('warn');
       setText('tool-drag-note',U('正面図のバーに注目 ↓','Watch the bar in the front view ↓'));
-      setText('tool-title',forward?U('内筒が回っています','The plug is turning'):U('内筒が戻っています','The plug is turning back'));
+      setText('tool-title',demo && !demo.playing ? U('内筒の回転を一時停止しました','Plug rotation paused') :
+        forward?U('内筒が回っています','The plug is turning'):U('内筒が戻っています','The plug is turning back'));
       setText('tool-body',U('青緑のバーと紫のシアラインの位置を見比べてください。','Compare the teal bar with the purple shear line.'));
       setText('tool-aha',U('拡大図は内筒と一緒に回る視点です。','The close-up follows the plug as it turns.'));
       showPickStep('turn');
       drawTools(toolMotion.drawing,null,tool.selected);
+      demoControls(m);
       return;
     }
     const next = toolFeedback(m);
-    const cue = toolCue(m,next);
+    const cue = tool.hints ? toolCue(m,next) : null;
     const target = tool.hints ? (next ? next.index-1 : null) : (tool.selected+1)%C.COUNT;
     const move = target!==null && target!==tool.selected;
-    $('tool-next').disabled = !m.over && (!move || !tension || m.open);
+    $('tool-next').disabled = !demo && !m.over && !move && tension && !m.open;
     $('tool-next').classList.toggle('primary',cue?.action==='restart'||cue?.action==='next');
     const compare = tool.hints && tool.revealed && !m.canTurn && !m.over;
     $('tool-disc').classList.toggle('compare-disc',cue?.action==='compare');
     $('tool-push').classList.toggle('primary',cue?.action==='push');
     $('tool-turn').classList.toggle('primary',cue?.action==='turn');
     $('tool-next').dataset.index = target ?? '';
-    setText('tool-next',m.over ? U('やり直す','Restart') : move && tension && !m.open && tool.hints ? U(`${target+1}番へ`,`Go to ${target+1}`) : U('次の1枚','Next disc'));
+    if (!demo && tension && !m.open) setText('tool-next',m.over ? U('やり直す','Restart') : move && tension && !m.open && tool.hints ? U(`${target+1}番へ`,`Go to ${target+1}`) : U('次の1枚','Next disc'));
     $('tool-push').disabled = !tension || m.open || m.discs[tool.selected].depth === 0;
     $('tool-tension').setAttribute('aria-pressed',String(tension));
     setText('tool-tension',tension ? U('テンションを切る','Release tension') : U('テンションをかける','Apply tension'));
@@ -949,7 +1058,8 @@
       !tension ? U('レンチの柄を上へドラッグ ↑','Drag the wrench handle up ↑') :
       (cue?.action==='turn' || (!cue && m.apparent===C.COUNT && !tried)) ? U('レンチの柄を上へドラッグして回す ↑','Drag the wrench handle up to turn ↑') :
       pushDirection(tool.selected));
-    drawTools(m,cue,tool.selected);
+    demoControls(m);
+    drawTools(m,demo?.gesture ? null : cue,tool.selected,demo?.gesture);
   }
 
   // Dragging has its own view of the model. Only pointerup may commit a step.
@@ -962,7 +1072,7 @@
     if (toolMotion) {
       const degrees=toolMotion.from<toolMotion.to?Math.floor(model.angle):Math.ceil(model.angle);
       draw.displayAngle=degrees;
-      setText('tool-turn',U('回転中 ','Turning ')+degrees+'°');
+      setText('tool-turn',(demo && !demo.playing ? U('停止中 ','Paused ') : U('回転中 ','Turning '))+degrees+'°');
     }
     D.renderStack($('tool-stack'),draw);
     D.renderFront($('tool-front'),draw);
@@ -1059,6 +1169,7 @@
       const matrix=stack.getScreenCTM();
       const pitch=matrix.a*D.STACK.sx*D.TOOL_SIDE_SCALE*(C.POSITIONS[1]-C.POSITIONS[0]);
       if (!(pitch>0)) return;
+      stopDemo();
       e.preventDefault();
       stack.setPointerCapture(e.pointerId);
       stack.classList.add('is-dragging');
@@ -1100,11 +1211,13 @@
     on('tool-steps','toggle',e=>{state.open.toolSteps=e.target.open;});
     on('tool-settings','toggle',e=>{state.open.toolSettings=e.target.open;});
     function reset(mode) {
+      stopDemo();
       finishToolTurn();
       tool.mech = C.createToolState(mode); tool.selected = 0; tool.revealed = false;
     }
-    function act(action) {
+    function act(action,automatic=false) {
       if (toolMotion) return;
+      if (!automatic) stopDemo();
       const from=C.sampleTool(tool.mech).angle;
       tool.mech = C.updateTool(tool.mech,action,tool.selected);
       const m = C.sampleTool(tool.mech);
@@ -1112,9 +1225,15 @@
       if (action === 'tension' && !tool.mech.tension) reset(tool.mech.mode);
       if (action==='turn' && tool.mech.tension) startToolTurn(from,m);
       if (m.open || m.blocked || toolMotion) tool.view = 'front';
+      else if (automatic && action==='turn') tool.view='stack';
       renderTool();
     }
-    function select(index) { if(toolMotion)return; tool.selected = index; renderTool(); }
+    function select(index,automatic=false) {
+      if (toolMotion) return;
+      if (!automatic) stopDemo();
+      tool.selected=index;
+      renderTool();
+    }
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
       if (tool.kind === id.slice(10)) return;
       endDamageDrag();
@@ -1159,6 +1278,11 @@
     for (const action of ['push','turn','tension']) on('tool-'+action,'click',()=>act(action));
     on('tool-disc','change',event=>select(Number(event.target.value)));
     on('tool-next','click',()=>{
+      if ($('tool-next').dataset.demo) {
+        if (demo?.playing) return pauseDemo();
+        if (!demo) { reset(tool.mech.mode); tool.view='stack'; }
+        return playDemo(act,select);
+      }
       if(toolMotion)return;
       if(C.sampleTool(tool.mech).over){
         reset(tool.mech.mode);
@@ -1907,10 +2031,11 @@
   }
 
   function pause() {
+    pauseDemo();
     endDamageDrag();
     cancelTurn();
     cancelToolDrag();
-    finishToolTurn();
+    if (!demo) finishToolTurn();
     finishStackTurn();
     finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null;
     // An attempt with a key that does not fit never stays partway.
@@ -2538,14 +2663,25 @@
     if(event.key==='Escape' && damageDrag){ event.preventDefault(); endDamageDrag(); }
     if(event.key==='Escape' && (turnDrag || turnFrame)) { event.preventDefault(); cancelTurn(); }
     if(event.key==='Escape' && toolDrag) { event.preventDefault(); cancelToolDrag(); }
+    if(event.key==='Escape' && demo?.playing) { event.preventDefault(); pauseDemo(); }
   });
   window.addEventListener('resize',cancelToolDrag);
   window.addEventListener('resize',cancelTurn);
   window.addEventListener('blur',cancelTurn);
+  window.addEventListener('blur',pauseDemo);
   window.addEventListener('resize',()=>endDamageDrag());
   window.addEventListener('blur',()=>endDamageDrag());
   window.addEventListener('blur',()=>{cancelToolDrag();if(keyDrag){finishKeyDrag();render();}});
-  reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion || toolMotion || turnFrame){pause();render();}});
+  reducedMotion.addEventListener('change',()=>{
+    if (state.playing || stackMotion || toolMotion || turnFrame || demo) {
+      pause();
+      if (reducedMotion.matches && demo) {
+        demo.gesture=null;
+        finishToolTurn();
+      }
+      render();
+    }
+  });
   // Switching between narrow and wide layouts redraws the windows of the drawings.
   for(const media of [wide,narrow,compactStack])media.addEventListener('change',()=>{finishKeyDrag();render();});
   shell();
