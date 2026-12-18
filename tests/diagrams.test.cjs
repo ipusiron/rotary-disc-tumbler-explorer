@@ -1186,6 +1186,31 @@ test('one rigid pick moves between all nine stops without shrinking the numbered
   }
 });
 
+test('the wrench grip extends past the housing without clipping or shifting the keyway',()=>{
+  const projection=node=>node.getAttribute('transform').match(/^translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)$/).slice(1).map(Number);
+  for(const angle of [0,7,12,30,32.5,45,60,90]) {
+    const face=draw('renderToolFace',{angle});
+    const bare=draw('renderToolFace',{angle,wrenchVisible:false});
+    const frame=scene=>projection(scene.parts('plug-turning')[0].parent);
+    assert.deepEqual(frame(face),frame(bare));
+    assert.equal(bare.parts('wrench-grip').length,0);
+    const [cx,cy,scale]=frame(face);
+    const [x,y,s]=projection(face.parts('wrench-grip')[0]);
+    const [,,width,height]=face.getAttribute('viewBox').split(' ').map(Number);
+    const rad=angle*Math.PI/180;
+    // Check the two corners at the far end of the grip.
+    for(const edge of [y-18*s,y+18*s]) {
+      const left=cx+scale*(x*Math.cos(rad)-edge*Math.sin(rad));
+      const top=cy+scale*(x*Math.sin(rad)+edge*Math.cos(rad));
+      assert.ok(left>2 && left<width-2 && top>2 && top<height-2);
+    }
+    if(angle===0) {
+      assert.equal(scale,1);
+      assert.ok(-x>width*.6);
+    }
+  }
+});
+
 test('the face and the cutaway share both ends of the fork and turn together',()=>{
   const model=C.sampleTool(C.createToolState());
   for(const lang of ['ja','en'])for(const angle of [0,32.5,90])for(const wrenchVisible of [false,true]) {

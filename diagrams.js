@@ -913,6 +913,7 @@
     }
     metalPath(grip,'M'+neck+' -16h10l3 3v26l-3 3h-10Z',isPick?m.brass:m.steel,'#1a2c37',1.4);
     shine(grip,'M'+(neck+2)+' -12v22',isPick?'#ffda7b':'#e7edf0',1.5);
+    return grip;
   }
 
   function tools(svg, x, depth, tension, gesture) {
@@ -1151,11 +1152,13 @@
 
   // Both projections use the same centre line. Each end sits inside one
   // end of the 112-unit slot, leaving the centre of the opening visible.
+  const gripReach=200;
   function forkFront(parent,x,y,m,withHandle) {
     const fork=el(parent,'g',{'data-part':'wrench-front',transform:`translate(${x} ${y})`});
     if(withHandle) {
-      metalPath(fork,'M-77 21H-46V37H-77Z',m.steel);
-      toolGrip(fork,m,-101,29,36,21,false);
+      const width=120;
+      metalPath(fork,'M-85 21H-46V37H-85Z',m.steel);
+      toolGrip(fork,m,-gripReach,29,width,22,false).setAttribute('data-part','wrench-grip');
     }
     // Keep the projected bridge between the pick and the backup pin
     // in the section, where the pin is also visible.
@@ -1179,8 +1182,12 @@
         (en?'The keyway is a long, narrow slot. The wrench is hidden.':'細長い鍵穴だけが見えます。レンチは非表示です。'));
     const m=finishes(svg);
     el(svg,'rect',{width:320,height:208,fill:m.shadow});
-    castShadow(svg,160,197,93,10);
-    const face=el(svg,'g',{transform:'translate(160 104)'});
+    // Keep the keyway still when toggling the wrench. A rotated view
+    // also needs vertical space for the far end of the grip.
+    const rise=gripReach*Math.sin(angle*Math.PI/180);
+    const scale=96/Math.max(96,rise);
+    const face=el(svg,'g',{transform:`translate(212 104) scale(${scale})`});
+    castShadow(face,0,93,93,10);
     faceHousing(el(face,'g',{transform:'scale(.635)'}),m);
     const plug=el(face,'g',{'data-part':'plug-turning',transform:`rotate(${angle})`});
     oval(plug,0,0,63,63,m.face);
