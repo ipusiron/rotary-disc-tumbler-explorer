@@ -260,6 +260,38 @@ test('four discs with spacers, two rods, the pin, and the bar below: the key tha
   assert.ok(all.indexOf(above.parts('stack-bar')[0]) < all.indexOf(above.parts('stack-disc')[0]));
 });
 
+test('the key turns about its own axis and the locking bar moves inward up to contact', () => {
+  const xy = node => node.getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+  const center = points => [0, 1].map(i => points.reduce((sum, p) => sum + p[i], 0) / points.length);
+  for (const key of ['fit', 'wrong']) {
+    const stop = C.stopAngle(C.sample(V.stackKey(key), 1));
+    const limit = stop ? stop.angle : C.TURN;
+    assert.equal(V.stackLimit(key), limit);
+    for (const requested of [-1, 0, 3, 10, 20, 45, 90, 180]) {
+      const angle = Math.min(limit, Math.max(0, requested));
+      const svg = draw('renderStack', { q: V.PRESETS.front, key, angle });
+      assert.equal(num(svg, 'data-angle'), angle);
+      assert.equal(num(svg.parts('stack-bar')[0], 'data-drop'), C.barDrop(angle));
+      const bar = xy(svg.parts('cap-bar')[0]);
+      const top = center(bar.slice(5, 7));
+      const radius = C.DISC_BOTTOM + C.BAR_GAP - C.BAR_TRAVEL * C.barDrop(angle);
+      const a = angle * Math.PI / 180;
+      const px = 10.2;
+      assert.ok(Math.abs(top[0] - (238 - radius * px * Math.sin(a))) < .01);
+      assert.ok(Math.abs(top[1] - (170 + radius * px * Math.cos(a))) < .01);
+      const bow = xy(svg.parts('cap-key').at(-1));
+      const edge = Math.atan2(bow[1][1] - bow[0][1], bow[1][0] - bow[0][0]);
+      assert.ok(Math.abs(edge - a) < .001);
+      const contact = svg.parts('stack-contact');
+      assert.equal(contact.length, Number(key === 'wrong' && angle === limit));
+      if (contact.length) {
+        assert.equal(num(contact[0], 'data-disc'), 3);
+        assert.equal(radius, C.DISC_BOTTOM);
+      }
+    }
+  }
+});
+
 test('the long parts of the four discs are drawn without seams: a cap only at a real end, steps on the key, a see-through bar, and faint spacers', () => {
   // A piece keeps a cap only at an end of the part.
   const section = [[-1, -1], [1, -1], [1, 1], [-1, 1]];

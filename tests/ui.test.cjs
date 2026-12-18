@@ -59,7 +59,9 @@ function boot(lang, options = {}) {
     localStorage: { getItem() { return null; }, setItem(key, value) { saved[key] = value; } },
     // With reduce, movements jump straight to where they end.
     matchMedia(query) { return { matches: (Boolean(options.reduce) && query.includes('reduced-motion')) || (Boolean(options.wide) && query.includes('min-width: 1024px')), addEventListener() {} }; },
-    requestAnimationFrame() { return 0; }, cancelAnimationFrame() {}, setTimeout() { return 0; },
+    requestAnimationFrame(cb) { return options.frames ? options.frames.push(cb) : 0; },
+    cancelAnimationFrame(id) { if (options.frames && id) options.frames[id - 1] = null; },
+    setTimeout() { return 0; },
     addEventListener() {}, scrollTo() {}, scrollY: 0, DOMPoint: standIn()
   };
   context.window = context;
@@ -98,8 +100,8 @@ for (const lang of ['ja', 'en']) {
   test('every element id used by app.js exists in the ' + lang + ' template', () => {
     const page = boot(lang, { reduce: true });
     for (const tab of ['tool', 'count', 'learn', 'quiz', 'disc']) click(page, 'tab-' + tab);
-    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'part-spring', 'part-spring', 'depth-4', 'stack-wrong', 'stack-fit', 'stack-reset']) click(page, id);
-    click(page, 'goto-key');
+    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'part-spring', 'part-spring', 'depth-4', 'stack-wrong', 'stack-turn', 'stack-turn', 'stack-fit', 'stack-reset']) click(page, id);
+    click(page, 'tab-key');
     for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
     click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-stack');
     const ids = new Set(idsIn(page.markup()));
@@ -377,17 +379,18 @@ test('the tabs: How a disc works comes first and opens first; Compare keys is go
   assert.equal(page.drawn.length, 0);
 });
 
-test('the four cards of the disc tab come in order, with the line about step 0 and the way on to the key tab', () => {
+test('the four cards of the disc tab come in order, with the line about step 0 and a turn in place', () => {
   const markup = boot('ja').markup();
   const panel = markup.slice(markup.indexOf('<section id="panel-disc"'), markup.indexOf('<section id="panel-key"'));
   const heads = [...panel.matchAll(/<h2 class="disc-head">[\s\S]*?<\/span>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<wbr>/g, ''));
-  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '何枚か重ねると、バーの真上に切り欠きが並ぶ']);
+  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '4枚のディスクで2本の鍵を試す']);
   assert.match(panel, /深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。/);
   // The legend of the four discs names the spacers and the rods.
   assert.match(panel, /灰青：仕切板/);
   assert.match(panel, /濃い灰：回転軸の棒とバックアップピン/);
-  assert.match(panel, /実物のディスクは9枚です。/);
-  assert.match(panel, /id="goto-key"/);
+  assert.match(panel, /9枚のうち手前の4枚/);
+  assert.match(panel, /id="stack-turn"/);
+  assert.doesNotMatch(panel, /id="goto-key"|「鍵で開ける」へ進む/);
   // No dummy grooves in this tab.
   assert.doesNotMatch(panel, /ダミー/);
 });
@@ -463,6 +466,60 @@ test('the depth sets the swing of both discs: the angle and its direction in wor
   assert.equal(text(en, 'swing-text-R'), 'Right: 9° counterclockwise');
 });
 
+test('both keys can turn back from the observed position independently of the view', () => {
+  for (const lang of ['ja', 'en']) {
+    const page = boot(lang, { reduce: true });
+    assert.doesNotMatch(page.markup(), /goto-key/);
+    for (const key of ['fit', 'wrong']) {
+      click(page, 'stack-' + key);
+      click(page, 'stack-turn');
+      const end = page.views.stackLimit(key);
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      assert.equal(text(page, 'stack-turn'), lang === 'ja' ? '鍵を戻す' : 'Turn back');
+      assert.equal(text(page, 'stack-angle'), key === 'fit' ? '90°' : '7°');
+      assert.match(text(page, 'stack-status'), key === 'fit' ? /90°/ : /3番|disc 3/);
+      page.listeners.get('disc-stack:keydown')({ key: 'ArrowDown', preventDefault() {} });
+      assert.equal(discData(page).stackView, 'custom');
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      click(page, 'stack-reset');
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      click(page, 'stack-turn');
+      assert.equal(lastDrawn(page, 'stack').angle, 0);
+      assert.equal(text(page, 'stack-turn'), lang === 'ja' ? '鍵を回す' : 'Turn key');
+    }
+    click(page, 'stack-turn');
+    click(page, 'stack-fit');
+    assert.equal(lastDrawn(page, 'stack').angle, 0);
+    assert.equal(page.drawn.length, 0);
+  }
+});
+
+test('each turn moves through intermediate angles, holds at the limit and cancels on a key change', () => {
+  for (const key of ['fit', 'wrong']) {
+    const frames = [], page = boot('ja', { frames });
+    click(page, 'stack-' + key);
+    const limit = page.views.stackLimit(key);
+    for (const back of [false, true]) {
+      const index = page.discDrawn.length;
+      click(page, 'stack-turn');
+      click(page, 'stack-turn');
+      for (let i = 0; i < frames.length && i < 100; i++) if (frames[i]) {
+        const run = frames[i]; frames[i] = null; run(i * 100);
+      }
+      const angles = page.discDrawn.slice(index).filter(d => d.name === 'stack').map(d => d.state.angle);
+      assert.ok(angles.some(a => a > 0 && a < limit));
+      assert.ok(angles.every((a, i) => !i || (back ? a < angles[i - 1] : a > angles[i - 1])));
+      assert.equal(angles.at(-1), back ? 0 : limit);
+    }
+    click(page, 'stack-turn');
+    const pending = frames.at(-1);
+    click(page, key === 'fit' ? 'stack-wrong' : 'stack-fit');
+    assert.equal(frames.at(-1), null);
+    pending(20000);
+    assert.equal(lastDrawn(page, 'stack').angle, 0);
+  }
+});
+
 test('the four discs: the key that fits and the key off at one disc, then on to the key tab', () => {
   const page = boot('ja', { reduce: true });
   assert.equal(discData(page).stackKey, 'fit');
@@ -475,7 +532,7 @@ test('the four discs: the key that fits and the key off at one disc, then on to 
   assert.doesNotMatch(text(page, 'stack-status'), /当たったまま/);
   click(page, 'stack-fit');
   assert.equal(lastDrawn(page, 'stack').key, 'fit');
-  click(page, 'goto-key');
+  click(page, 'tab-key');
   assert.equal(page.elements.get('panel-key').dataset.phase, 'insert');
   assert.ok(page.drawn.length > 0, 'the key tab is drawn');
 });

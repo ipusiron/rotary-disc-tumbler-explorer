@@ -46,7 +46,7 @@
     // The tab "How a disc works": how the solid disc and the four discs are
     // turned, the part whose name is pressed, the depth of the edge, and the
     // key through the four discs. Not saved.
-    disc: { q: [...DV.PRESETS.oblique], part: null, depth: 2, stackKey: 'fit', stackQ: [...DV.STACK_START] },
+    disc: { q: [...DV.PRESETS.oblique], part: null, depth: 2, stackKey: 'fit', stackAngle: 0, stackQ: [...DV.STACK_START] },
     // No key is chosen at first: the three keys are there to try. Disc 5
     // (where keys A and C differ from B) is shown from the front at first.
     key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
@@ -665,16 +665,22 @@
           <p class="note">${U('深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。だから段0には左右の区別がありません。','Even at depth 0 the disc swings 15°. Depth 0 is an uncut edge, so a left disc and a right disc are pushed back to the same place. That is why step 0 is the same for a left and a right disc.')}</p>
         </div>
         <div class="card disc-card">
-          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('何枚か<wbr>重ねると、<wbr>バーの真上に<wbr>切り欠きが<wbr>並ぶ','Stack a few, and the cuts line up over the bar')}</h2>
-          <p class="guide">${U('4枚のディスク（左2枚・右2枚）の間に仕切板を入れ、回転軸の棒（左右で位置が違うので2本）とバックアップピンを通し、下にロッキングバーを置きました。図はドラッグで回せます。合う鍵と、1枚だけ合わない鍵を比べてください。','Four discs (two left, two right) with spacers between them, the pivot rods through them (two, since left and right discs hang on different rods), the backup pin, and the locking bar below. Drag the drawing to turn it. Compare the key that fits with a key that is off at one disc.')}</p>
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('4枚のディスクで<wbr>2本の鍵を試す','Try two keys with four discs')}</h2>
+          <p class="guide">${U('ここでは9枚のうち手前の4枚を使います。鍵を回して、青緑のバーが赤紫の切り欠きに入るか見比べてください。','This model shows the first four of nine discs. Try both keys and watch whether the teal bar enters the cuts outlined in magenta.')}</p>
           <div id="stack-key-switch" class="view-switch stack-switch" role="radiogroup" aria-label="${U('鍵','Key')}">${STACK_KEYS.map(([id,ja,en])=>`<button type="button" role="radio" id="stack-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div>
           <div class="figure figure-stack">${svg('disc-stack','solid-view')}</div>
-          <p class="small">${U('番号は鍵を入れる側から<span class="nowrap">1〜4番</span>。ロッキングバーは半透明にして、切り欠きが透けて見えるようにしています。ドラッグか矢印キーで回せます。','Discs 1 to 4 from the side where the key goes in. The locking bar is drawn half transparent, so the cuts show through it. Drag the drawing, or use the arrow keys.')}</p>
+          <div class="preset-row stack-actions">
+            ${button('stack-turn','鍵を回す','Turn key','primary')}
+            <span class="stack-reading"><svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+              <circle cx="18" cy="18" r="16" stroke="currentColor" stroke-width="1.5" fill="none"/>
+              <path d="M18 2v4 M34 18h-4 M18 34v-4 M2 18h4" stroke="currentColor" stroke-width="2"/>
+              <rect id="stack-dial" x="7" y="15" width="22" height="6" rx="1.5" fill="#e6be5b" stroke="#6f5010" stroke-width="1.3"/>
+            </svg><span id="stack-angle" dir="ltr">0°</span></span>
+            ${button('stack-reset','視点を戻す','Reset view')}
+          </div>
+          <p id="stack-status" class="status stack-status" role="status" aria-atomic="true"></p>
+          <p class="small" id="stack-hint">${U('番号は鍵を入れる側から<span class="nowrap">1〜4番</span>です。角度計は鍵を正面から見た図です。立体はドラッグか矢印キーで視点を変えられます。','Disc 1 is closest to the keyhole. The dial shows the key from the front. Drag the model or use the arrow keys to change the view.')}</p>
           <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span><span class="spacer">${U('灰青：仕切板','Gray-blue: spacers')}</span><span class="rod">${U('濃い灰：回転軸の棒とバックアップピン','Dark gray: pivot rods and backup pin')}</span><span class="cut-mark">${U('赤紫の縁取り：切り欠き','Magenta outline: cut')}</span></div>
-          <p id="stack-status" class="status stack-status" role="status"></p>
-          <div class="preset-row">${button('stack-reset','最初の見え方に戻す','Back to the start')}</div>
-          <p class="note">${U('実物のディスクは9枚です。9枚をそろえて内筒を回すのは、次の「鍵で開ける」タブです。','The real lock has nine discs. Lining up all nine and turning the plug comes next, in “Open with a key.”')}</p>
-          <div class="preset-row">${button('goto-key','「鍵で開ける」へ進む','Go to “Open with a key”','primary')}</div>
         </div>
       </section>
       <section id="panel-key" class="panel" role="tabpanel" aria-labelledby="tab-key">
@@ -717,10 +723,12 @@
     // The two solids take a drag and the arrow keys.
     for (const id of ['disc-solid','disc-stack']) $(id).setAttribute('tabindex','0');
     $('disc-solid').setAttribute('aria-describedby','disc-solid-hint');
+    $('disc-stack').setAttribute('aria-describedby','stack-hint stack-status');
     bind(); render();
   }
 
   function pause() {
+    finishStackTurn();
     finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null;
     // An attempt with a key that does not fit never stays partway.
     if(state.playing&&['try','tryHold','tryBack'].includes(state.phase)){state.angle=0;state.phase='inserted';}
@@ -926,7 +934,10 @@
       DISC_VIEWS.forEach(([id]) => $('disc-view-' + id).setAttribute('aria-pressed', String(view === id)));
       $('panel-disc').dataset.view = view;
     } else {
-      DV.renderStack($('disc-stack'), { q: state.disc.stackQ, key: state.disc.stackKey, lang: state.lang });
+      const d = state.disc;
+      DV.renderStack($('disc-stack'), { q: d.stackQ, key: d.stackKey, angle: d.stackAngle, lang: state.lang });
+      $('stack-dial').setAttribute('transform', 'rotate(' + d.stackAngle + ' 18 18)');
+      setText('stack-angle', Math.round(d.stackAngle) + '°');
       $('panel-disc').dataset.stackView = DV.same(state.disc.stackQ, DV.STACK_START) ? 'start' : 'custom';
     }
   }
@@ -956,6 +967,11 @@
       const box = target.getBoundingClientRect(), radius = Math.min(box.width, box.height) * .55 || 1;
       return DV.ballPoint((event.clientX - box.left - box.width / 2) / radius, (box.top + box.height / 2 - event.clientY) / radius);
     };
+    // Orbit uses pointer capture. Cancel the native touch gesture here:
+    // when dragging replaces SVG children Chromium can swallow the next tap.
+    target.addEventListener('touchstart', event => {
+      if (event.cancelable && event.touches.length === 1) event.preventDefault();
+    }, { passive: false });
     target.addEventListener('pointerdown', event => {
       if (drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
       stopTween(which); event.preventDefault(); target.focus({ preventScroll: true });
@@ -988,11 +1004,65 @@
     if (angle === 0) return U(`${name}：0°`, `${name}: 0°`);
     return U(`${name}：${angle < 0 ? '時計回り' : '反時計回り'}に${Math.abs(angle)}°`, `${name}: ${Math.abs(angle)}° ${angle < 0 ? 'clockwise' : 'counterclockwise'}`);
   }
+  // The viewing angle and the physical turn are independent. Hold the
+  // final position, including a blocked turn, until the learner turns back.
+  let stackMotion = null;
+  function finishStackTurn(reset = false) {
+    if (stackMotion) {
+      cancelAnimationFrame(stackMotion.frame);
+      state.disc.stackAngle = stackMotion.to;
+      stackMotion = null;
+    }
+    if (reset) state.disc.stackAngle = 0;
+  }
+  function updateStackControls() {
+    const back = state.disc.stackAngle > 0;
+    const label = stackMotion ? (stackMotion.to ? U('回転中…', 'Turning…') : U('戻しています', 'Returning…')) :
+      back ? U('鍵を戻す', 'Turn back') : U('鍵を回す', 'Turn key');
+    setText('stack-turn', label);
+    $('stack-turn').setAttribute('aria-disabled', String(!!stackMotion));
+    $('stack-status').classList.toggle('warn', !stackMotion && back && state.disc.stackKey === 'wrong');
+    setText('stack-status', stackText());
+  }
+  function turnStack() {
+    if (stackMotion) return;
+    const d = state.disc, from = d.stackAngle;
+    const to = from === 0 ? DV.stackLimit(d.stackKey) : 0;
+    const duration = d.stackKey === 'wrong' ? 620 : 1450;
+    if (reducedMotion.matches) {
+      d.stackAngle = to;
+      drawSolid('stackQ'); updateStackControls();
+      return;
+    }
+    const motion = { to, frame: 0 };
+    stackMotion = motion;
+    updateStackControls();
+    let begin = null;
+    const step = time => {
+      if (stackMotion !== motion) return;
+      if (begin === null) begin = time;
+      const t = Math.min(1, (time - begin) / duration);
+      // The wrong key comes to a hard stop at the first contact.
+      const progress = to && d.stackKey === 'wrong' ? t * t : t * t * (3 - 2 * t);
+      d.stackAngle = t === 1 ? to : from + (to - from) * progress;
+      drawSolid('stackQ');
+      if (t < 1) motion.frame = requestAnimationFrame(step);
+      else { stackMotion = null; updateStackControls(); }
+    };
+    motion.frame = requestAnimationFrame(step);
+  }
   function stackText() {
     const n = DV.STACK.wrong + 1;
+    if (stackMotion) return stackMotion.to ?
+      U('青緑のバーに注目してください。鍵と一緒に内筒が回ります。', 'Watch the teal bar as the plug turns with the key.') :
+      U('鍵と内筒を元の位置に戻しています。', 'The key and plug are turning back.');
+    if (state.disc.stackAngle > 0) return state.disc.stackKey === 'fit' ?
+      U('バーが4枚すべての切り欠きに入り、鍵と内筒が90°回りました。', 'The bar entered all four cuts. The key and plug turned 90°.') :
+      U(`約${Math.round(state.disc.stackAngle)}°で止まりました。赤い丸の所でバーが${n}番のディスクに当たり、それ以上回せません。`,
+        `Stopped at about ${Math.round(state.disc.stackAngle)}°. The red circle shows where the bar hits disc ${n} and stops the turn.`);
     return state.disc.stackKey === 'fit' ?
-      U('4枚とも、切り欠きがロッキングバーの真上に一列に並んでいます。内筒を回せば、バーは切り欠きに入れます。', 'All four cuts are in one line right over the locking bar. When the plug turns, the bar can go into them.') :
-      U(`${n}番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。内筒を回そうとすると、バーはこのディスクの下端に当たって、切り欠きに入れません。`, `At disc ${n} alone the cut of the key is one step too shallow, so the cut of the disc is off from over the bar. When the plug tries to turn, the bar meets the lower edge of this disc and cannot go into the cuts.`);
+      U('4枚とも、切り欠きがロッキングバーの真上に一列に並んでいます。内筒を回せば、バーは切り欠きに入れます。', 'All four cuts line up above the locking bar. Turn the key to see the bar enter them.') :
+      U(`${n}番のディスクだけ鍵の刻みが1段浅いので、切り欠きがバーの真上からずれています。内筒を回そうとすると、バーはこのディスクの下端に当たって、切り欠きに入れません。`, `At disc ${n}, the key is cut one step too shallow. The disc is out of line. Try turning the key to see where the bar stops.`);
   }
   function renderDiscTab() {
     const d = state.disc;
@@ -1002,7 +1072,7 @@
     PART_NAMES.forEach(([id]) => $('part-' + id).setAttribute('aria-pressed', String(d.part === id)));
     for (let depth = 0; depth <= C.MAX_DEPTH; depth += 1) { $('depth-' + depth).setAttribute('aria-checked', String(d.depth === depth)); $('depth-' + depth).tabIndex = d.depth === depth ? 0 : -1; }
     STACK_KEYS.forEach(([id]) => { $('stack-' + id).setAttribute('aria-checked', String(d.stackKey === id)); $('stack-' + id).tabIndex = d.stackKey === id ? 0 : -1; });
-    setText('stack-status', stackText());
+    updateStackControls();
     Object.assign($('panel-disc').dataset, { part: d.part || '', depth: d.depth, stackKey: d.stackKey, swingL: C.swingAngle('L', d.depth), swingR: C.swingAngle('R', d.depth) });
   }
   function bindDiscTab() {
@@ -1010,9 +1080,15 @@
     on('disc-view-reset', 'click', () => tweenTo('q', DV.PRESETS.oblique));
     PART_NAMES.forEach(([id]) => on('part-' + id, 'click', () => { state.disc.part = state.disc.part === id ? null : id; renderDiscTab(); }));
     radioKeys([0, 1, 2, 3, 4].map(depth => 'depth-' + depth), id => { state.disc.depth = Number(id.slice(6)); renderDiscTab(); });
-    radioKeys(STACK_KEYS.map(([id]) => 'stack-' + id), id => { state.disc.stackKey = id.slice(6); renderDiscTab(); });
+    radioKeys(STACK_KEYS.map(([id]) => 'stack-' + id), id => {
+      const key = id.slice(6);
+      if (state.disc.stackKey === key) return;
+      finishStackTurn(true);
+      state.disc.stackKey = key;
+      renderDiscTab();
+    });
     on('stack-reset', 'click', () => tweenTo('stackQ', DV.STACK_START));
-    on('goto-key', 'click', () => switchTab('key', true));
+    on('stack-turn', 'click', turnStack);
     bindOrbit('disc-solid', 'q', DV.PRESETS.oblique);
     bindOrbit('disc-stack', 'stackQ', DV.STACK_START);
   }
@@ -1199,7 +1275,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();render();}});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&keyDrag){event.preventDefault();finishKeyDrag();render();}});
   window.addEventListener('blur',()=>{if(keyDrag){finishKeyDrag();render();}});
-  reducedMotion.addEventListener('change',()=>{if(state.playing){pause();render();}});
+  reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
   for(const media of [wide,narrow])media.addEventListener('change',()=>{finishKeyDrag();render();});
   shell();

@@ -103,6 +103,15 @@ Select “Cut” to highlight the same area in the front drawing and the 3D mode
 Under “Depth of the edge,” switch between 0 and 4. Watch how the left and right discs move.
 Depth 0 is an uncut edge. It pushes a disc back 15° from rest. Depth 4 pushes it back just 3°.
 
+### Try two keys with four discs
+
+Select “Key that fits” and press “Turn key.” The teal bar enters all four cuts, and the key and plug turn 90°.
+Press “Turn back” and try “Key off at one disc.” The key stops at about 7°. The red circle shows where the bar hits disc 3.
+These angles apply to this model. The dial shows the rotation as seen from the keyhole.
+
+Drag the model to inspect the contact point from another side. “Reset view” leaves the key at its current angle.
+Switching keys returns the angle to 0°.
+
 ### Change one cut on a key
 
 1. In “Open with a key,” choose key B and press “Insert key.”

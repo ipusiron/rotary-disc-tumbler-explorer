@@ -1,7 +1,7 @@
 """Capture the tab "How a disc works": the solid disc at an angle, from the front, from the
 side, and halfway through a drag; the parts with the mouth marked; the left and right discs
 at depths 0 and 2; the four discs with the key that fits and with the key off at one disc;
-and the whole panel.
+both turns and the return to zero; and the whole panel.
 
 For each width it reports how far the page scrolls sideways (0 is expected), any errors
 from the page, the smallest size text in the drawings is drawn at (px), and text in the
@@ -34,6 +34,28 @@ CHECK = """() => {
 }"""
 
 
+def check_touch_return(page):
+    # Replacing the SVG during a drag must not consume the next tap.
+    stack = page.locator('#disc-stack')
+    stack.evaluate("el => el.scrollIntoView({block: 'center'})")
+    rect = stack.bounding_box()
+    session = page.context.new_cdp_session(page)
+    try:
+        for i in range(5):
+            point = {'x': rect['x'] + rect['width'] * (.5 + .025 * i),
+                     'y': rect['y'] + rect['height'] * (.5 - .02 * i)}
+            session.send('Input.dispatchTouchEvent', {'type': 'touchMove' if i else 'touchStart',
+                                                       'touchPoints': [point]})
+        session.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    finally:
+        session.detach()
+    expect(stack).to_have_attribute('data-view', 'custom')
+    page.locator('#stack-turn').tap()
+    expect(stack).to_have_attribute('data-angle', '0')
+    page.locator('#stack-reset').tap()
+    expect(stack).to_have_attribute('data-view', 'start')
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     parser = ArgumentParser(description=__doc__)
@@ -47,7 +69,9 @@ def main():
     with sync_playwright() as playwright:
         browser = getattr(playwright, args.browser).launch()
         try:
-            context = browser.new_context(viewport={'width': args.width, 'height': 900}, color_scheme=args.theme, reduced_motion='reduce')
+            touch = args.browser == 'chromium' and args.width < 600
+            context = browser.new_context(viewport={'width': args.width, 'height': 900}, color_scheme=args.theme,
+                                          reduced_motion='reduce', has_touch=touch, is_mobile=touch)
             context.route('**/*', lambda route: route.continue_() if urlparse(route.request.url).scheme in ('file', 'data') else route.abort())
             page = context.new_page()
             errors = []
@@ -90,10 +114,24 @@ def main():
                 page.locator(f'#depth-{depth}').click()
                 expect(panel).to_have_attribute('data-depth', str(depth))
                 shot(3, f'swing-{depth}', cards.nth(2))
+            page.locator('#stack-reset').click()
+            assert not page.locator('#goto-key').count()
             for key in ('fit', 'wrong'):
                 page.locator('#stack-' + key).click()
                 expect(panel).to_have_attribute('data-stack-key', key)
                 shot(4, 'stack-' + key, cards.nth(3))
+                view = page.locator('#disc-stack')
+                turn = page.locator('#stack-turn')
+                turn.click()
+                angle = float(view.get_attribute('data-angle'))
+                assert (angle == 90 if key == 'fit' else 0 < angle < 10)
+                assert view.locator('[data-part=stack-contact]').count() == int(key == 'wrong')
+                shot(4, 'turn-' + key, cards.nth(3))
+                if touch:
+                    check_touch_return(page)
+                else:
+                    turn.press('Enter')
+                expect(view).to_have_attribute('data-angle', '0')
             check = page.evaluate(CHECK)
             # Switching tabs keeps the width of the page and the row of tabs.
             tabs = page.locator('.tabs').bounding_box()

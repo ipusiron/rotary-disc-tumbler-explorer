@@ -60,8 +60,8 @@
     front: Object.freeze(view(0, 0)),
     side: Object.freeze(view(-76, 10))
   });
-  // The four discs are first seen a little from below, where the bar is.
-  const STACK_START = Object.freeze(view(-58, -22));
+  // Look up from the side the bar turns toward, so it stays in view.
+  const STACK_START = Object.freeze(view(58, -22));
   function same(a, b) { return Math.abs(dot(a, b)) > 1 - 1e-9; }
   function presetName(q) { return Object.keys(PRESETS).find(name => same(q, PRESETS[name])) || 'custom'; }
   function validQuaternion(q) { return Array.isArray(q) && q.length === 4 && q.every(Number.isFinite) && Math.hypot(...q) > EPS; }
@@ -326,11 +326,17 @@
     if (name === 'wrong') right[STACK.wrong] -= 1;
     return { left: c.KEYS.B.left.slice(), right };
   }
+  // Only these four discs can obstruct the bar in this drawing.
+  function stackLimit(name, discs = stackDiscs(name)) {
+    const c = core();
+    const stop = c.stopAngle({ bar: true, discs, allAligned: discs.every(d => d.aligned) });
+    return stop ? stop.angle : c.TURN;
+  }
   function stackDiscs(name) {
     const key = stackKey(name), model = core().sample(key, 1);
     return STACK.z.map((z, i) => {
       const d = model.discs[i];
-      return { index: i + 1, side: d.side, step: d.step, depth: d.depth, offset: d.offset, angle: d.angle, pose: d.pose, aligned: d.aligned, z };
+      return { index: i + 1, side: d.side, step: d.step, depth: d.depth, offset: d.offset, angle: d.angle, pose: d.pose, aligned: d.aligned, under: d.under, z };
     });
   }
   function keySection(left, right) {
@@ -340,13 +346,28 @@
   function renderStack(svg, state) {
     const c = core(), en = state.lang === 'en', name = state.key === 'wrong' ? 'wrong' : 'fit';
     const q = validQuaternion(state.q) ? unit(state.q) : STACK_START.slice();
-    reset(svg, 480, 340, en ? 'Four discs with spacers, the rods, and the locking bar below' : '鍵を通した4枚のディスク、仕切板、回転軸の棒とロッキングバー',
-      name === 'fit' ? (en ? 'With the key that fits, the cuts of all four discs are in one line right over the locking bar.' : '合う鍵では、4枚の切り欠きがロッキングバーの真上に一列に並びます。') :
-        (en ? 'With the key that does not fit, disc 3 swings one step too far, because the cut of the key there is one step too shallow: its cut is off, and its lower edge is over the locking bar.' : '合わない鍵では、3枚目のディスクの切り欠きがずれ、バーの真上にこのディスクの下端があります。'));
+    const discs = stackDiscs(name), key = stackKey(name), t = DISC.thick / 2, ts = DISC.spacer.thick / 2;
+    const limit = stackLimit(name, discs);
+    const angle = Number.isFinite(state.angle) ? Math.max(0, Math.min(state.angle, limit)) : 0;
+    const drop = c.barDrop(angle), blocked = name === 'wrong' && angle === limit;
+    reset(svg, 480, 340, en ? 'Four discs, key and locking bar' : '鍵を通した4枚のディスクとロッキングバー',
+      blocked ? (en ? 'The bar has stopped against disc 3.' : 'バーが3番のディスクに当たって止まりました。') :
+      name === 'wrong' ? (en ? 'The cut on disc 3 is out of line with the locking bar.' : '3番のディスクの切り欠きがバーからずれています。') :
+      drop === 1 ? (en ? 'The bar is inside all four cuts.' : 'バーが4枚の切り欠きに入っています。') :
+        (en ? 'All four cuts line up with the locking bar.' : '4枚の切り欠きがロッキングバーとそろっています。'));
     svg.setAttribute('data-key', name);
     svg.setAttribute('data-view', same(q, STACK_START) ? 'start' : 'custom');
-    const cam = camera(q, 238, 170, 10.2);
-    const discs = stackDiscs(name), key = stackKey(name), t = DISC.thick / 2, ts = DISC.spacer.thick / 2;
+    svg.setAttribute('data-angle', angle);
+    // Turn clockwise about the key's own axis before applying the user's view.
+    // Numbers stay over their discs in the original frame of reference.
+    // Keep both ends inside the drawing even when the key points up the
+    // screen. Bound the swept radius so turning never changes the zoom.
+    const zY = Math.abs(rotate([0, 0, 1], q)[1]), radialY = Math.sqrt(Math.max(0, 1 - zY * zY));
+    const extent = Math.max(STACK.bow * zY + Math.hypot(5, KEY.thick) * radialY,
+      STACK.bar[1] * zY + (c.DISC_BOTTOM + c.BAR_GAP + c.BAR_SIZE) * radialY);
+    const scale = Math.min(10.2, 166 / extent);
+    const labels = camera(q, 238, 170, scale);
+    const cam = camera(multiply(q, axisAngle([0, 0, 1], -angle * DEG)), 238, 170, scale);
     // The pieces along the key, cut where anything begins or ends, so that
     // the pieces never overlap along the key: then the slab nearer the viewer
     // is drawn later. The key, the rods, and the pin go between the walls
@@ -362,7 +383,7 @@
     const fromAbove = cam.toward([0, 1, 0]) > 0, fromBelow = cam.toward([0, -1, 0]) > 0;
     const toward = cam.toward([0, 0, 1]) > 0;
     const order = toward ? slabs : slabs.slice().reverse();
-    const barSection = c.barSection(0);
+    const barSection = c.barSection(drop);
     const gloss = sheen(svg);
     const scene = el(svg, 'g', { 'data-part': 'stack-scene' });
     const along = (slab, span) => slab.mid >= span[0] && slab.mid <= span[1];
@@ -381,7 +402,7 @@
     // the cut of each disc is outlined (CUT_OUTLINE) so that the row of cuts
     // over the bar, or the one that is off, is easy to find.
     const drawBar = () => {
-      const g = el(scene, 'g', { 'data-part': 'stack-bar' });
+      const g = el(scene, 'g', { 'data-part': 'stack-bar', 'data-drop': drop });
       drawPlate(g, prism(barSection, STACK.bar[0], STACK.bar[1], RGB.bar, 'bar'), cam, { edge: COLOR.barEdge, capStroke: 1, opacity: BAR_OPACITY });
     };
     if (!fromBelow) drawBar();
@@ -431,12 +452,21 @@
     // disc that holds up the bar is marked below the bar.
     const placed = [];
     discs.forEach(d => {
-      const p = cam.point([0, 12.2, d.z]);
+      const p = labels.point([0, 12.2, d.z]);
       if (placed.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 38) || p[1] > 320 || p[1] < 20 || p[0] < 20 || p[0] > 460) return;
       placed.push(p);
-      badge(svg, p[0], p[1], 20, String(d.index), { 'data-part': 'stack-number', 'data-disc': d.index }, d.side === 'L' ? COLOR.left : COLOR.right);
+      const hit = blocked && !d.aligned;
+      badge(svg, p[0], p[1], 20, String(d.index), { 'data-part': 'stack-number', 'data-disc': d.index }, hit ? COLOR.blocked : d.side === 'L' ? COLOR.left : COLOR.right, hit);
     });
     discs.filter(d => !d.aligned).forEach(d => {
+      if (blocked) {
+        const contact = cam.point([0, -c.DISC_BOTTOM, d.z + (toward ? t : -t)]);
+        const ring = el(svg, 'g', { 'data-part': 'stack-contact', 'data-disc': d.index });
+        for (const [stroke, width] of [['#ffffff', 5], [COLOR.blocked, 2.6]]) {
+          el(ring, 'circle', { cx: r3(contact[0]), cy: r3(contact[1]), r: 10, fill: 'none', stroke, 'stroke-width': width });
+        }
+        return;
+      }
       const p = cam.point([0, -15, d.z]);
       const g = el(svg, 'g', { 'data-part': 'stack-blocked', 'data-disc': d.index, 'pointer-events': 'none' });
       el(g, 'circle', { cx: r3(p[0]), cy: r3(p[1]), r: 11, fill: COLOR.blocked, stroke: '#ffffff', 'stroke-width': 1.6 });
@@ -557,7 +587,7 @@
 
   root.RotaryDiscViews = Object.freeze({
     DISC, KEY, PARTS, PRESETS, STACK, STACK_START, PART_MARKS, SPACER_OPACITY, BAR_OPACITY, CUT_OUTLINE,
-    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs,
+    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs, stackLimit,
     multiply, rotate, axisAngle, view, unit, turn, arcball, ballPoint, slerp, presetName, validQuaternion, same,
     renderDisc, renderStack, renderParts, renderSwing
   });
