@@ -69,11 +69,12 @@ function boot(lang, options = {}) {
   };
   context.window = context;
   vm.createContext(context);
-  for (const name of ['core.js', 'content.js']) vm.runInContext(read(name), context, { filename: name });
+  for (const name of ['core.js', 'content.js', 'diagrams.js']) vm.runInContext(read(name), context, { filename: name });
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
   context.RotaryDiagrams = {
-    STACK: { sx:3.6 },
+    STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
+    renderToolFace() {}, renderKit() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
   };
@@ -128,11 +129,16 @@ for (const lang of ['ja', 'en']) {
     const markup = boot(lang).markup();
     assert.doesNotMatch(markup, /panel-compare|tab-compare/);
     const panel = markup.slice(markup.indexOf('<section id="panel-tool"'), markup.indexOf('<section id="panel-count"'));
+    const lesson = panel.slice(panel.indexOf('<div id="pick-lesson"'), panel.indexOf('<div id="pick-panel"'));
     const pick = panel.slice(panel.indexOf('<div id="pick-panel"'), panel.indexOf('<div id="force-panel"'));
+    assert.ok(lesson.indexOf('kit-heading') >= 0 && lesson.indexOf('kit-heading') < lesson.indexOf('approach-heading'));
+    assert.match(lesson,/id="wrench-toggle" aria-pressed="true" aria-controls="tool-face tool-front"/);
+    assert.equal(shownControls(lesson),1); // standalone illustration before the exercise
+    assert.ok(pick.indexOf('id="tool-stage"') < pick.indexOf('id="tool-steps"'));
     assert.match(pick, /tool-tension/);
     assert.match(panel, /force-kind/);
     const options=panel.slice(0,panel.indexOf('<div id="pick-panel"'));
-    assert.equal(shownControls(options),3); // mode + either grooves or attachment
+    assert.equal(shownControls(options),3); // mode + either wrench display or attachment
     const shared=2;
     const stack=2; // numbered discs and drag
     const noMenu=pick.replace(/<select id="tool-disc"[^]*?<\/select>/,'');
@@ -399,7 +405,7 @@ test('the four cards of the disc tab come in order, with the line about step 0 a
   const panel = markup.slice(markup.indexOf('<section id="panel-disc"'), markup.indexOf('<section id="panel-key"'));
   const heads = [...panel.matchAll(/<h2 class="disc-head">[\s\S]*?<\/span>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<wbr>/g, ''));
   assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '4枚のディスクで2本の鍵を試す']);
-  assert.match(panel, /深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。/);
+  assert.match(panel, /深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じところまで押し戻されます。/);
   // The legend of the four discs names the spacers and the rods.
   assert.match(panel, /灰青：仕切板/);
   assert.match(panel, /濃い灰：回転軸の棒とバックアップピン/);
@@ -806,7 +812,7 @@ function toolGesturePage(lang='ja') {
     const hit={dataset:{toolDrag:kind},closest:()=>({dataset:{discSelect:'4'}})};
     page.listeners.get('tool-stack:'+type)({
       target:{closest:()=>hit}, isPrimary:true, button:0, buttons:1, pointerId:id,
-      clientX:x, clientY:y, preventDefault(){}
+      clientX:kind==='pick'? x*page.viewport.RotaryDiagrams.TOOL_SIDE_SCALE : x, clientY:y, preventDefault(){}
     });
     frames.splice(0).forEach(f=>f?.());
   };
@@ -926,4 +932,83 @@ test('座学と実験の往復でカード内の位置を保ち、問題の復�
   assert.ok(!scrolls.includes(2670));
   assert.equal(page.elements.get('theory-back-01').hidden,false);
   assert.deepEqual(page.saved,{});
+});
+
+
+function preparedTools(lang,options) {
+  const page=boot(lang,options);
+  click(page,'tab-tool');
+  click(page,'tool-groove-none');
+  click(page,'tool-tension');
+  for(let i=0;i<60;i++) {
+    const action=page.drawn.at(-1).cue?.action;
+    if (action==='turn') return page;
+    assert.ok(action==='next'||action==='push');
+    click(page,'tool-'+action);
+  }
+  assert.fail('The exercise did not reach the turn.');
+}
+
+test('the front wrench switch changes only the illustration in each language',()=>{
+  for(const lang of ['ja','en']){
+    const page=preparedTools(lang,{reduce:true});
+    const before=page.drawn.at(-1);
+    assert.equal(before.wrenchVisible,true);
+    assert.match(text(page,'settings-caption'),lang==='ja'?/ヒント ON.*ダミーの溝：なし/:/Hints ON.*Dummy grooves: None/);
+    click(page,'tool-hints');
+    assert.match(text(page,'settings-caption'),/OFF/);
+    click(page,'tool-hints');
+    click(page,'wrench-toggle');
+    const after=page.drawn.at(-1);
+    assert.equal(after.wrenchVisible,false);
+    assert.deepEqual(after.model,before.model);
+    assert.equal(after.selected,before.selected);
+    click(page,'wrench-toggle');
+    assert.equal(page.drawn.at(-1).wrenchVisible,true);
+    click(page,'tool-turn');
+    assert.equal(page.drawn.at(-1).angle,90);
+    assert.equal(page.drawn.at(-1).model.open,true);
+  }
+});
+
+test('the plug turns and returns through intermediate frames without an early result',()=>{
+  const frames=[];
+  const page=preparedTools('ja',{frames});
+  const draw=()=>page.drawn.at(-1);
+  const start=draw().angle;
+  let clock=0;
+  function tick(){
+    const cb=frames.at(-1);
+    assert.equal(typeof cb,'function');
+    frames[frames.length-1]=null;
+    cb(clock+=50);
+  }
+  for (const forward of [true,false]) {
+    const before=draw().angle;
+    click(page,'tool-turn');
+    const callback=frames.at(-1);
+    click(page,'tool-turn');
+    assert.equal(frames.at(-1),callback);
+    assert.equal(draw().angle,before);
+    for(let i=0;i<6;i++)tick();
+    assert.ok(draw().angle>start && draw().angle<90);
+    assert.equal(draw().model.open,false);
+    assert.equal(draw().displayAngle,forward?Math.floor(draw().angle):Math.ceil(draw().angle));
+    assert.equal(text(page,'tool-turn'),'回転中 '+draw().displayAngle+'°');
+    assert.equal(page.elements.get('tool-push').disabled,true);
+    for(let i=0;i<80 && frames.at(-1);i++)tick();
+    assert.equal(draw().angle,forward?90:start);
+    assert.equal(draw().model.open,forward);
+  }
+  click(page,'tool-turn');
+  tick();
+  const pending=frames.at(-1);
+  click(page,'tab-disc');
+  assert.equal(frames.at(-1),null);
+  const n=page.drawn.length;
+  pending(clock+100);
+  assert.equal(page.drawn.length,n);
+  click(page,'tab-tool');
+  assert.equal(draw().angle,90);
+  assert.equal(draw().model.open,true);
 });

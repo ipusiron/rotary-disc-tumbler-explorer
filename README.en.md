@@ -76,7 +76,7 @@ The spacers have openings for the key and rods and a notch for the bar. This cut
 
 ### Open with tools
 
-- In “Picking,” choose a disc number and use the button or drag the pick to move one step at a time.
+- In “Picking,” compare the pick and wrench, see how the cuts in all nine discs line up, then try the simulator.
 - Switch between “None,” “All,” and “Some traps” under “Dummy grooves.” Compare the descriptions of resistance with the actual movement of the bar.
 - In “Forced entry,” compare a turning tool, a hole saw, and a guided drill with illustrations of possible damage.
 
@@ -132,8 +132,16 @@ Both A and C line up eight discs. Set “Locking bar” to “Without” and try
 
 ### See what stops the bar at a shallow groove
 
-In “Open with tools,” choose “Picking.” A pick moves the discs in place of the key.
+In “Open with tools,” choose “Picking.”
+
+① Switch “Show wrench” on and off to compare front views of the horizontal keyway with and without the wrench. This leaves the simulator settings unchanged.
+
+② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.
+
+③ In the simulator, a pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
+
+Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.
 
 Hints start on. The directions and magenta marks show which disc to select and when to push.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
@@ -145,6 +153,8 @@ You can also drag the tools in the side view. Lift the lower handle to apply ten
 3. When the message says a disc feels lighter, the bar has reached shallow groove A. Move seven discs to A, skipping discs 3 and 8 because they have no A groove.
 4. Push one step from A to reach B, the full cut. Push discs 3 and 8 just once each from their starting position.
 5. When all nine cuts line up at B, press “Turn plug.”
+
+Watch the plug turn in the front view. If you have reduced motion enabled, the diagram shows the final position immediately.
 
 At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
 If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.

@@ -551,7 +551,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(max-width:599px){
   .tool-options{display:grid;justify-items:center;justify-content:center}
   #tool-dummies{row-gap:.25rem}
-  #tool-controls,#force-controls{display:grid;grid-template-columns:1fr auto;justify-items:stretch}
+  #force-controls{display:grid;grid-template-columns:1fr auto;justify-items:stretch}
   #force-caption,#tool-view,#force-view{grid-column:1/-1;justify-self:center}
   #force-caption{min-height:44px;display:flex;align-items:center}
   #tool-controls button{font-size:.84rem;padding-inline:.38rem}
@@ -566,4 +566,64 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(max-width:359px){
   #panel-tool .view-switch button{padding-inline:.28rem;font-size:.8rem}
   #force-phase button{padding-inline:.18rem}
+}
+
+/* A separate introduction precedes the exercise. Keep its controls and
+   feedback together both when the views share a row and when they alternate. */
+#pick-lesson,.kit-lesson,.kit-tools,.keyway-study{display:grid;gap:.7rem;min-width:0;align-content:start}
+#pick-lesson{gap:1.1rem}
+.kit-lesson,.practice-head{border-top:1px solid var(--border);padding-top:1rem}
+.kit-lesson h2,.practice-head h2{display:flex;align-items:baseline;gap:.55rem;line-height:1.4;text-wrap:balance}
+.kit-lesson h2 span,.practice-head h2 span{display:inline-grid;place-items:center;flex:none;background:var(--accent);color:var(--on-accent);border-radius:50%;width:1.65em;height:1.65em;font-size:.9em}
+.kit-views{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.kit-tools dl,.keyway-study{margin:0}
+.kit-tools dl{display:grid;gap:.65rem}
+.kit-tools dt,.keyway-study figcaption{color:var(--accent);font-weight:700}
+.kit-tools dd{margin:0;line-height:1.6;font-size:.94rem}
+.keyway-study{text-align:center;justify-items:center;gap:.55rem}
+#tool-face{display:block;width:100%;max-width:320px;border:1px solid var(--border);border-radius:10px}
+#wrench-toggle{display:inline-flex;gap:.75rem;align-items:center;font-size:.9rem;font-weight:700}
+#wrench-state{padding:.05rem .35rem;border:1px solid currentColor;border-radius:1rem;min-width:3.2em;font-size:.8rem}
+.keyway-study p{max-width:27em}
+.kit-lesson p{line-height:1.65}
+.kit-result{background:var(--soft);border-left:4px solid var(--accent);padding:.6rem .9rem;border-radius:0 .5rem .5rem 0}
+.practice-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-top:.45rem}
+#pick-panel .tool-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:.7rem}
+#pick-panel .tool-machine,#pick-panel .tool-status,#pick-panel .tool-guide{grid-column:1;grid-row:auto}
+#pick-panel .tool-machine{gap:.55rem}
+#pick-panel .tool-guide:has(#tool-steps[hidden]){display:none}
+#tool-steps ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr))}
+#tool-steps li{line-height:1.55}
+#tool-status {min-height:8.3em}
+#tool-turn[aria-disabled=true]:not(:disabled){background:var(--soft);color:var(--accent);border-color:var(--accent);cursor:progress;font-variant-numeric:tabular-nums}
+#tool-stage[aria-busy=true]{pointer-events:none}
+@media(min-width:1024px){
+  .kit-views{grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);align-items:center;gap:1.7rem}
+  .kit-tools,.keyway-study{justify-self:center;width:100%;max-width:500px}
+  .kit-tools dl{gap:.85rem}
+  #pick-panel .tool-machine .stage{width:min(100%,860px)}
+  #pick-panel .tool-machine,#pick-panel .tool-guide,#pick-panel .tool-status{width:min(100%,920px);justify-self:center}
+  #pick-panel .tool-actions{width:min(100%,860px);justify-self:center}
+  #tool-controls{justify-content:center}
+  #tool-status{min-height:7.25rem}
+}
+@media(max-width:599px){
+  .kit-lesson,.practice-head{padding-top:.75rem}
+  .kit-lesson h2,.practice-head h2{font-size:1.03rem}
+  .kit-lesson>p{font-size:.92rem}
+  #tool-dummies{justify-content:center;width:100%}
+  .kit-tools dl,.kit-lesson{gap:.55rem}
+  .keyway-study p{text-align:left}
+}
+
+#tool-settings{border:1px solid var(--border);border-radius:.55rem;font-size:.875rem}
+#tool-settings summary{padding:.65rem .8rem;color:var(--accent)}
+#settings-caption{display:inline-block;margin-inline-start:.75rem;font-weight:400}
+.settings-body{display:flex;align-items:center;justify-content:center;gap:.6rem 1rem;flex-wrap:wrap;padding:.6rem;border-top:1px solid var(--border)}
+.settings-body p{flex-basis:100%;text-align:center}
+@media(max-width:599px){
+  #tool-settings{width:100%}
+  #settings-caption{display:block;margin:.2rem 0 0;font-size:.82rem}
+  #tool-controls{justify-content:center}
+  #tool-drag-note{order:1}
 }

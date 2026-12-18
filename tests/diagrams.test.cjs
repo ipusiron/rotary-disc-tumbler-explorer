@@ -1150,6 +1150,68 @@ test('tool hit areas follow the moving grip, shaft, tip and wrench above the dis
   assert.equal(draw('renderStack',{}).all().some(n=>n.dataset.toolDrag),false);
 });
 
+test('one rigid pick moves between all nine stops without shrinking the numbered strip',()=>{
+  const model=C.sampleTool(C.createToolState());
+  const [left,,width]=D.STACK_VIEW.crop.split(' ').map(Number);
+  const project=x=>round3(D.STACK.end+(x-D.STACK.end)*D.TOOL_SIDE_SCALE);
+  const frame=(selected,gesture)=>draw('renderStack',{model,selected,gesture});
+  let geometry;
+  for(let i=0;i<C.COUNT;i++) {
+    const svg=frame(i), pick=svg.parts('pick')[0];
+    const side=svg.parts('disc-side-column')[i], below=svg.parts('disc-column')[i];
+    const center=rect=>round3(num(rect,'x')+num(rect,'width')/2);
+    const expected=round3(D.STACK.x0+C.POSITIONS[i]*D.STACK.sx);
+    assert.equal(center(below),expected);
+    assert.equal(center(side),project(expected));
+    assert.equal(side.parent,below.parent);
+    assert.equal(num(side,'y')+num(side,'height'),num(below,'y'));
+    assert.equal(num(pick,'data-tip-x'),center(side));
+    assert.equal(svg.parts('side-index')[0].childNodes.at(-1).textContent,String(i+1));
+    assert.equal(num(svg.parts('side-index')[0].childNodes.at(-1),'x'),center(side));
+    const handle=pick.querySelector('[data-handle="true"]');
+    const x0=center(side)+num(handle,'x');
+    assert.ok(x0>left && x0+num(handle,'width')<project(D.STACK.x0));
+    assert.ok(center(side)+23<left+width);
+    for(const gesture of [null,{kind:'pick',position:i,lift:1},{kind:'pick',position:Math.max(0,i-.25),lift:0}]) {
+      const group=gesture?frame(i,gesture).parts('pick')[0]:pick;
+      const pos=gesture?.position??i;
+      const along=C.POSITIONS[0]+(C.POSITIONS[1]-C.POSITIONS[0])*pos;
+      const x=project(D.STACK.x0+along*D.STACK.sx);
+      assert.equal(group.getAttribute('transform'),`translate(${x} ${num(group,'data-tip-y')})`);
+      // Include grip details and both touch areas, ignoring unique gradient IDs.
+      const shape=group.all().map(node=>[node.tag,...['d','transform','x','y','width','height','stroke-width'].map(k=>node.getAttribute(k))]);
+      if(!geometry)geometry=shape;
+      assert.deepEqual(shape,geometry);
+    }
+  }
+});
+
+test('the face and the cutaway share both ends of the fork and turn together',()=>{
+  const model=C.sampleTool(C.createToolState());
+  for(const lang of ['ja','en'])for(const angle of [0,32.5,90])for(const wrenchVisible of [false,true]) {
+    const state={lang,angle,wrenchVisible};
+    const face=draw('renderToolFace',state);
+    const section=draw('renderFront',{...state,model});
+    const slot=face.parts('keyway')[0].childNodes[0];
+    assert.equal(num(slot,'x'),-num(slot,'width')/2);
+    assert.ok(num(slot,'width')>4*num(slot,'height'));
+    assert.equal(face.parts('keyway')[0].parent,face.parts('plug-turning')[0]);
+    assert.equal(face.parts('plug-turning')[0].getAttribute('transform'),`rotate(${angle})`);
+    assert.ok(face.childNodes[0].textContent.includes(lang==='ja'?'鍵穴':'Keyway'));
+    assert.equal(section.parts('pick-front').length,1);
+    for(const scene of [face,section]) {
+      assert.equal(scene.parts('wrench-front').length,Number(wrenchVisible));
+      const ends=scene.parts('wrench-end');
+      assert.equal(ends.length,wrenchVisible?2:0);
+      if(!wrenchVisible)continue;
+      assert.equal(scene.parts('wrench-front')[0].parent,scene.parts('plug-turning')[0]);
+      const x=ends.map(end=>Number(end.getAttribute('transform').match(/^translate\((-?[\d.]+) 0\)$/)[1]));
+      assert.equal(x[0],-x[1]);
+      assert.ok(x[1]+6<num(slot,'width')/2 && x[1]-6>C.KEY.half*D.FACE.s+4);
+    }
+  }
+});
+
 test('side and front drill views mark the same part for each option',()=>{
   for (const render of [D.renderForceSide,D.renderDamage]) {
     const svg=new Node('svg');
