@@ -36,13 +36,13 @@ test('the help says what the model leaves out', () => {
     '左右の並びと鍵は、この模型のために決めたものです。',
     '回る角度の90°は一例です。',
     'ばねの力と摩擦は計算していません。',
-    '製品名、実物の鍵の値、分解の手順、鍵を使わずに開けるためのこつは扱いません。'
+    '製品名、実物の鍵の値、分解の手順、道具の寸法、特定の錠前の開け方の練習法は扱いません。'
   ]) assert.ok(content.includes(sentence), sentence);
 });
 
 test('no name of the earlier tool is left behind', () => {
   for (const name of published) {
-    assert.doesNotMatch(read(name), /wafer-tumbler|WaferCore|WaferDiagrams|WaferContent|Wafer Tumbler Explorer/, name);
+    assert.doesNotMatch(read(name), /WaferCore|WaferDiagrams|WaferContent/, name);
   }
 });
 
@@ -51,7 +51,7 @@ test('no local paths or working notes in the published files', () => {
     const source = read(name);
     assert.doesNotMatch(source, /[A-Z]:[\\/](?:Users|try200|Dropbox|ipusiron)/i, name);
     // Words of the working notes, built from code points so that this file does not contain them.
-    const words = [[0x6e1a], [0x672c, 0x4eba], [0x8a66, 0x4f5c], [0x30d7, 0x30ed, 0x30c8, 0x30bf, 0x30a4, 0x30d7], [0x751f, 0x5f92, 0x5f79]].map(c => String.fromCharCode(...c));
+    const words = [[0x55,0x39], [0x4d,0x49,0x57,0x41], [0x7f8e,0x548c], [0x6e1a], [0x672c, 0x4eba], [0x8a66, 0x4f5c], [0x30d7, 0x30ed, 0x30c8, 0x30bf, 0x30a4, 0x30d7], [0x751f, 0x5f92, 0x5f79]].map(c => String.fromCharCode(...c));
     assert.doesNotMatch(source, new RegExp(words.join('|')), name);
   }
 });

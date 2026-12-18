@@ -1,6 +1,6 @@
 English · [日本語](README.md)
 
-# Rotary Disc Tumbler Explorer - How a key swings the discs until the locking bar drops
+# Rotary Disc Tumbler Explorer - How a key lines up the cuts for the locking bar
 
 ![GitHub Repo stars](https://img.shields.io/github/stars/ipusiron/rotary-disc-tumbler-explorer?style=social)
 ![GitHub forks](https://img.shields.io/github/forks/ipusiron/rotary-disc-tumbler-explorer?style=social)
@@ -10,12 +10,15 @@ English · [日本語](README.md)
 
 **Day139 - 200 Security Tools Built with Generative AI**
 
-Rotary Disc Tumbler Explorer is a simulator of how a rotary disc tumbler lock works, shown by how a key swings its discs and how the locking bar drops.
-With the right key, the nine discs swing until their cuts are in one line, the locking bar drops into the cuts, and the plug turns. Move the key in the drawing yourself to see it.
-Switch “Locking bar: With | Without” to see that without the bar, a key that does not fit also turns the plug.
+Why does a key stop turning when just one cut is off?
 
-For now two tabs are built: “How a disc works” and “Open with a key.”
-The other four tabs (Open with tools, Count key differs, Learn, Quiz) are in preparation.
+Rotary Disc Tumbler Explorer lets you look inside a rotary disc tumbler lock.
+When the right key slides in, nine discs swing until their cuts line up over a single locking bar.
+As the key starts to turn, the bar moves into the cuts and frees the plug.
+The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut. In lesson 04, compare the door seen from above with the side view of the cylinder.
+
+Move the key in the drawing to find the disc that blocks the bar.
+You can also move the discs one at a time with tools, count distinct key patterns, read 18 lessons, and try a 20-question quiz.
 
 ## 🌐 Demo
 
@@ -23,37 +26,259 @@ The other four tabs (Open with tools, Count key differs, Learn, Quiz) are in pre
 
 Locally, open [index.html](index.html) in this folder in a browser.
 
+## 📸 Screenshots
+
+![A C-shaped disc at an angle in How a disc works](assets/en/screenshot1.png)
+
+*Find the pivot hole at the top and the cut in the lower arm.*
+
+![Key B fully inserted in Open with a key](assets/en/screenshot2.png)
+
+*All nine cuts line up, but the tip of the bar stays in the housing groove until you start turning the key.*
+
+![The picking diagram and steps in Open with tools](assets/en/screenshot3.png)
+
+*Move one disc at a time to see how far the bar can enter a shallow groove or a deep cut.*
+
+![Left cuts, an uncut edge, and right cuts in How many keys?](assets/en/screenshot4.png)
+
+*Four shapes on the left, one uncut shape, and four on the right give nine choices at one position.*
+
+![Cards explaining the parts of a lock in Learn](assets/en/screenshot5.png)
+
+*Review a pin tumbler lock before exploring C-shaped discs and the locking bar.*
+
+![The first question and three answer choices in Quiz](assets/en/screenshot6.png)
+
+*Each question links back to the lesson that explains it.*
+
 ## ✨ Features
 
 ### How a disc works
 
-- One disc as a solid: a thin C-shaped plate, open to the side, with two holes in its head (for the pivot rod and the tumbler spring), the cut in the outer edge of its lower arm, the wire of the tumbler spring, and its thickness. Turn it freely by dragging, by touch, or with the arrow keys; “At an angle,” “From the front,” “From the side (thickness),” and “Back to the start” set the view
-- The parts of a disc: 1 cut, 2 mouth of the C, 3 face the key pushes, 4 head and pivot hole, 5 tumbler spring, 6 relief for the backup pin. Press a name to color that part in the front drawing and in the solid
-- Left and right, and the depth of the key: choose a depth from 0 to 4, and a left and a right disc swing opposite ways about the pivot rod through their heads. From where they rest with no key, an uncut edge (depth 0) pushes a disc back 15°, and each step of depth 3° less
-- Four discs (two left, two right) with three spacers, two pivot rods, the backup pin, and the locking bar below, as a solid: with the key that fits, the cuts line up over the bar; with the key off at one disc, the lower edge of disc 3 is over the bar
+- Rotate a thin C-shaped disc with a mouse, touch, or the arrow keys. Switch to a front, side, or angled view.
+- Select a part to highlight it in both the front view and the 3D model. Find the cut, the mouth of the C, the face the key pushes, the head and pivot hole, the tumbler spring, and the recess for the backup pin.
+- Compare a left and a right disc at depths 0 to 4. They swing in opposite directions. An uncut edge pushes each disc back 15° from rest. Each additional step of depth reduces the swing by 3°.
+- Rotate a stack of four discs with three spacers, two pivot rods, a backup pin, and a locking bar. Compare the matching key with a key that leaves disc 3 in the way of the bar.
+
+The spacers have openings for the key and rods and a notch for the bar. This cutaway spreads the four discs apart and cuts away part of each shoulder to show the space around the opposite pivot rod.
 
 ### Open with a key
 
-- Two stacked drawings: on top, the view from the side, a section at the bar (the heads and arms of the discs, the spacers, the pivot rod, the backup pin, and the locking bar below with its two coil springs; the key is a thin strip, its thickness); below, the view from the bar side, from below with the bar taken off (the upper side of the blade is the right edge of the key and the lower side its left edge; the lower arm of each disc lies across the key, with its cut as a notch). The discs line up between the two drawings, and a press anywhere on a column of discs selects that disc
-- The chosen disc seen from the front (housing, V-shaped groove below, plug, C-shaped disc swinging about its pivot rod, tumbler spring, backup pin, key cross-section, locking bar below) with a close-up at the bar. From 1024px wide it sits to the right of the stacked drawings; on narrow screens “Side & bar side | Front” switches between them
-- Keys A, B, and C: key B fits, key A has the bitting for disc 5 too low, key C has it too high. Results show only after a key is tried
-- Locking bar: With | Without. Without the bar, any key all the way in turns the plug
-- Drag the key; “Insert key / Pull key out”; “Turn the plug / Turn back”
-- Status text: how many cuts are lined up, what just happened, and one “Aha” line
-- Folds: legend, key position and speed, make your own key (0, left 1 to 4, or right 1 to 4 for each of the nine places)
-- Japanese and English, light and dark themes, keyboard operation, and reduced motion
+- Compare a side section with the view from below the plug. In the lower drawing, the upper edge of the blade is the right edge of the key. The lower edge is the left edge.
+- Select a disc by clicking its column or number. See it from the front, with a close-up that turns with the plug. At widths of 1024 pixels and above, all three views appear together. On smaller screens, switch between “Side & bar side” and “Front.”
+- Try keys A, B, and C. The app waits until you try a key before showing its result. B fits. At disc 5, key A is cut too deep and key C too shallow.
+- Remove the locking bar to see why any fully inserted key can then turn the plug.
+- Drag the key or use “Insert key” and “Pull key out.” Rotate the plug with “Turn the plug” and “Turn back.”
+- Check how many cuts line up, read what happened, and look for the explanation in the “Aha” line.
+- Expand the legend, adjust the key position and speed, or make your own key. Each position can be uncut or have a depth of 1 to 4 on one edge.
+- Choose Japanese or English and a light or dark theme. The app supports keyboard input and the system preference for reduced motion.
+
+### Open with tools
+
+- In “Picking,” choose a disc number and use the button or drag the pick to move one step at a time.
+- Switch between “None,” “All,” and “Some traps” under “Dummy grooves.” Compare the descriptions of resistance with the actual movement of the bar.
+- In “Forced entry,” compare a turning tool, a hole saw, and a guided drill with illustrations of possible damage.
+
+### How many keys?
+
+- Choose 2 to 5 depths and 1 to 9 discs.
+- Compare the key shapes and totals when each disc can sit on either side and when all discs must sit on the same side.
+
+### Learn
+
+- Read 18 cards in four groups covering the parts of a lock, tools and damage, key differs and names, and further study.
+- Card 04 shows where key A leaves the bar blocked. Card 07 uses the same close-up as the key tab to show how the bar moves when you turn key B.
+- Explore parts diagrams, a table of grooves by step, comparisons with other locks, references, and links to related tools.
+
+### Quiz
+
+- Answer 20 multiple-choice questions, one at a time, with three choices per question.
+- Use a hint, read the reason for the correct answer, or open the lesson linked to that question.
+- Compare the number correct on your first try with the number you solved after a retry.
+
+## 📖 How to use
+
+### Watch a disc swing
+
+In “How a disc works,” drag the model to find the mouth of the C and the cut.
+Select “Cut” to highlight the same area in the front drawing and the 3D model.
+
+Switch between “Insert key” and “Remove key.” Watch the back of each C, opposite its opening.
+Looking in from the keyhole as you remove the key, the spring swings the back of the left disc to the right (counterclockwise) and the back of the right disc to the left (clockwise). Compare the two on card 03 in Learn.
+
+Under “Depth of the edge,” switch between 0 and 4. Compare the angles.
+Depth 0 is an uncut edge. It pushes a disc back 15° from rest. Depth 4 pushes it back just 3°.
+
+### Try two keys with four discs
+
+Select “Key that fits” and press “Turn key.” The teal bar enters all four cuts, and the key and plug turn 90°.
+Press “Turn back” and try “Key off at one disc.” The key stops at about 7°. The red circle shows where the bar hits disc 3.
+These angles apply to this model. The dial shows the rotation as seen from the keyhole.
+
+Drag the model to inspect the contact point from another side. “Reset view” leaves the key at its current angle.
+
+Disc 1 is closest to the keyhole. When the discs overlap, the numbers run from nearest to farthest in your view. If you see “Entry (far)”, disc 4 is closest to you.
+Switching keys returns the angle to 0°.
+
+### Change one cut on a key
+
+1. In “Open with a key,” choose key B and press “Insert key.”
+2. When all nine cuts line up, press “Turn the plug.” Watch the tip of the bar in the front close-up.
+3. Press “Turn back,” pull the key out, and try keys A and C in turn.
+4. Select disc 5. For each key, check which side of the bar the cut ends up on.
+
+Both A and C line up eight discs. Set “Locking bar” to “Without” and try them again. The plug turns even with disc 5 out of line.
+
+### See what stops the bar at a shallow groove
+
+In “Open with tools,” choose “Picking.” A pick moves the discs in place of the key.
+Applying tension means putting a slight turning force on the plug.
+
+Hints start on. The directions and magenta marks show which disc to select and when to push.
+Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
+
+You can also drag the tools in the side view. Lift the lower handle to apply tension. Slide the pick tip or a numbered circle left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the lower handle again to turn the plug.
+
+1. Set “Dummy grooves” to “All” and press “Apply tension.”
+2. Start with disc 1 at the entrance. Press “Push once” for each step.
+3. When the message says a disc feels lighter, the bar has reached shallow groove A. Move seven discs to A, skipping discs 3 and 8 because they have no A groove.
+4. Push one step from A to reach B, the full cut. Push discs 3 and 8 just once each from their starting position.
+5. When all nine cuts line up at B, press “Turn plug.”
+
+At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
+If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.
+
+Now choose “Some traps.” The bar can still stop short even if the feedback feels the same.
+With hints on, choose a disc number when the bar stops. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
+Switching to “Forced entry” resets the tension and the disc positions.
+
+### Compare the effects of damage
+
+In “Forced entry,” the lock appears above the tool. Compare the side and front views. On narrow screens, switch between “Side” and “Front.”
+The hole saw in this model has a key-shaped guide at its center. It fits the horizontal keyway to keep the cup centered.
+Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
+
+- Twist shows the direction of torque and one possible form of keyway deformation.
+- Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
+- Select Drill to compare two independent examples. “Bar damage” shows a broken locking bar tip. “Housing damage (groove wall)” shows a broken wall of the groove that holds the bar.
+
+A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
+
+### Count distinct key shapes
+
+In “How many keys?” choose 5 depths and 1 disc.
+With “Either side,” each edge has five possible depths. At depth 0 the two edges are both uncut, so we counted the same shape twice.
+Subtract one to get 2 × 5 − 1 = 9 shapes.
+
+Choose 2 discs. Each choice for the first disc leaves nine choices for the second, giving 9 × 9 = 81.
+Now choose 9 discs and compare the two settings.
+
+| Key edge | Choices per position | Theoretical key differs for 9 discs |
+| --- | ---: | ---: |
+| Either side | 9 | 9⁹ = 387,420,489 |
+| One side | 5 | 5⁹ = 1,953,125 |
+
+#### What if a disc treats different depths alike?
+
+Open “Explore further · Group depths by disc.” Initially, only disc 1 groups depths 1 and 2 together.
+This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
+The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
+
+For a smaller example, select “Clear all groups,” set both Depths and Discs to 2 and choose “Either side.”
+
+1. Both discs distinguish 0 from 1, giving 3 × 3 = 9 patterns.
+2. Group 0 and 1 on disc 1 only, giving 1 × 3 = 3 patterns.
+3. Group 0 and 1 on disc 2 as well, giving 1 × 1 = 1 pattern.
+
+Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Grouping changes how many patterns the model can distinguish. The physical key shapes stay the same.
+
+### Review a missed question
+
+In “Quiz,” choose an answer. If you miss, read the hint and try again. A second miss reveals a different clue.
+For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. Once you finish, choose “See results” to review any questions you retried.
+
+After choosing “Restart quiz,” you can select “Undo restart” until you answer another question. Reloading the page clears your results.
+
+### Switch views and use the keyboard
+
+Choose “EN” or “JA” for the language and the moon or sun for the theme. Open “?” for terms and controls.
+Use Tab to move between controls and the left and right arrow keys to switch tabs.
+With a 3D model in focus, rotate it with the arrow keys or press Home to restore the starting view.
+
+## 🎯 Use cases
+
+### Experiments to try with this model
+
+- **Show how a logical AND works.** Compare key A with eight of nine cuts aligned and key B with all nine. One failed condition keeps the whole system from passing.
+- **Test values on both sides of a target.** Try depths 2, 3, and 4 at position 5. Only 3 fits. This is a concrete way to design tests for inputs that are too small or too large.
+- **Isolate the role of one part.** Keep key A in place and remove the bar. See whether the plug can turn with only eight discs aligned. Use this to discuss changing just one variable in an experiment.
+- **Count combinations without duplicates.** Counting left 0 and right 0 once reduces ten choices to nine. Explain why two positions give 81 distinct patterns when a count with duplicates would give 100.
+
+Use the diagrams in a class or study group, or compare the parts of the 3D model with the reference book.
+Card 17 links to related tools so you can compare what the key moves and what stops the plug.
+
+- [Day133 Pin Tumbler Explorer](https://ipusiron.github.io/pin-tumbler-explorer/) shows where the gaps between the upper and lower pins line up.
+- [Day134 Disc Detainer Explorer](https://ipusiron.github.io/disc-detainer-explorer/) shows how a bar moves as round discs turn.
+- [Day135 Wafer Tumbler Explorer](https://ipusiron.github.io/wafer-tumbler-explorer/) shows flat plates sliding up and down.
+- [Day136 Master Keying Explorer](https://ipusiron.github.io/master-keying-explorer/) shows how several keys can open the same lock.
 
 ## 🔬 Teaching model and limits
 
-- A fictional lock with nine discs. Sizes and angles are teaching values, not those of a real product
-- Sides of the discs from the entrance: L, R, R, L, L, R, L, L, R. Steps: 2, 0, 4, 1, 3, 2, 0, 4, 1
-- Key B, left edge: 2, 0, 0, 1, 3, 0, 0, 4, 0; right edge: 0, 0, 4, 0, 0, 2, 0, 0, 1 (a larger number is a deeper cut, that is, a lower bitting)
-- Each disc reads only the edge on its own side; offset = depth read − step. With no key, the depth is 5 (swung to its far end by the tumbler spring)
-- Each step of the key is drawn as 3° of swing (a value for the drawings); with no key a disc is swung 15°
-- The shapes of the discs and the bar follow the structure of the real parts; the sizes are those of the teaching model, not of a real product
-- Dummy grooves: A for steps 0 and 1, A and C for steps 2 and 3, C for step 4
-- With the locking bar, the plug turns only when all nine are lined up; without it, whenever the key is all the way in
-- Product names, real keys, how to take a lock apart, and how to open a lock without its key are not covered
+- This fictional lock has nine discs. Its dimensions and angles are for teaching.
+- From the entrance, the disc sides are L, R, R, L, L, R, L, L, R. Their steps are 2, 0, 4, 1, 3, 2, 0, 4, 1.
+- Key B has depths 2, 0, 0, 1, 3, 0, 0, 4, 0 along the left edge and 0, 0, 4, 0, 0, 2, 0, 0, 1 along the right. A larger number indicates a deeper cut.
+- Each disc reads only its own edge. Its offset is the depth it reads minus its step. With no key, the spring holds it at rest, represented by depth 5.
+- An uncut edge pushes the disc 15° from rest. Each extra step of depth reduces this angle by 3°.
+- With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example.
+- With “All” selected, steps 0 and 1 have groove A, steps 2 and 3 have A and C, and step 4 has C. Every disc has B.
+- “Some traps” replaces A on two discs with a cut as wide as B but half as deep.
+- Each push reduces the depth by one. Releasing tension resets every disc to depth 5. The model starts showing a tilt of the bar at three aligned B cuts.
+- The app represents resistance visually and does not calculate spring force or friction. The forced entry drawings do not predict which part will break or how long that will take.
+- The model omits product names, real key codes, disassembly instructions, tool dimensions, and practice methods for opening specific locks.
+
+## 📚 Reference book
+
+IPUSIRON, *Hacker no Gakko: Kagiake no Kyokasho* (Data House, in Japanese), provides the terminology and background on lock mechanisms.
+
+## 🔗 References for shape and motion
+
+[Japanese patent JP6282399B2, Rotary disc tumbler lock](https://patents.google.com/patent/JP6282399B2/ja) shows an example with two bars, one above and one below.
+The teaching model uses just the lower bar to show how the sloping wall of the housing groove presses it inward.
+
+The tool illustrations draw on the reference book and [photos published by the National Police Agency of Japan](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html).
+[Japanese patent application JP2008050804A, Cylinder lock](https://patents.google.com/patent/JP2008050804A/en), describes a design that helps resist damage to the locking bar. The simplified examples illustrate the role of each part.
+
+Card 13 uses these Japanese sources on security ratings.
+
+- [National Police Agency of Japan, Security ratings for locks](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_b_1_main.html)
+- [National Police Agency of Japan, Guidance on security ratings (PDF)](https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf)
+- [National Public Safety Commission of Japan, Draft notice on security ratings (PDF)](https://www.npa.go.jp/comment/result/seianki3/pckokuji.pdf) for background on the development of the standard
+
+## 🔒 Data and safety
+
+- Saved settings: only the language and the theme go into localStorage
+- No external libraries, CDNs, randomness, or network requests. A meta CSP limits scripts and styles to the same origin
+- External links open in a new tab with noopener and noreferrer
+
+## ❓ FAQ
+
+### Why is the bar still in place when the key is fully inserted?
+
+The matching key lines up the cuts. Only when you start turning the plug does the sloping wall of the housing groove press the bar into them. Press “Turn the plug” and watch the close-up.
+
+### How does depth 0 differ from having no key?
+
+With the key out, the spring returns the disc to its resting position. Depth 0 is the uncut edge of a key. It pushes the disc the farthest from rest.
+
+### Why can the bar stop even when all nine discs seem aligned?
+
+With “Some traps,” a half cut feels like B. It has the same width but only half the depth, so the tip of the bar stays in the housing groove.
+
+### Can I compare the security of real locks by counting key patterns?
+
+The count alone cannot tell you how secure a lock is. The model assumes that every depth is available at every position.
+One widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.
 
 ## 🧪 Tests
 
@@ -63,23 +288,46 @@ Run with Node.js 22 or later, without installing any packages.
 npm test
 ```
 
-The tests check the offsets of the discs (no key, keys A, B, C, and locks with one disc moved to the other side), when the plug can turn (with and without the bar), the drawings, the controls and status text, the CSP, what is saved, external links, and the published files.
+The tests cover disc geometry and motion, when the plug turns with a key or tools, half cuts, key counts, quiz links to lessons, controls, the Content Security Policy, saved settings, and external links.
 
-With Python, Playwright, and Chromium already installed, the included script captures the local page.
+With Python, Playwright, Chromium, and Firefox installed, this command captures the six tabs and Help from the local files.
 It does not install browsers or packages.
 
 ```sh
-python scripts/capture-screenshots.py --out assets
-python scripts/capture-disc-tab.py --out assets --width 390
+python -X utf8 -B scripts/capture-panels.py --out ../screens
 ```
 
-The first captures the “Open with a key” tab, the second the “How a disc works” tab.
+## 📁 Directory structure
 
-## 🔒 Data and safety
+```text
+rotary-disc-tumbler-explorer/
+├── .github/workflows/test.yml   # Automated test workflow
+├── index.html                  # Entry point and CSP
+├── favicon.svg                 # Site icon
+├── style.css                   # Themes and layout
+├── core.js                     # Lock model and key counts
+├── diagrams.js                 # Cross sections and lesson diagrams
+├── disc-views.js               # 3D models and disc parts
+├── content.js                  # Help, lessons, and quiz
+├── app.js                      # Controls and display
+├── package.json                # Test command
+├── tests/                      # Automated tests
+├── scripts/
+│   ├── capture-disc-tab.py     # Disc interactions
+│   ├── capture-screenshots.py  # Key interactions
+│   └── capture-panels.py       # Layout checks for six tabs and Help
+├── assets/
+│   ├── screenshot1.png … screenshot6.png   # Japanese screenshots
+│   └── en/                     # English screenshots
+├── README.md
+├── README.en.md
+└── LICENSE
+```
 
-- Saved settings: only the language and the theme go into localStorage
-- No external libraries, CDNs, randomness, or network requests. A meta CSP limits scripts and styles to the same origin
-- External links open in a new tab with noopener and noreferrer
+## 💻 Requirements
+
+Use a browser with JavaScript and SVG support. The app accepts mouse, touch, and keyboard input.
+To run locally, keep the HTML, CSS, and JavaScript files in the same folder.
 
 ## 📄 License
 

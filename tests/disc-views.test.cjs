@@ -157,6 +157,30 @@ test('the parts drawing numbers six parts and marks the chosen one', () => {
   }
 });
 
+test('the mouth follows the full inner rim in one open stroke in both drawings', () => {
+  const pose = C.discPose('L', 2, 0);
+  const rim = pose.points.slice(pose.parts.indexOf('mouth'), pose.parts.lastIndexOf('mouth') + 2);
+  const check = (mark, cx, cy, scale) => {
+    const d = mark.getAttribute('d');
+    assert.equal(d.match(/M/g).length, 1, 'one stroke');
+    assert.doesNotMatch(d, /z/i, 'leave the opening clear');
+    const expected = Array.from(rim, ([x, y]) => [cx + x * scale, cy - y * scale]).flat().map(n => +n.toFixed(2));
+    assert.deepEqual(d.match(/-?[\d.]+/g).map(Number), expected);
+  };
+  const parts = draw('renderParts', { highlight: 'mouth' });
+  const mark = parts.parts('parts-mark')[0];
+  check(mark, 200, 184, 12);
+  assert.equal(parts.parts('parts-area')[0].getAttribute('d').replace(/ Z$/, ''), mark.getAttribute('d'));
+  const solid = draw('renderDisc', { q: V.PRESETS.front, highlight: 'mouth' });
+  check(solid.parts('mark-mouth')[0], 180, 152, 11.2);
+  for (const q of [V.PRESETS.oblique, V.PRESETS.side, [0, 1, 0, 0]]) {
+    const d = draw('renderDisc', { q, highlight: 'mouth' }).parts('mark-mouth')[0].getAttribute('d');
+    assert.equal(d.match(/M/g).length, 1);
+    assert.equal(d.match(/L/g).length, rim.length - 1);
+    assert.doesNotMatch(d, /z/i);
+  }
+});
+
 test('the swing drawings turn each disc about its pivot by the angle of the core, from the dashed rest, with the key and an arrow at every depth', () => {
   for (const side of ['L', 'R']) for (let depth = 0; depth <= 4; depth += 1) {
     const svg = draw('renderSwing', { side, depth, lang: 'ja' });
@@ -236,6 +260,38 @@ test('four discs with spacers, two rods, the pin, and the bar below: the key tha
   assert.ok(all.indexOf(above.parts('stack-bar')[0]) < all.indexOf(above.parts('stack-disc')[0]));
 });
 
+test('the key turns about its own axis and the locking bar moves inward up to contact', () => {
+  const xy = node => node.getAttribute('points').split(' ').map(p => p.split(',').map(Number));
+  const center = points => [0, 1].map(i => points.reduce((sum, p) => sum + p[i], 0) / points.length);
+  for (const key of ['fit', 'wrong']) {
+    const stop = C.stopAngle(C.sample(V.stackKey(key), 1));
+    const limit = stop ? stop.angle : C.TURN;
+    assert.equal(V.stackLimit(key), limit);
+    for (const requested of [-1, 0, 3, 10, 20, 45, 90, 180]) {
+      const angle = Math.min(limit, Math.max(0, requested));
+      const svg = draw('renderStack', { q: V.PRESETS.front, key, angle });
+      assert.equal(num(svg, 'data-angle'), angle);
+      assert.equal(num(svg.parts('stack-bar')[0], 'data-drop'), C.barDrop(angle));
+      const bar = xy(svg.parts('cap-bar')[0]);
+      const top = center(bar.slice(5, 7));
+      const radius = C.DISC_BOTTOM + C.BAR_GAP - C.BAR_TRAVEL * C.barDrop(angle);
+      const a = angle * Math.PI / 180;
+      const px = 10.2;
+      assert.ok(Math.abs(top[0] - (238 - radius * px * Math.sin(a))) < .01);
+      assert.ok(Math.abs(top[1] - (170 + radius * px * Math.cos(a))) < .01);
+      const bow = xy(svg.parts('cap-key').at(-1));
+      const edge = Math.atan2(bow[1][1] - bow[0][1], bow[1][0] - bow[0][0]);
+      assert.ok(Math.abs(edge - a) < .001);
+      const contact = svg.parts('stack-contact');
+      assert.equal(contact.length, Number(key === 'wrong' && angle === limit));
+      if (contact.length) {
+        assert.equal(num(contact[0], 'data-disc'), 3);
+        assert.equal(radius, C.DISC_BOTTOM);
+      }
+    }
+  }
+});
+
 test('the long parts of the four discs are drawn without seams: a cap only at a real end, steps on the key, a see-through bar, and faint spacers', () => {
   // A piece keeps a cap only at an end of the part.
   const section = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -295,4 +351,133 @@ test('the plate: the walls of a hole face into it, and a cap with holes is one e
   }
   assert.equal(solid.caps[0].holes.length, 2);
   assert.equal(solid.caps[0].holes[0].length, 16);
+});
+
+test('removing the key reverses each arc about its pivot and brings the back inward at every depth', () => {
+  for (const side of C.SIDES) for (let depth = 0; depth <= C.MAX_DEPTH; depth++) {
+    const svg = draw('renderSwing', { side, depth, withdrawn:true, lang:'en' });
+    assert.equal(Number(svg.getAttribute('data-angle')), -C.swingAngle(side,depth));
+    assert.equal(Number(svg.parts('swing-disc')[0].getAttribute('data-pose')), C.poseAngle(side,C.REST));
+    for (const part of ['swing-key','swing-contact','swing-rest']) assert.equal(svg.parts(part).length,0);
+    for (const part of ['swing-wire','swing-inserted','swing-return']) assert.equal(svg.parts(part).length,1);
+    const xs = svg.parts('swing-return')[0].getAttribute('points').split(' ').map(p=>Number(p.split(',')[0]));
+    assert.equal(Math.sign(xs[3]-xs[0]), side === 'L' ? 1 : -1);
+    const arcStart = s => s.parts('swing-arc')[0].getAttribute('points').split(' ')[0];
+    const arcEnd = s => s.parts('swing-head')[0].getAttribute('points').split(' ')[0];
+    const keyed = draw('renderSwing',{side,depth,lang:'en'});
+    const push = keyed.parts('swing-push')[0].getAttribute('points').split(' ').map(p=>Number(p.split(',')[0]));
+    assert.equal(Math.sign(push[3]-push[0]), -Math.sign(xs[3]-xs[0]));
+    assert.equal(arcStart(svg),arcEnd(keyed));
+    assert.equal(arcEnd(svg),arcStart(keyed));
+    assert.equal(svg.parts('swing-inserted')[0].getAttribute('d'),keyed.parts('swing-disc')[0].getAttribute('d'));
+  }
+});
+
+test('spacers leave passages for both rods, the key and the pin, and a notch for the bar', () => {
+  for (const key of ['fit','wrong']) for (const angle of [0,4,90]) {
+    const svg=draw('renderStack',{key,angle,q:V.STACK_START});
+    const caps=svg.parts('cap-spacer');
+    assert.equal(caps.length,3);
+    for (const cap of caps) {
+      assert.equal(cap.getAttribute('fill-rule'),'evenodd');
+      const rims=cap.getAttribute('d').split('M ').slice(1);
+      assert.deepEqual(rims.map(path=>path.split(' L ').length),[27,16,16,16,4]);
+    }
+    for (const part of ['axle','pin','key']) assert.ok(svg.parts('wall-spacer-'+part).length);
+    assert.equal(svg.parts('stack-key').length>4,true);
+    assert.ok(svg.parts('cap-key').length<=4,'no steps between successive cuts');
+  }
+});
+
+test('cutaway leaves the opposite pivot rod clear through the full swing without changing the disc model', () => {
+  for(const side of ['L','R']) for(let step=0;step<=4;step++) for(let depth=0;depth<=5;depth++){
+    const [x,y]=C.pivotOf(side==='L'?'R':'L');
+    const model=C.discPose(side,step,depth);
+    const {points,parts,holes}=V.stackCutaway(side,step,depth);
+    assert.equal(points.length,parts.length);
+    assert.equal(parts.filter(p=>p==='shaft-clearance').length,10);
+    assert.deepEqual(holes,model.holes);
+    assert.deepEqual(C.discPose(side,step,depth),model);
+    assert.deepEqual(points.filter((_,i)=>parts[i]==='cut'),model.points.filter((_,i)=>model.parts[i]==='cut'));
+    let inside=false;
+    points.forEach(([a,b],i)=>{
+      const [u,v]=points[(i+1)%points.length], dx=u-a,dy=v-b;
+      if((b>y)!==(v>y) && x<a+(y-b)*dx/dy)inside=!inside;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+      assert.ok(Math.hypot(a+t*dx-x,b+t*dy-y)>C.DISC.rod);
+    });
+    assert.equal(inside,false);
+  }
+});
+
+test('four separate numbers and the entry stay readable as the stack turns', () => {
+  const modes = new Set();
+  for (const axis of [[0,1,0],[1,0,0],[0,0,1]]) for (let i=0; i<36; i++) {
+    const q = V.turn(V.STACK_START,axis,i*10);
+    const svg = draw('renderStack',{q,lang:i%2?'en':'ja',key:'wrong',angle:7});
+    const mode = svg.parts('stack-index')[0].getAttribute('data-order');
+    modes.add(mode);
+    assert.equal(svg.parts('stack-entry').length,1);
+    const numbers = svg.parts('stack-number');
+    assert.deepEqual(numbers.map(n=>num(n,'data-disc')),[1,2,3,4]);
+    const centers = numbers.map(n=>n.childNodes[0]);
+    for (const a of centers) {
+      assert.ok(num(a,'cx')>=20 && num(a,'cx')<=460);
+      assert.ok(num(a,'cy')>=-28 && num(a,'cy')<=320);
+      for (const b of centers) if (a!==b) {
+        assert.ok(Math.hypot(num(a,'cx')-num(b,'cx'),num(a,'cy')-num(b,'cy'))>40);
+      }
+    }
+    assert.equal(svg.parts('stack-guide').length,mode==='depth'?0:4);
+  }
+  assert.deepEqual([...modes].sort(),['depth','horizontal','vertical']);
+});
+
+test('the rear discs do not get pointers through the front disc after a quarter turn', () => {
+  const q = V.turn(V.STACK_START,[0,1,0],90);
+  const svg = draw('renderStack',{q,key:'fit',lang:'en',angle:90});
+  assert.equal(svg.parts('stack-guide').length,0);
+  assert.equal(svg.parts('stack-entry')[0].textContent,'Entry (far)');
+  assert.equal(svg.parts('stack-near')[0].textContent,'Near');
+});
+
+test('the head detail shows the two holes at the same scale only when needed', () => {
+  for (const lang of ['ja','en']) {
+    const state={q:V.PRESETS.side,highlight:'head',lang};
+    const svg=draw('renderDisc',state);
+    const detail=svg.parts('pivot-detail')[0];
+    assert.equal(detail.getAttribute('pointer-events'),'none');
+    assert.equal(detail.all().find(n=>n.tag==='text').textContent,lang==='ja'?'正面・拡大':'Front detail');
+    const holes=C.discPose('L',2,0).holes;
+    const [pivot,spring]=holes.map(h=>detail.parts('detail-'+h.part)[0]);
+    const zoom=num(pivot,'r')/holes[0].r;
+    assert.ok(zoom>11.2);
+    assert.ok(Math.abs(zoom*holes[1].r-num(spring,'r'))<.001);
+    assert.ok(Math.abs(zoom*(holes[0].at[0]-holes[1].at[0])-num(pivot,'cx')+num(spring,'cx'))<.001);
+    assert.equal(pivot.getAttribute('fill'),'#ffffff');
+    assert.equal(pivot.getAttribute('stroke'),'#c21d7d');
+    assert.notEqual(spring.getAttribute('stroke'),pivot.getAttribute('stroke'));
+    for (const other of [{highlight:null},{highlight:'spring'},{q:V.PRESETS.front}])
+      assert.equal(draw('renderDisc',{...state,...other}).parts('pivot-detail').length,0);
+  }
+});
+
+test('only the offset disc has a double rim and the cut pointer gives way to the contact ring', () => {
+  const svg=new Node('svg');
+  for (const [key,angle] of [['wrong',0],['wrong',V.stackLimit('wrong')],['wrong',0],['fit',0]]) {
+    V.renderStack(svg,{key,angle,lang:'ja'});
+    const before=key==='wrong' && !angle;
+    assert.equal(svg.parts('misaligned-number').length,Number(before));
+    assert.equal(svg.parts('cut-guide').length,Number(before));
+    assert.equal(svg.parts('stack-blocked').length,Number(before));
+    assert.equal(svg.parts('stack-contact').length,Number(angle>0));
+    if (!before) continue;
+    assert.equal(num(svg.parts('misaligned-number')[0].parent,'data-disc'),3);
+    const guide=svg.parts('cut-guide')[0];
+    assert.equal(num(guide,'data-disc'),3);
+    const line=guide.childNodes[0], mark=svg.parts('stack-blocked')[0].childNodes[0];
+    assert.equal(num(line,'x1'),num(mark,'cx'));
+    assert.equal(num(line,'y1'),num(mark,'cy'));
+    assert.ok(num(line,'y2') < num(mark,'cy')-num(mark,'r'));
+  }
 });

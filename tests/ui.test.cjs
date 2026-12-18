@@ -38,8 +38,10 @@ function boot(lang, options = {}) {
       contains() { return false; },
       get innerHTML() { return id === 'app' ? markup : ''; },
       set innerHTML(value) { if (id === 'app') markup = String(value); },
-      textContent: '', dataset: {}, hidden: false, disabled: false, value: ''
+      textContent: '', dataset: {}, hidden: false, disabled: false, value: '', tabIndex: -1, checked: false
     };
+    if (options.rect) { own.id=id; own.getBoundingClientRect=()=>options.rect(id); }
+    if (id==='tool-stack' && options.toolScale) own.getScreenCTM=()=>({a:options.toolScale});
     return standIn(own);
   };
   const elements = new Map();
@@ -49,6 +51,7 @@ function boot(lang, options = {}) {
       if (!elements.has(id)) elements.set(id, element(id));
       return elements.get(id);
     },
+    querySelector(selector) { return options.rect ? options.rect(selector) : standIn(); },
     querySelectorAll() { return []; },
     addEventListener() {},
     hidden: false
@@ -59,7 +62,9 @@ function boot(lang, options = {}) {
     localStorage: { getItem() { return null; }, setItem(key, value) { saved[key] = value; } },
     // With reduce, movements jump straight to where they end.
     matchMedia(query) { return { matches: (Boolean(options.reduce) && query.includes('reduced-motion')) || (Boolean(options.wide) && query.includes('min-width: 1024px')), addEventListener() {} }; },
-    requestAnimationFrame() { return 0; }, cancelAnimationFrame() {}, setTimeout() { return 0; },
+    requestAnimationFrame(cb) { return options.frames ? options.frames.push(cb) : 0; },
+    cancelAnimationFrame(id) { if (options.frames && id) options.frames[id - 1] = null; },
+    setTimeout() { return 0; },
     addEventListener() {}, scrollTo() {}, scrollY: 0, DOMPoint: standIn()
   };
   context.window = context;
@@ -67,7 +72,11 @@ function boot(lang, options = {}) {
   for (const name of ['core.js', 'content.js']) vm.runInContext(read(name), context, { filename: name });
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
-  context.RotaryDiagrams = { renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
+  context.RotaryDiagrams = {
+    STACK: { sx:3.6 },
+    renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
+    renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
+  };
   // The drawings of the disc tab: the real geometry, with the drawing
   // functions only recording what they are given.
   vm.runInContext(read('disc-views.js'), context, { filename: 'disc-views.js' });
@@ -75,7 +84,7 @@ function boot(lang, options = {}) {
   const record = name => (svg, state) => { discDrawn.push({ name, state: JSON.parse(JSON.stringify(state)) }); };
   context.RotaryDiscViews = Object.assign({}, context.RotaryDiscViews, { renderDisc: record('disc'), renderStack: record('stack'), renderParts: record('parts'), renderSwing: record('swing') });
   vm.runInContext(read('app.js'), context, { filename: 'app.js' });
-  return { requested, listeners, elements, saved, markup: () => markup, drawn, discDrawn, views: context.RotaryDiscViews };
+  return { viewport:context, requested, listeners, elements, saved, markup: () => markup, drawn, discDrawn, views: context.RotaryDiscViews };
 }
 
 const idsIn = markup => [...markup.matchAll(/\sid="([^"]+)"/g)].map(match => match[1]);
@@ -98,8 +107,8 @@ for (const lang of ['ja', 'en']) {
   test('every element id used by app.js exists in the ' + lang + ' template', () => {
     const page = boot(lang, { reduce: true });
     for (const tab of ['tool', 'count', 'learn', 'quiz', 'disc']) click(page, 'tab-' + tab);
-    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'part-spring', 'part-spring', 'depth-4', 'stack-wrong', 'stack-fit', 'stack-reset']) click(page, id);
-    click(page, 'goto-key');
+    for (const id of ['disc-view-front', 'disc-view-side', 'disc-view-oblique', 'disc-view-reset', 'part-cut', 'part-cut', 'part-spring', 'part-spring', 'depth-4', 'stack-wrong', 'stack-turn', 'stack-turn', 'stack-fit', 'stack-reset']) click(page, id);
+    click(page, 'tab-key');
     for (const name of ['A', 'B', 'C']) { click(page, 'key-' + name); insert(page); click(page, 'turn-action'); }
     click(page, 'bar-off'); click(page, 'bar-on'); click(page, 'view-front'); click(page, 'view-stack');
     const ids = new Set(idsIn(page.markup()));
@@ -115,15 +124,31 @@ for (const lang of ['ja', 'en']) {
     assert.equal(shownControls(keyPanel(page.markup())) + 2, 9);
   });
 
-  test('the four other tabs say they are in preparation (' + lang + ')', () => {
+  test('the tool tab offers two modes (' + lang + ')', () => {
     const markup = boot(lang).markup();
     assert.doesNotMatch(markup, /panel-compare|tab-compare/);
-    for (const tab of ['tool', 'count', 'learn', 'quiz']) {
-      const start = markup.indexOf('<section id="panel-' + tab + '"');
-      const panel = markup.slice(start, markup.indexOf('</section>', start));
-      assert.match(panel, lang === 'ja' ? /このタブは準備中です。/ : /This tab is in preparation\./);
-      assert.doesNotMatch(panel, /<(button|input|select)\b/);
-    }
+    const panel = markup.slice(markup.indexOf('<section id="panel-tool"'), markup.indexOf('<section id="panel-count"'));
+    const pick = panel.slice(panel.indexOf('<div id="pick-panel"'), panel.indexOf('<div id="force-panel"'));
+    assert.match(pick, /tool-tension/);
+    assert.match(panel, /force-kind/);
+    const options=panel.slice(0,panel.indexOf('<div id="pick-panel"'));
+    assert.equal(shownControls(options),3); // mode + either grooves or attachment
+    const shared=2;
+    const stack=2; // numbered discs and drag
+    const noMenu=pick.replace(/<select id="tool-disc"[^]*?<\/select>/,'');
+    const noViews=pick.replace(/<div [^>]*id="tool-view"[^]*?<\/div>/,'');
+    assert.ok(shared+shownControls(noMenu)+stack<=10); // phone, stack
+    assert.ok(shared+shownControls(pick)<=10); // phone, front
+    assert.ok(shared+shownControls(noViews)+stack<=10); // both views
+    assert.ok(shared+shownControls(panel.slice(panel.indexOf('<div id="force-panel"')))<=10);
+    const learn = markup.slice(markup.indexOf('<section id="panel-learn"'),markup.indexOf('<section id="panel-quiz"'));
+    assert.equal((learn.match(/class="card theory-card"/g)||[]).length,18);
+    assert.ok(shownControls(learn) <= 10);
+    const quiz = markup.slice(markup.indexOf('<section id="panel-quiz"'),markup.indexOf('</main>'));
+    const active = quiz.replace(/<fieldset[^>]* hidden>[\s\S]*?<\/fieldset>/g,'');
+    assert.equal((active.match(/class="quiz-option"/g)||[]).length,3);
+    assert.ok(shownControls(active) <= 10);
+    assert.doesNotMatch(quiz,/準備中|in preparation/);
   });
 }
 
@@ -311,14 +336,14 @@ test('the legend and the help name the parts of the real structure: spacers, the
   for (const word of ['タンブラーバネ：', '仕切板：', 'バックアップピン：', '回転軸：', '鍵の段差1段につき3°']) assert.match(markup, new RegExp(word), word);
   assert.doesNotMatch(read('app.js') + read('content.js') + read('README.md'), /板バネ|上から見た図|落ち(て|る|ら|込|ま)|8°/);
   // The help is opened from both tabs: its section on the controls covers both, and it says
-  // of the dummy grooves that neither tab draws them.
+  // where the dummy grooves can be switched on.
   assert.match(markup, /<h3>動かし方<\/h3>/);
   assert.doesNotMatch(markup, /鍵の動かし方|このタブのディスク/);
-  assert.match(markup, /どちらのタブのディスクにも付けていない/);
+  assert.match(markup, /B溝の手前のA溝と、その先のC溝/);
   const en = boot('en').markup();
   assert.match(en, /<h3>Controls<\/h3>/);
   assert.doesNotMatch(en, /Moving the key|in this tab/);
-  assert.match(en, /The discs in these two tabs have none/);
+  assert.match(en, /A and C are shallow dummy grooves/);
 });
 
 test('trying a key that does not fit: the drawings get the angle where the plug stops, in step', () => {
@@ -369,17 +394,18 @@ test('the tabs: How a disc works comes first and opens first; Compare keys is go
   assert.equal(page.drawn.length, 0);
 });
 
-test('the four cards of the disc tab come in order, with the line about step 0 and the way on to the key tab', () => {
+test('the four cards of the disc tab come in order, with the line about step 0 and a turn in place', () => {
   const markup = boot('ja').markup();
   const panel = markup.slice(markup.indexOf('<section id="panel-disc"'), markup.indexOf('<section id="panel-key"'));
   const heads = [...panel.matchAll(/<h2 class="disc-head">[\s\S]*?<\/span>([\s\S]*?)<\/h2>/g)].map(m => m[1].replace(/<wbr>/g, ''));
-  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '何枚か重ねると、バーの真上に切り欠きが並ぶ']);
+  assert.deepEqual(heads, ['ディスクを手に取って見る', 'ディスクの部分の名前', '左と右、鍵の深さで振れ方が変わる', '4枚のディスクで2本の鍵を試す']);
   assert.match(panel, /深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。/);
   // The legend of the four discs names the spacers and the rods.
   assert.match(panel, /灰青：仕切板/);
   assert.match(panel, /濃い灰：回転軸の棒とバックアップピン/);
-  assert.match(panel, /実物のディスクは9枚です。/);
-  assert.match(panel, /id="goto-key"/);
+  assert.match(panel, /9枚のうち手前の4枚/);
+  assert.match(panel, /id="stack-turn"/);
+  assert.doesNotMatch(panel, /id="goto-key"|「鍵で開ける」へ進む/);
   // No dummy grooves in this tab.
   assert.doesNotMatch(panel, /ダミー/);
 });
@@ -455,6 +481,60 @@ test('the depth sets the swing of both discs: the angle and its direction in wor
   assert.equal(text(en, 'swing-text-R'), 'Right: 9° counterclockwise');
 });
 
+test('both keys can turn back from the observed position independently of the view', () => {
+  for (const lang of ['ja', 'en']) {
+    const page = boot(lang, { reduce: true });
+    assert.doesNotMatch(page.markup(), /goto-key/);
+    for (const key of ['fit', 'wrong']) {
+      click(page, 'stack-' + key);
+      click(page, 'stack-turn');
+      const end = page.views.stackLimit(key);
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      assert.equal(text(page, 'stack-turn'), lang === 'ja' ? '鍵を戻す' : 'Turn back');
+      assert.equal(text(page, 'stack-angle'), key === 'fit' ? '90°' : '7°');
+      assert.match(text(page, 'stack-status'), key === 'fit' ? /90°/ : /3番|disc 3/);
+      page.listeners.get('disc-stack:keydown')({ key: 'ArrowDown', preventDefault() {} });
+      assert.equal(discData(page).stackView, 'custom');
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      click(page, 'stack-reset');
+      assert.equal(lastDrawn(page, 'stack').angle, end);
+      click(page, 'stack-turn');
+      assert.equal(lastDrawn(page, 'stack').angle, 0);
+      assert.equal(text(page, 'stack-turn'), lang === 'ja' ? '鍵を回す' : 'Turn key');
+    }
+    click(page, 'stack-turn');
+    click(page, 'stack-fit');
+    assert.equal(lastDrawn(page, 'stack').angle, 0);
+    assert.equal(page.drawn.length, 0);
+  }
+});
+
+test('each turn moves through intermediate angles, holds at the limit and cancels on a key change', () => {
+  for (const key of ['fit', 'wrong']) {
+    const frames = [], page = boot('ja', { frames });
+    click(page, 'stack-' + key);
+    const limit = page.views.stackLimit(key);
+    for (const back of [false, true]) {
+      const index = page.discDrawn.length;
+      click(page, 'stack-turn');
+      click(page, 'stack-turn');
+      for (let i = 0; i < frames.length && i < 100; i++) if (frames[i]) {
+        const run = frames[i]; frames[i] = null; run(i * 100);
+      }
+      const angles = page.discDrawn.slice(index).filter(d => d.name === 'stack').map(d => d.state.angle);
+      assert.ok(angles.some(a => a > 0 && a < limit));
+      assert.ok(angles.every((a, i) => !i || (back ? a < angles[i - 1] : a > angles[i - 1])));
+      assert.equal(angles.at(-1), back ? 0 : limit);
+    }
+    click(page, 'stack-turn');
+    const pending = frames.at(-1);
+    click(page, key === 'fit' ? 'stack-wrong' : 'stack-fit');
+    assert.equal(frames.at(-1), null);
+    pending(20000);
+    assert.equal(lastDrawn(page, 'stack').angle, 0);
+  }
+});
+
 test('the four discs: the key that fits and the key off at one disc, then on to the key tab', () => {
   const page = boot('ja', { reduce: true });
   assert.equal(discData(page).stackKey, 'fit');
@@ -467,7 +547,383 @@ test('the four discs: the key that fits and the key off at one disc, then on to 
   assert.doesNotMatch(text(page, 'stack-status'), /当たったまま/);
   click(page, 'stack-fit');
   assert.equal(lastDrawn(page, 'stack').key, 'fit');
-  click(page, 'goto-key');
+  click(page, 'tab-key');
   assert.equal(page.elements.get('panel-key').dataset.phase, 'insert');
   assert.ok(page.drawn.length > 0, 'the key tab is drawn');
+});
+
+for (const lang of ['ja','en']) {
+  test('counting key shapes has three basic controls, one fold and a shared zero ('+lang+')', () => {
+    const page = boot(lang);
+    click(page,'tab-count');
+    const markup = page.markup();
+    const start = markup.indexOf('<section id="panel-count"');
+    const panel = markup.slice(start,markup.indexOf('</section>',start));
+    assert.equal(shownControls(panel.split('<details')[0]),3);
+    assert.equal(shownControls(panel),4);
+    assert.equal(shownControls(panel.replace('<details','<div').replace('</details>','</div>')),10);
+    assert.match(panel,/<details id="count-advanced">/);
+    assert.match(panel,lang==='ja' ? /1億5千万/ : /150 million/);
+    assert.match(panel,lang==='ja' ? /何通りの鍵が<wbr>作れる/ : /different keys/);
+    assert.equal((panel.match(/class="count-cut"/g)||[]).length,9);
+    assert.equal((panel.match(/id="count-cut-Z0"/g)||[]).length,1);
+    assert.equal(text(page,'count-total'),'387,420,489');
+    assert.match(text(page,'count-aha'),lang==='ja' ? /約198倍/ : /about 198 times/);
+    click(page,'count-one');
+    assert.equal(page.elements.get('count-edge-R').hidden,true);
+    assert.equal(text(page,'count-total'),'1,953,125');
+    page.listeners.get('count-steps:change')({target:{value:'2'}});
+    page.listeners.get('count-discs:change')({target:{value:'1'}});
+    assert.equal(page.elements.get('count-cut-L2').hidden,true);
+    assert.equal(page.elements.get('count-cut-L1').hidden,false);
+    assert.equal(text(page,'count-total'),'2');
+    click(page,'count-both');
+    assert.equal(text(page,'count-total'),'3');
+    assert.equal(page.elements.get('count-edge-R').hidden,false);
+    assert.equal(page.elements.get('count-cut-R2').hidden,true);
+    page.listeners.get('count-steps:change')({target:{value:'7'}});
+    assert.equal(text(page,'count-total'),'3');
+    assert.deepEqual(Object.keys(page.saved),[]);
+  });
+}
+
+test('a retry gives credit once and the review link returns to the same question', () => {
+  const page = boot('ja');
+  click(page,'tab-quiz');
+  click(page,'quiz-opt-0-0');
+  assert.equal(page.elements.get('quiz-q-0').dataset.result,'wrong');
+  page.listeners.get('quiz-review-0:click')({preventDefault(){}});
+  assert.equal(page.elements.get('theory-back-01').hidden,false);
+  page.listeners.get('panel-learn:click')({target:{closest(){return true;}},preventDefault(){}});
+  assert.equal(page.elements.get('quiz-q-0').hidden,false);
+  click(page,'quiz-opt-0-1');
+  click(page,'quiz-opt-0-1');
+  assert.match(text(page,'quiz-score'),/初回で正解：0問.*解き直して正解：1問/);
+  click(page,'quiz-next');
+  assert.equal(page.elements.get('quiz-q-1').hidden,false);
+  click(page,'quiz-opt-1-0');
+  click(page,'language');
+  assert.match(text(page,'quiz-score'),/first try: 1.*retry: 1/);
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-progress-text'),'0 solved');
+});
+
+test('the first pass keeps credit for a full cut and a restart clears overshoot', () => {
+  const page=boot('ja');
+  click(page,'tab-tool'); click(page,'tool-tension');
+  for(let i=0;i<2;i++)click(page,'tool-push');
+  assert.equal(text(page,'tool-ready'),'準備：1/7枚');
+  click(page,'tool-push');
+  assert.equal(text(page,'tool-ready'),'準備：1/7枚');
+  assert.match(text(page,'tool-title'),/B溝：1/);
+  click(page,'tool-push');
+  assert.equal(text(page,'tool-next'),'やり直す');
+  click(page,'tool-next');
+  assert.equal(text(page,'tool-ready'),'準備：0/7枚');
+  assert.equal(page.elements.get('tool-push').disabled,false);
+});
+
+test('the first push gives feedback before reaching a groove in either language', () => {
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-tool'); click(page,'tool-tension');
+    assert.match(text(page,'tool-body'),lang==='ja'?/「1段押す」/:/Press “Push once” to move disc 1/);
+    click(page,'tool-push');
+    assert.match(text(page,'tool-body'),lang==='ja'?/1段押しました/:/moved 1 step\./);
+  }
+});
+
+test('switching hints changes both guides without resetting a disc', () => {
+  for(const lang of ['ja','en']){
+    const page=boot(lang), last=()=>page.drawn.at(-1);
+    click(page,'tab-tool');
+    assert.equal(last().cue.action,'tension');
+    click(page,'tool-tension'); click(page,'tool-push');
+    assert.equal(last().cue.action,'push');
+    const before=last().model.discs[0].depth;
+    click(page,'tool-hints');
+    assert.equal(last().cue,null);
+    assert.ok(page.elements.get('tool-steps').hidden);
+    assert.ok(page.elements.get('tool-why').hidden);
+    assert.equal(last().model.discs[0].depth,before);
+    assert.doesNotMatch(text(page,'tool-body'),/もう1段|Push once/);
+    click(page,'tool-hints');
+    assert.equal(last().model.discs[0].depth,before);
+    assert.equal(last().cue.action,'push');
+    click(page,'tool-push');
+    assert.equal(last().cue.action,'next');
+    assert.equal(last().cue.index,1);
+    assert.equal(last().cue.cut,'A');
+    click(page,'tool-next');
+    assert.equal(last().selected,1);
+    assert.equal(last().cue.action,'push');
+  }
+});
+
+test('attachment changes reset damage but keep view and hint preferences', () => {
+  const page=boot('ja');
+  click(page,'tab-tool'); click(page,'tool-hints');
+  click(page,'tool-tension'); click(page,'tool-push');
+  click(page,'tool-view-front'); click(page,'tool-kind-force');
+  assert.equal(page.elements.get('force-stage').dataset.view,'front');
+  click(page,'force-kind-1'); click(page,'force-phase-2');
+  assert.match(text(page,'force-title'),/外れました/);
+  click(page,'force-kind-2');
+  assert.match(text(page,'force-title'),/またがっています/);
+  click(page,'tool-kind-pick');
+  assert.equal(page.elements.get('tool-stage').dataset.view,'front');
+  assert.equal(page.drawn.at(-1).cue,null);
+  assert.equal(page.drawn.at(-1).model.discs[0].depth,5);
+  assert.ok(page.elements.get('tool-push').disabled);
+});
+
+for(const lang of ['ja','en']){
+  test('the optional disc groups follow the main settings and preserve the original count ('+lang+')',()=>{
+    const page=boot(lang);
+    click(page,'tab-count');
+    const change=(name,value)=>page.listeners.get('count-'+name+':change')({target:{value:String(value)}});
+    const check=(i,checked)=>page.listeners.get('join-'+i+':change')({target:{checked}});
+    assert.equal(text(page,'group-total'),'301,327,047');
+    assert.equal(text(page,'group-original'),text(page,'count-total'));
+    click(page,'group-disc-3');check(3,true);check(4,true);
+    assert.equal(text(page,'group-total'),'167,403,915');
+    assert.equal(text(page,'count-total'),'387,420,489');
+    change('discs',1);change('steps',2);
+    assert.equal(text(page,'group-total'),'3');
+    assert.equal(page.elements.get('group-saved').hidden,false);
+    assert.equal(page.elements.get('group-disc-1').tabIndex,0);
+    assert.equal(page.elements.get('group-product').hidden,true);
+    assert.equal(page.elements.get('join-1').checked,false);
+    assert.equal(page.elements.get('group-disc-3').hidden,true);
+    assert.equal(page.elements.get('join-label-2').hidden,true);
+    change('discs',9);change('steps',5);
+    assert.equal(text(page,'group-total'),'167,403,915');
+    assert.equal(page.elements.get('group-saved').hidden,true);
+    change('discs',3);change('steps',3);
+    click(page,'group-reset');
+    click(page,'group-disc-2');check(2,true);
+    assert.equal(page.elements.get('group-product').hidden,false);
+    assert.equal(text(page,'group-total'),'75');
+    assert.equal(text(page,'count-total'),'125');
+    click(page,'count-one');
+    assert.equal(text(page,'group-total'),'18');
+    assert.equal(text(page,'count-total'),'27');
+    check(1,true);
+    assert.equal(text(page,'group-total'),'9');
+    click(page,'group-reset');
+    change('steps',5);change('discs',9);
+    assert.equal(text(page,'group-total'),'1,953,125');
+  });
+}
+
+test('the two swing states compare the same key depth, with keyboard access in both languages', () => {
+  for (const lang of ['ja','en']) {
+    const page = boot(lang, { reduce:true });
+    click(page,'depth-4');
+    page.listeners.get('swing-in:keydown')({key:'ArrowRight',preventDefault(){}});
+    assert.equal(page.elements.get('swing-out').tabIndex,0);
+    assert.equal(page.elements.get('swing-in').tabIndex,-1);
+    assert.equal(discData(page).depth,4);
+    assert.equal(discData(page).swingL,3);
+    assert.equal(discData(page).swingR,-3);
+    assert.equal(text(page,'swing-back-L'), lang === 'ja' ? '背は右へ →' : 'Back moves right →');
+    assert.equal(text(page,'swing-back-R'), lang === 'ja' ? '← 背は左へ' : '← Back moves left');
+    assert.match(text(page,'swing-text-L'),lang === 'ja' ? /反時計回りに3°/ : /3° counterclockwise/);
+    click(page,'depth-0');
+    assert.equal(discData(page).swingL,15);
+    click(page,'swing-in');
+    assert.equal(discData(page).swingL,-15);
+    assert.equal(discData(page).swingR,15);
+  }
+});
+
+test('second clue, retry list, language change and undo restart preserve the attempt', () => {
+  const page=boot('ja');
+  click(page,'tab-quiz');
+  const ctx=vm.createContext({});
+  vm.runInContext(read('content.js'),ctx);
+  const answers=ctx.RotaryContent.quiz('ja');
+  for (const [i,{correct}] of answers.entries()) {
+    if(i===4 || i===13){
+      for(let j=1;j<=2;j++)click(page,'quiz-opt-'+i+'-'+((correct+j)%3));
+      assert.equal(page.elements.get('quiz-q-'+i).dataset.result,'again');
+    }
+    click(page,'quiz-opt-'+i+'-'+correct);
+    click(page,'quiz-next');
+  }
+  assert.match(text(page,'quiz-recap'),/問5・14/);
+  click(page,'language');
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.match(text(page,'quiz-recap'),/5, 14/);
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-reset'),'Undo restart');
+  assert.equal(text(page,'quiz-progress-text'),'0 solved');
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-progress-text'),'20 solved');
+  assert.match(text(page,'quiz-score'),/first try: 18.*retry: 2/);
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.equal(page.elements.get('quiz-q-19').hidden,false);
+  click(page,'quiz-reset');
+  click(page,'quiz-opt-0-0');
+  assert.equal(text(page,'quiz-reset'),'Restart quiz');
+});
+
+test('the preset grouping is named only while that exact example applies', () => {
+  const page=boot('ja');
+  click(page,'tab-count');
+  const example=page.elements.get('group-example');
+  assert.equal(example.hidden,false);
+  click(page,'group-reset');
+  assert.equal(example.hidden,true);
+  page.listeners.get('join-2:change')({target:{checked:true}});
+  assert.equal(example.hidden,false);
+  page.listeners.get('count-steps:change')({target:{value:'2'}});
+  assert.equal(example.hidden,true);
+});
+
+test('the key status relates the height of the ridge to cut depth before a turn', () => {
+  for(const lang of ['ja','en']) for(const preset of ['A','C']){
+    const page=boot(lang,{reduce:true});
+    click(page,'key-'+preset);
+    insert(page);
+    assert.match(text(page,'aha-text'),preset==='A'?/鍵Bより刻みが深い|deeper cut than on key B/:/鍵Bより刻みが浅い|shallower cut than on key B/);
+  }
+});
+
+test('the English caption and the status agree with the bar rising from below', () => {
+  const page=boot('en',{reduce:true});
+  click(page,'key-B');
+  insert(page);
+  assert.match(text(page,'reason'),/slides up into the cuts/);
+  assert.doesNotMatch(page.markup(),/locking bar drops/);
+});
+
+function toolGesturePage(lang='ja') {
+  const frames=[];
+  const page=boot(lang,{toolScale:.5,frames});
+  click(page,'tab-tool');
+  const emit=(type,x=0,y=0,kind='pick',id=1)=>{
+    const hit={dataset:{toolDrag:kind},closest:()=>({dataset:{discSelect:'4'}})};
+    page.listeners.get('tool-stack:'+type)({
+      target:{closest:()=>hit}, isPrimary:true, button:0, buttons:1, pointerId:id,
+      clientX:x, clientY:y, preventDefault(){}
+    });
+    frames.splice(0).forEach(f=>f?.());
+  };
+  return {page,emit,draw:()=>page.drawn.at(-1)};
+}
+
+test('a horizontal tool drag selects a disc before a lift previews one reversible step',()=>{
+  for(const lang of ['ja','en']){
+    const {page,emit,draw}=toolGesturePage(lang);
+    emit('pointerdown',0,0,'wrench');
+    emit('pointermove',0,-22);
+    assert.equal(draw().gesture.kind,'wrench');
+    assert.equal(page.elements.get('tool-push').disabled,true);
+    emit('pointerup',0,-22);
+    assert.equal(page.elements.get('tool-push').disabled,false);
+    emit('pointerdown');
+    emit('pointermove',101,-6);
+    assert.equal(draw().selected,4);
+    assert.match(text(page,'tool-body'),lang==='ja'?/5番/:/disc 5/i);
+    assert.equal(draw().model.discs[4].depth,5);
+    emit('pointermove',102,-26);
+    assert.equal(draw().model.discs[4].depth,4);
+    emit('pointermove',101,-6);
+    assert.equal(draw().model.discs[4].depth,5);
+    emit('pointermove',105,-40);
+    emit('pointermove',150,-90);
+    emit('pointerup',150,-90);
+    assert.equal(draw().selected,4);
+    assert.equal(draw().model.discs[4].depth,4);
+    assert.equal(draw().model.discs[0].depth,5);
+    assert.equal(draw().gesture,undefined);
+  }
+});
+
+test('short, cancelled, interrupted and secondary drags cannot commit a step',()=>{
+  const {page,emit,draw}=toolGesturePage();
+  emit('pointerdown');
+  emit('pointerup',0,-60);
+  assert.equal(draw().model.discs[0].depth,5);
+  click(page,'tool-tension');
+  emit('pointerdown');
+  emit('pointerup',0,-7);
+  for(const end of ['lostpointercapture','pointercancel']){
+    emit('pointerdown');
+    emit('pointermove',51,0);
+    emit('pointermove',51,-29);
+    assert.equal(draw().model.discs[2].depth,4);
+    emit('pointerup',51,-29,'pick',2);
+    assert.ok(draw().gesture);
+    emit(end);
+    emit('pointerup',51,-29);
+    assert.equal(draw().selected,0);
+    assert.ok(draw().model.discs.every(d=>d.depth===5));
+  }
+  emit('pointerdown');
+  emit('pointermove',0,-22);
+  click(page,'tool-hints');
+  emit('pointerup',0,-22);
+  assert.equal(draw().cue,null);
+  assert.equal(draw().model.discs[0].depth,5);
+});
+
+test('number drags only select, clamp at both ends and never push',()=>{
+  const {page,emit,draw}=toolGesturePage();
+  click(page,'tool-tension');
+  emit('pointerdown',0,0,null);
+  assert.equal(draw().selected,4);
+  emit('pointermove',500,-60);
+  assert.equal(draw().selected,8);
+  emit('pointerup',-500,-60);
+  assert.equal(draw().selected,0);
+  assert.ok(draw().model.discs.every(d=>d.depth===5));
+});
+
+test('drill options identify the bar first and the housing groove wall second',()=>{
+  for (const lang of ['ja','en']) {
+    const page=boot(lang);
+    for (const id of ['tab-tool','tool-kind-force','force-kind-2']) click(page,id);
+    const options=lang==='ja' ? [
+      ['バーの破壊',/バーの先/],['外筒（バーを受ける溝の壁）の破壊',/溝の壁/]
+    ] : [
+      ['Bar damage',/end of the bar/],['Housing damage (groove wall)',/groove wall/]
+    ];
+    options.forEach(([label,part],i)=>{
+      const id='force-phase-'+(i+1);
+      assert.equal(text(page,id),label);
+      click(page,id);
+      assert.match(text(page,'force-title'),part);
+      assert.match(text(page,'force-body'),part);
+    });
+  }
+});
+
+test('座学と実験の往復でカード内の位置を保ち、問題の復習では指定のカードを優先する', () => {
+  const page = boot('ja',{rect(id){
+    if(id==='header')return {offsetHeight:80};
+    if(id==='.tabs')return {getBoundingClientRect:()=>({bottom:50,height:50})};
+    if(id==='theory-04')return {top:-600,bottom:56};
+    if(id==='theory-05')return {top:2500-win.scrollY,bottom:3200-win.scrollY};
+    return {top:0,bottom:10};
+  }});
+  const win = page.viewport;
+  const scrolls = [];
+  win.scrollTo = (_, y) => { win.scrollY = y; scrolls.push(y); };
+  win.document.querySelectorAll = selector => selector.includes('.theory-card') ?
+    ['theory-04','theory-05'].map(id=>win.document.getElementById(id)) : [];
+  click(page,'tab-learn');
+  win.scrollY = 2670;
+  click(page,'tab-key');
+  win.scrollY = 0;
+  click(page,'tab-learn');
+  assert.equal(scrolls.at(-1),2670);
+  click(page,'tab-quiz');
+  win.scrollY = 0;
+  scrolls.length = 0;
+  page.listeners.get('quiz-review-0:click')({preventDefault(){}});
+  assert.ok(!scrolls.includes(2670));
+  assert.equal(page.elements.get('theory-back-01').hidden,false);
+  assert.deepEqual(page.saved,{});
 });

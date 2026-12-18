@@ -60,8 +60,8 @@
     front: Object.freeze(view(0, 0)),
     side: Object.freeze(view(-76, 10))
   });
-  // The four discs are first seen a little from below, where the bar is.
-  const STACK_START = Object.freeze(view(-58, -22));
+  // Look up from the side the bar turns toward, so it stays in view.
+  const STACK_START = Object.freeze(view(58, -22));
   function same(a, b) { return Math.abs(dot(a, b)) > 1 - 1e-9; }
   function presetName(q) { return Object.keys(PRESETS).find(name => same(q, PRESETS[name])) || 'custom'; }
   function validQuaternion(q) { return Array.isArray(q) && q.length === 4 && q.every(Number.isFinite) && Math.hypot(...q) > EPS; }
@@ -118,7 +118,7 @@
       }
     };
     wallsOf(figure.points, figure.parts);
-    const holes = (figure.holes || []).map(h => ({ points: circle(h.at, h.r, 16).reverse(), part: h.part }));
+    const holes = (figure.holes || []).map(h => ({ points: (h.points || circle(h.at, h.r, 16)).slice().reverse(), part: h.part }));
     holes.forEach(h => wallsOf(h.points, h.points.map(() => h.part)));
     const cap = (z, sign) => ({ points: figure.points.map(p => [p[0], p[1], z]), holes: holes.map(h => h.points.map(p => [p[0], p[1], z])), normal: [0, 0, sign], rgb, part: capPart, outline: figure, cap: true });
     return { walls, caps: [cap(z1, 1), cap(z0, -1)] };
@@ -232,22 +232,34 @@
     }
     return node;
   }
+  // The two lips enclose a single rim, including the relief and push face.
+  // Fill the space up to the opening, but never draw a line across it.
+  function partPath(fig, part, project) {
+    const points = fig.points, parts = fig.parts;
+    if (part === 'mouth') {
+      const rim = points.slice(parts.indexOf('mouth'), parts.lastIndexOf('mouth') + 2);
+      return 'M ' + rim.map(project).map(p => r3(p[0]) + ' ' + r3(p[1])).join(' L ');
+    }
+    let d = '';
+    parts.forEach((name, i) => {
+      if (name !== part) return;
+      const a = project(points[i]), b = project(points[(i + 1) % points.length]);
+      d += 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
+    });
+    return d;
+  }
   // The sides of a cap that belong to one part (and the rim of a hole of
   // that part), drawn over it in a color (the mark of a chosen part when
   // none is given), named name (mark-part when none is given).
   function partLines(parent, f, cam, part, width, color, name) {
-    const fig = f.outline, n = fig.points.length, z = f.points[0][2];
+    const fig = f.outline, z = f.points[0][2];
     const seg = (a, b) => 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
-    let d = '';
-    for (let i = 0; i < n; i += 1) {
-      if (fig.parts[i] !== part) continue;
-      d += seg(cam.point([...fig.points[i], z]), cam.point([...fig.points[(i + 1) % n], z]));
-    }
+    let d = partPath(fig, part, p => cam.point([...p, z]));
     (f.holes || []).forEach((ring, k) => {
       if (fig.holes[k].part !== part) return;
       ring.forEach((p, i) => { d += seg(cam.point(p), cam.point(ring[(i + 1) % ring.length])); });
     });
-    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: color || COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'data-part': name || 'mark-' + part });
+    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: color || COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-part': name || 'mark-' + part });
   }
   function depthOf(f, cam) { return f.points.reduce((s, p) => s + cam.point(p)[2], 0) / f.points.length; }
   // A plate: the walls that face the viewer (back to front), then what is
@@ -273,6 +285,40 @@
     return el(parent, 'polyline', Object.assign({ points: list(points.map(p => cam.point(p))), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, attrs));
   }
 
+  // At a shallow angle the projected hole is narrower than its outline.
+  // Keep the plate to scale and show the same two holes from the front.
+  function pivotDetail(svg, cam, pose, en) {
+    if (Math.abs(cam.toward([0,0,1])) > .45) return;
+    const xs = pose.points.concat(springWire({...pose,side:'L'}))
+      .flatMap(p => [-1,1].map(sign => cam.point([...p,sign*DISC.thick/2])[0]));
+    const right = Math.max(...xs) < 224;
+    if (!right && Math.min(...xs) < 136) return;
+    const pivot = pose.holes.find(h => h.part==='head');
+    const [px,py] = cam.point([...pivot.at,0]);
+    const x = right ? 234 : 8, y = Math.max(8, Math.min(198,py-58));
+    const g = el(svg, 'g', {'data-part':'pivot-detail','pointer-events':'none'});
+    el(g,'line',{x1:r3(px),y1:r3(py),x2:x+(right?0:118),y2:r3(y+58),
+      stroke:COLOR.mark,'stroke-width':2,'stroke-dasharray':'5 3'});
+    el(g,'rect',{x,y:r3(y),width:118,height:94,rx:10,fill:COLOR.bg,stroke:COLOR.ghost,'stroke-width':1.5});
+    el(g,'text',{x:x+59,y:r3(y+21),'font-size':16,'font-weight':700,'text-anchor':'middle',fill:COLOR.text},
+      en?'Front detail':'正面・拡大');
+    const id = 'pivot-crop-' + sequence;
+    const clip = el(el(g,'defs',{}),'clipPath',{id});
+    el(clip,'rect',{x:x+6,y:r3(y+26),width:106,height:61,rx:5});
+    const crop = el(g,'g',{'clip-path':'url(#'+id+')'});
+    const zoom = 18;
+    const project = ([u,v]) => [x+85+(u-pivot.at[0])*zoom, y+59-(v-pivot.at[1])*zoom];
+    el(crop,'polygon',{points:list(pose.points.map(project)),fill:'#c3d9eb',stroke:COLOR.leftEdge,'stroke-width':2});
+    for (const hole of pose.holes) {
+      const [cx,cy] = project(hole.at);
+      el(crop,'circle',{cx:r3(cx),cy:r3(cy),r:r3(hole.r*zoom),fill:COLOR.bg,
+        stroke:hole===pivot?COLOR.mark:COLOR.leftEdge,'stroke-width':hole===pivot?4:2,
+        'data-part':'detail-'+hole.part});
+    }
+    el(crop,'polyline',{points:list(springWire({...pose,side:'L'}).map(project)),
+      fill:'none',stroke:COLOR.wire,'stroke-linecap':'round','stroke-width':3});
+  }
+
   // ---- 1. One disc in your hand: a left disc of step 2 (disc 1 of the
   // key tab), with its holes and its tumbler spring.
   function renderDisc(svg, state) {
@@ -291,6 +337,7 @@
     // The tumbler spring, in the middle plane of the plate.
     const on = highlight === 'spring';
     wire(g, springWire(Object.assign({ side: 'L' }, pose)).map(p => [p[0], p[1], 0]), cam, { stroke: on ? COLOR.mark : COLOR.wire, 'stroke-width': on ? 4.5 : 2.2, opacity: highlight && !on ? .3 : 1, 'data-part': 'spring-wire' });
+    if (highlight==='head') pivotDetail(svg,cam,pose,en);
   }
 
   // ---- 4. Four discs with spacers, the pivot rods, the backup pin, and
@@ -314,27 +361,170 @@
     if (name === 'wrong') right[STACK.wrong] -= 1;
     return { left: c.KEYS.B.left.slice(), right };
   }
+  // Only these four discs can obstruct the bar in this drawing.
+  function stackLimit(name, discs = stackDiscs(name)) {
+    const c = core();
+    const stop = c.stopAngle({ bar: true, discs, allAligned: discs.every(d => d.aligned) });
+    return stop ? stop.angle : c.TURN;
+  }
   function stackDiscs(name) {
     const key = stackKey(name), model = core().sample(key, 1);
     return STACK.z.map((z, i) => {
       const d = model.discs[i];
-      return { index: i + 1, side: d.side, step: d.step, depth: d.depth, offset: d.offset, angle: d.angle, pose: d.pose, aligned: d.aligned, z };
+      return { index: i + 1, side: d.side, step: d.step, depth: d.depth, offset: d.offset, angle: d.angle, pose: d.pose, aligned: d.aligned, under: d.under, z };
     });
   }
   function keySection(left, right) {
     const xl = -(KEY.half - left * KEY.step), xr = KEY.half - right * KEY.step;
     return [[xl, -KEY.thick], [xr, -KEY.thick], [xr, KEY.thick], [xl, KEY.thick]];
   }
+  // Schematic clearances in a stationary spacer. The bar enters through
+  // the rim. The other passages are closed loops in the face of the plate.
+  function stackSpacer() {
+    const c = core(), radius = DISC.spacer.radius;
+    const points = circle([0, 0], radius, 24);
+    const side = c.BAR_HALF + .3, bottom = -Math.sqrt(radius * radius - side * side);
+    const top = Math.max(...c.barSection(1).map(p=>p[1])) + .35;
+    points.splice(18, 1, [-side, bottom], [-side, top], [side, top], [side, bottom]);
+    const holes = ['L','R'].map(hand => ({at:c.pivotOf(hand), r:DISC.rod + .28, part:'spacer-axle'}));
+    holes.push({at:DISC.pin.at, r:DISC.pin.r + .22, part:'spacer-pin'});
+    const half = KEY.half + .35, height = KEY.thick + .33;
+    holes.push({points:[[-half,-height],[half,-height],[half,height],[-half,height]], part:'spacer-key'});
+    return {points, parts:points.map(()=>'spacer'), holes};
+  }
+  // Cutaway for the four-disc illustration only. Trace the upper shoulder
+  // in the disc's local frame so the opening turns with the plate. Neither
+  // the core silhouette nor the contact and alignment calculations change.
+  function stackCutaway(side, step, depth) {
+    const c = core(), pose = c.discPose(side,step,depth);
+    const outline = c.discPose(side,step,0).points;
+    const [x,y] = c.pivotOf(side === 'L' ? 'R' : 'L');
+    const r = DISC.rod + .36;
+    const at = outline.findIndex(([u,v])=>Math.abs(u-x)<r && v>y);
+    if(at<0) return pose;
+    const count = outline.length;
+    const shoulder = (u,neighbor) => {
+      const [a,b]=outline[at], [d,e]=outline[(at+neighbor+count)%count];
+      return [u,b+(e-b)*(u-a)/(d-a)];
+    };
+    const arc = Array.from({length:9},(_,i)=>[x+r*Math.cos(i*PI/8),y-r*Math.sin(i*PI/8)]);
+    const rim = [shoulder(x+r,-1),...arc,shoulder(x-r,1)];
+    const points = rim.map(p=>c.rotateAbout(p,pose.pivot,pose.angle));
+    const parts = rim.map(()=> 'shaft-clearance');
+    parts[parts.length-1] = pose.parts[at];
+    pose.points.splice(at,1,...points);
+    return {...pose,parts:[...pose.parts.slice(0,at), ...parts, ...pose.parts.slice(at+1)]};
+  }
+  // Join flat contacts with slopes. Each face is a planar quadrilateral.
+  function bladeSlab(a, b, z0, z1) {
+    const solid = piece(a, z0, z1, RGB.key, 'key', [STACK.tip, STACK.bow]);
+    solid.walls.forEach((wall, i) => {
+      const j = (i+1)%4;
+      wall.points[0] = [...b[i], z1];
+      wall.points[1] = [...b[j], z1];
+      const dx = a[j][0]-a[i][0], dy = a[j][1]-a[i][1];
+      wall.normal = unit([dy,-dx,-dy*(b[i][0]-a[i][0])/(z1-z0)]);
+    });
+    return solid;
+  }
+  // Point at the edge facing the labels. Clip to a strip along the
+  // projected disc so that even an open C gets a tip close to its own
+  // number. In an edge-on view the entire rim fits inside this strip.
+  function rimPoint(rim,center,nx,ny,limit) {
+    const along = p => (p[0]-center[0])*ny-(p[1]-center[1])*nx;
+    const toward = p => p[0]*nx+p[1]*ny;
+    let best = null;
+    const consider = p => { if (!best || toward(p)>toward(best)) best = p; };
+    let a = rim[rim.length-1], u = along(a);
+    for (const b of rim) {
+      const v = along(b);
+      if (Math.abs(v)<=limit) consider(b);
+      for (const edge of [-limit,limit]) {
+        if ((v-edge)*(u-edge) >= 0) continue;
+        const t = (edge-u)/(v-u);
+        consider([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+      }
+      a = b;
+      u = v;
+    }
+    return best || rim[0];
+  }
+
+  // Keep the index outside the swept silhouette. Looking down the
+  // shaft, the nearer discs obscure the others. Show depth order instead.
+  function stackIndex(svg,cam,discs,rims,scale,axis,blocked,en) {
+    const [x,y,z] = axis, row = -23;
+    const end = Math.hypot(x,y) < .72;
+    const middle = end ? (z>0 ? 270 : 210) : 240;
+    const vertical = !end && Math.abs(y)>Math.abs(x);
+    const direction = end ? (z>0 ? -1 : 1) : Math.sign(vertical ? -y : x);
+    const pitch = end ? 48 : Math.max(48,6*scale*Math.abs(vertical?y:x));
+    const mode = end ? 'depth' : vertical ? 'vertical' : 'horizontal';
+    const rail = el(svg,'g',{'data-part':'stack-index','data-order':mode,'pointer-events':'none'});
+    const title = (part,words,cx,cy,anchor='middle') => {
+      const t = el(rail,'text',{x:r3(cx),y:r3(cy+7),'data-part':part,
+        'font-size':21,'font-weight':700,fill:COLOR.text,'text-anchor':anchor});
+      t.textContent=words;
+    };
+    const entry = en?'Entry':'入口';
+    if (end) {
+      title(z>0?'stack-entry':'stack-near',z>0?(en?'Entry (near)':'入口・手前'):(en?'Near':'手前'),middle-104,row,'end');
+      title(z>0?'stack-far':'stack-entry',z>0?(en?'Far':'奥'):(en?'Entry (far)':'入口・奥'),middle+104,row,'start');
+    }
+    discs.forEach((d,i)=>{
+      const offset = (2.5-d.index)*pitch*direction;
+      const cx = vertical ? 37 : middle+offset;
+      const cy = vertical ? 170+offset : row;
+      const hit = blocked && !d.aligned;
+      const ink = !d.aligned?COLOR.blocked:d.side==='L'?COLOR.leftEdge:COLOR.rightEdge;
+      if (!end) {
+        const center = cam.point([0,0,d.z]);
+        const len = Math.hypot(x,y);
+        const nx = (vertical ? -Math.abs(y) : -y*Math.sign(x))/len;
+        const ny = (vertical ? -x*Math.sign(y) : -Math.abs(x))/len;
+        const [tx,ty] = rimPoint(rims[i],center,nx,ny,2*scale*len);
+        const attrs = {x1:r3(cx),y1:r3(cy),x2:r3(tx),y2:r3(ty),'stroke-linecap':'round'};
+        el(rail,'line',{...attrs,stroke:COLOR.bg,'stroke-width':4});
+        el(rail,'line',{...attrs,stroke:ink,'stroke-width':1.8,'data-part':'stack-guide'});
+        el(rail,'circle',{cx:r3(tx),cy:r3(ty),r:3.6,fill:ink,stroke:COLOR.bg,'stroke-width':1.3});
+        if(d.index===1){
+          if(vertical) title('stack-entry',entry,cx,cy+direction*43);
+          else title('stack-entry',entry,cx+direction*30,cy,direction<0?'end':'start');
+        }
+      }
+      const number=badge(rail,cx,cy,20,String(d.index),{'data-part':'stack-number','data-disc':d.index},ink,hit);
+      if (!d.aligned && !hit) el(number,'circle',{cx:r3(cx),cy:r3(cy),r:16,fill:'none',
+        stroke:ink,'stroke-width':2,'data-part':'misaligned-number'});
+    });
+  }
+
   function renderStack(svg, state) {
     const c = core(), en = state.lang === 'en', name = state.key === 'wrong' ? 'wrong' : 'fit';
     const q = validQuaternion(state.q) ? unit(state.q) : STACK_START.slice();
-    reset(svg, 480, 340, en ? 'Four discs with spacers, the rods, and the locking bar below' : '鍵を通した4枚のディスク、仕切板、回転軸の棒とロッキングバー',
-      name === 'fit' ? (en ? 'With the key that fits, the cuts of all four discs are in one line right over the locking bar.' : '合う鍵では、4枚の切り欠きがロッキングバーの真上に一列に並びます。') :
-        (en ? 'With the key that does not fit, disc 3 swings one step too far, because the cut of the key there is one step too shallow: its cut is off, and its lower edge is over the locking bar.' : '合わない鍵では、3枚目のディスクの切り欠きがずれ、バーの真上にこのディスクの下端があります。'));
+    const discs = stackDiscs(name), key = stackKey(name), t = DISC.thick / 2, ts = DISC.spacer.thick / 2;
+    const limit = stackLimit(name, discs);
+    const angle = Number.isFinite(state.angle) ? Math.max(0, Math.min(state.angle, limit)) : 0;
+    const drop = c.barDrop(angle), blocked = name === 'wrong' && angle === limit;
+    reset(svg, 480, 340, en ? 'Four discs, key and locking bar' : '鍵を通した4枚のディスクとロッキングバー',
+      blocked ? (en ? 'The bar has stopped against disc 3.' : 'バーが3番のディスクに当たって止まりました。') :
+      name === 'wrong' ? (en ? 'The cut on disc 3 is out of line with the locking bar.' : '3番のディスクの切り欠きがバーからずれています。') :
+      drop === 1 ? (en ? 'The bar is inside all four cuts.' : 'バーが4枚の切り欠きに入っています。') :
+        (en ? 'All four cuts line up with the locking bar.' : '4枚の切り欠きがロッキングバーとそろっています。'));
+    // The index has its own margin. Leave the original camera and the
+    // center of rotation unchanged, including in the head-on view.
+    svg.setAttribute('viewBox','0 -48 480 388');
     svg.setAttribute('data-key', name);
     svg.setAttribute('data-view', same(q, STACK_START) ? 'start' : 'custom');
-    const cam = camera(q, 238, 170, 10.2);
-    const discs = stackDiscs(name), key = stackKey(name), t = DISC.thick / 2, ts = DISC.spacer.thick / 2;
+    svg.setAttribute('data-angle', angle);
+    // Turn clockwise about the key's own axis before applying the user's view.
+    // Leave a row above the mechanism for numbers and an unobstructed
+    // margin below the teeth, including the mark for the mismatched disc.
+    const axis = rotate([0,0,1],q);
+    const zY = Math.abs(axis[1]), radialY = Math.sqrt(Math.max(0,1-zY*zY));
+    const extent = Math.max(STACK.bow*zY + Math.hypot(5,KEY.thick)*radialY,
+      STACK.bar[1]*zY + (c.DISC_BOTTOM+c.BAR_GAP+c.BAR_SIZE)*radialY);
+    const scale = Math.min(10.2,166/extent);
+    const cam = camera(multiply(q, axisAngle([0, 0, 1], -angle * DEG)), 238, 170, scale);
     // The pieces along the key, cut where anything begins or ends, so that
     // the pieces never overlap along the key: then the slab nearer the viewer
     // is drawn later. The key, the rods, and the pin go between the walls
@@ -346,49 +536,51 @@
     STACK.spacers.forEach(z => { cuts.add(z - ts); cuts.add(z + ts); });
     const bounds = [...cuts].sort((a, b) => a - b);
     const slabs = bounds.slice(1).map((z1, i) => ({ z0: bounds[i], z1, mid: (bounds[i] + z1) / 2 }));
-    const nearest = z => STACK.z.reduce((best, d, i) => Math.abs(d - z) < Math.abs(STACK.z[best] - z) ? i : best, 0);
     const fromAbove = cam.toward([0, 1, 0]) > 0, fromBelow = cam.toward([0, -1, 0]) > 0;
     const toward = cam.toward([0, 0, 1]) > 0;
     const order = toward ? slabs : slabs.slice().reverse();
-    const barSection = c.barSection(0);
+    const barSection = c.barSection(drop);
     const gloss = sheen(svg);
     const scene = el(svg, 'g', { 'data-part': 'stack-scene' });
     const along = (slab, span) => slab.mid >= span[0] && slab.mid <= span[1];
-    // The section of the key in a slab: the bow past the blade, otherwise
-    // the blade with the cuts of the nearest disc (if the slab is at a
-    // disc) or uncut. null where there is no key.
-    const keySectionIn = slab => {
-      if (slab.mid < STACK.tip || slab.mid > STACK.bow) return null;
-      if (slab.mid > STACK.blade) return [[-5, -KEY.thick], [5, -KEY.thick], [5, KEY.thick], [-5, KEY.thick]];
-      const i = nearest(slab.mid), near = Math.abs(STACK.z[i] - slab.mid) <= 3.0001;
-      return near ? keySection(key.left[i], key.right[i]) : keySection(0, 0);
+    // Keep the original depths across the thickness of each disc.
+    const contacts = [{z:STACK.tip, section:keySection(0,0)}];
+    for(let i=STACK.z.length-1;i>=0;i--){
+      const section=keySection(key.left[i],key.right[i]);
+      contacts.push({z:STACK.z[i]-t,section},{z:STACK.z[i]+t,section});
+    }
+    contacts.push({z:STACK.blade,section:keySection(0,0)});
+    const bladeAt = z => {
+      const hi = contacts.findIndex(p=>p.z>=z);
+      if(hi===0) return contacts[0].section;
+      const a=contacts[hi-1], b=contacts[hi], ratio=(z-a.z)/(b.z-a.z);
+      return a.section.map(([x,y],i)=>[x+(b.section[i][0]-x)*ratio,y]);
     };
-    const keySections = slabs.map(keySectionIn);
+    const bow=[[-5,-KEY.thick],[5,-KEY.thick],[5,KEY.thick],[-5,KEY.thick]];
+    const spacer=stackSpacer();
     // The bar is see-through (BAR_OPACITY), so that the cuts of the discs
     // over it, and the lower edge of a disc that is off, show through it;
     // the cut of each disc is outlined (CUT_OUTLINE) so that the row of cuts
     // over the bar, or the one that is off, is easy to find.
     const drawBar = () => {
-      const g = el(scene, 'g', { 'data-part': 'stack-bar' });
+      const g = el(scene, 'g', { 'data-part': 'stack-bar', 'data-drop': drop });
       drawPlate(g, prism(barSection, STACK.bar[0], STACK.bar[1], RGB.bar, 'bar'), cam, { edge: COLOR.barEdge, capStroke: 1, opacity: BAR_OPACITY });
     };
     if (!fromBelow) drawBar();
+    const rims = [];
     for (const slab of order) {
-      const at = slabs.indexOf(slab);
       const discIndex = STACK.z.findIndex(z => Math.abs(z - slab.mid) < t);
       const spacerIndex = STACK.spacers.findIndex(z => Math.abs(z - slab.mid) < ts);
       const keyPiece = parent => {
-        const section = keySections[at];
-        if (!section) return;
+        if (slab.mid < STACK.tip || slab.mid > STACK.bow) return;
+        const grip = slab.mid > STACK.blade;
+        const start = grip ? bow : bladeAt(slab.z0), end = grip ? bow : bladeAt(slab.z1);
         const g = el(parent || scene, 'g', { 'data-part': 'stack-key' });
         const options = { edge: COLOR.keyEdge, capStroke: 1 };
-        drawPlate(g, piece(section, slab.z0, slab.z1, RGB.key, 'key', [STACK.tip, STACK.bow]), cam, options);
-        // Where the section changes at the boundary toward the viewer (the
-        // slab drawn next shares it), the step between the two sections.
-        const next = keySections[toward ? at + 1 : at - 1];
-        if (!next) return;
-        const faces = toward ? stepFaces(section, next, slab.z1, RGB.key, 'key') : stepFaces(next, section, slab.z0, RGB.key, 'key');
-        faces.forEach(f => face(g, f, cam, options));
+        drawPlate(g, bladeSlab(start, end, slab.z0, slab.z1), cam, options);
+        if (slab.z0 === STACK.blade) {
+          stepFaces(keySection(0,0), bow, STACK.blade, RGB.key, 'key').forEach(f=>face(g,f,cam,options));
+        }
       };
       const rodPieces = parent => {
         if (!along(slab, STACK.bar)) return;
@@ -407,28 +599,40 @@
       if (discIndex >= 0) {
         const d = discs[discIndex];
         const g = el(scene, 'g', { 'data-part': 'stack-disc', 'data-disc': d.index, 'data-side': d.side, 'data-angle': r3(d.angle), 'data-pose': r3(d.pose), 'data-aligned': String(d.aligned) });
-        const pose = c.discPose(d.side, d.step, d.depth);
+        const pose = stackCutaway(d.side, d.step, d.depth);
+        rims[discIndex] = pose.points.map(([x,y])=>cam.point([x,y,d.z]));
         drawPlate(g, plate(pose, slab.z0, slab.z1, RGB[d.side], 'face'), cam, { edge: d.side === 'L' ? COLOR.leftEdge : COLOR.rightEdge, capStroke: 1.1, sheen: gloss, outline: CUT_OUTLINE }, () => through(g));
       } else if (spacerIndex >= 0) {
         const g = el(scene, 'g', { 'data-part': 'stack-spacer', 'data-spacer': spacerIndex + 1 });
-        drawPlate(g, prism(circle([0, 0], DISC.spacer.radius, 24), slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: SPACER_OPACITY }, () => through(g));
+        drawPlate(g, plate(spacer, slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: SPACER_OPACITY }, () => through(g));
       } else through();
     }
     if (fromBelow) drawBar();
-    // The numbers of the discs above them, where they do not crowd; the
-    // disc that holds up the bar is marked below the bar.
-    const placed = [];
-    discs.forEach(d => {
-      const p = cam.point([0, 12.2, d.z]);
-      if (placed.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 38) || p[1] > 320 || p[1] < 20 || p[0] < 20 || p[0] > 460) return;
-      placed.push(p);
-      badge(svg, p[0], p[1], 20, String(d.index), { 'data-part': 'stack-number', 'data-disc': d.index }, d.side === 'L' ? COLOR.left : COLOR.right);
-    });
+    stackIndex(svg,cam,discs,rims,scale,axis,blocked,en);
     discs.filter(d => !d.aligned).forEach(d => {
+      if (blocked) {
+        const contact = cam.point([0, -c.DISC_BOTTOM, d.z + (toward ? t : -t)]);
+        const ring = el(svg, 'g', { 'data-part': 'stack-contact', 'data-disc': d.index });
+        for (const [stroke, width] of [['#ffffff', 5], [COLOR.blocked, 2.6]]) {
+          el(ring, 'circle', { cx: r3(contact[0]), cy: r3(contact[1]), r: 10, fill: 'none', stroke, 'stroke-width': width });
+        }
+        return;
+      }
       const p = cam.point([0, -15, d.z]);
+      // Point at the actual cut on the near face, leaving its outline visible.
+      const cut = cam.point([...c.cutCenter(d.side,d.step,d.depth),d.z+(toward?t:-t)]);
+      const length = Math.hypot(cut[0]-p[0],cut[1]-p[1]);
+      if (length > 24) {
+        const guide = el(svg,'g',{'data-part':'cut-guide','data-disc':d.index,'pointer-events':'none'});
+        const end = cut.map((v,i)=>r3(v+(p[i]-v)*7/length));
+        for (const [stroke,width] of [[COLOR.bg,5],[COLOR.blocked,2.5]]) {
+          el(guide,'line',{x1:r3(p[0]),y1:r3(p[1]),x2:end[0],y2:end[1],stroke,
+            'stroke-width':width,'stroke-linecap':'round'});
+        }
+      }
       const g = el(svg, 'g', { 'data-part': 'stack-blocked', 'data-disc': d.index, 'pointer-events': 'none' });
-      el(g, 'circle', { cx: r3(p[0]), cy: r3(p[1]), r: 11, fill: COLOR.blocked, stroke: '#ffffff', 'stroke-width': 1.6 });
-      const a = 4.6;
+      el(g, 'circle', { cx: r3(p[0]), cy: r3(p[1]), r: 13, fill: COLOR.blocked, stroke: '#ffffff', 'stroke-width': 2.2 });
+      const a = 5.6;
       el(g, 'path', { d: `M ${r3(p[0] - a)} ${r3(p[1] - a)} L ${r3(p[0] + a)} ${r3(p[1] + a)} M ${r3(p[0] - a)} ${r3(p[1] + a)} L ${r3(p[0] + a)} ${r3(p[1] - a)}`, stroke: '#ffffff', 'stroke-width': 2.6, 'stroke-linecap': 'round' });
     });
   }
@@ -469,19 +673,13 @@
       // A pale fill for the space a part is about, then its sides.
       const cutIndex = pose.parts.indexOf('cut');
       const areas = {
-        // The mouth: the inner edges from the corner of the head to the tip of the arm, closed across the opening.
-        mouth: DISC.points.slice(14, 30),
         cut: pose.points.slice(cutIndex, cutIndex + 4),
         // The relief: the scoop and the pin it clears.
         relief: [[-1.87, -4.59], [0, -5.1], [2.04, -4.59], [0, DISC.pin.at[1] - DISC.pin.r]]
       };
-      if (areas[highlight]) el(g, 'path', { d: figurePath(areas[highlight].map(P)), fill: COLOR.mark, 'fill-opacity': .18, stroke: 'none', 'data-part': 'parts-area' });
-      let d = '';
-      pose.parts.forEach((part, i) => {
-        if (part !== highlight) return;
-        const a = P(pose.points[i]), b = P(pose.points[(i + 1) % pose.points.length]);
-        d += 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
-      });
+      let d = partPath(pose, highlight, P);
+      const areaPath = highlight === 'mouth' ? d : areas[highlight] && figurePath(areas[highlight].map(P));
+      if (areaPath) el(g, 'path', { d: areaPath, fill: COLOR.mark, 'fill-opacity': .18, stroke: 'none', 'data-part': 'parts-area' });
       pose.holes.forEach(h => {
         if (h.part !== highlight) return;
         const ring = circle(h.at, h.r, 24).map(P);
@@ -499,6 +697,11 @@
       const m = PART_MARKS[part], b = P(m.badge), on = part === highlight;
       if (m.to) {
         const to = P(m.to);
+        // Keep the two dark leader dots clear of the selected rim.
+        if (highlight === 'mouth') {
+          if (part === 'push') to[0] -= 10;
+          if (part === 'relief') to[1] -= 10;
+        }
         el(svg, 'line', { x1: r3(b[0]), y1: r3(b[1]), x2: r3(to[0]), y2: r3(to[1]), stroke: on ? COLOR.mark : COLOR.text, 'stroke-width': 2, 'data-part': 'parts-leader' });
         el(svg, 'circle', { cx: r3(to[0]), cy: r3(to[1]), r: 3.2, fill: on ? COLOR.mark : COLOR.text });
       }
@@ -506,47 +709,60 @@
     });
   }
 
-  // ---- 3. A disc of step 0 swung from its far end by the edge of the key.
+  // ---- 3. A step 0 disc, pushed by the key or returned by its spring.
   function renderSwing(svg, state) {
     const c = core(), en = state.lang === 'en', side = state.side === 'R' ? 'R' : 'L';
     const depth = Number.isInteger(state.depth) && state.depth >= 0 && state.depth <= c.MAX_DEPTH ? state.depth : 0;
-    const angle = c.swingAngle(side, depth);
+    const withdrawn = Boolean(state.withdrawn);
+    const angle = c.swingAngle(side, depth) * (withdrawn ? -1 : 1);
     const name = side === 'L' ? (en ? 'Left disc' : '左のディスク') : (en ? 'Right disc' : '右のディスク');
-    reset(svg, 300, 300, en ? name + ', edge of the key cut to depth ' + depth : name + '（鍵の縁の深さ' + depth + '）',
-      en ? 'The dashed outline is the disc at its far end, with no key. The arrow shows how far the edge of the key has pushed it back.' : '点線の輪郭は、鍵がないときの静止位置のディスクです。矢印は、鍵の縁が押し戻した量です。');
+    const action = withdrawn ? (en ? 'spring return' : 'バネで戻る') : (en ? 'key insertion' : '鍵が押す');
+    const direction = angle > 0 ? (en ? 'right' : '右') : (en ? 'left' : '左');
+    reset(svg, 300, 300, en ? name + ', ' + action + ', depth ' + depth : name + '（' + action + '、深さ' + depth + '）',
+      en ? 'From the dashed outline, the back swings ' + direction + ' around the pivot at the top.' : '点線の位置から、頭の回転軸を中心に背が' + direction + 'へ振れます。');
+    svg.setAttribute('data-withdrawn', String(withdrawn));
     svg.setAttribute('data-side', side);
     svg.setAttribute('data-depth', depth);
     svg.setAttribute('data-angle', angle);
     const cx = 150, cy = 158, s = 10;
     const P = p => [cx + p[0] * s, cy - p[1] * s];
-    const pivot = c.pivotOf(side), rest = c.discPose(side, 0, c.REST), now = c.discPose(side, 0, depth);
-    el(svg, 'path', { d: discPath(rest, P), 'fill-rule': 'evenodd', fill: 'none', stroke: COLOR.ghost, 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'data-part': 'swing-rest' });
+    const pivot = c.pivotOf(side), start = withdrawn ? depth : c.REST;
+    const before = c.discPose(side, 0, start), now = c.discPose(side, 0, withdrawn ? c.REST : depth);
+    el(svg, 'path', { d: discPath(before, P), 'fill-rule': 'evenodd', fill: 'none', stroke: COLOR.ghost, 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'data-part': withdrawn ? 'swing-inserted' : 'swing-rest' });
     // The key cut across, with the edge this disc reads at its depth.
     const edge = c.keyEdgeX(side, depth), xl = side === 'L' ? edge : -KEY.half, xr = side === 'L' ? KEY.half : edge;
-    el(svg, 'rect', { x: r3(P([xl, 0])[0]), y: r3(cy - KEY.thick * s), width: r3((xr - xl) * s), height: r3(2 * KEY.thick * s), fill: COLOR.keyPale, stroke: COLOR.keyEdge, 'stroke-width': 1, 'data-part': 'swing-key' });
+    if (!withdrawn) el(svg, 'rect', { x: r3(P([xl, 0])[0]), y: r3(cy - KEY.thick * s), width: r3((xr - xl) * s), height: r3(2 * KEY.thick * s), fill: COLOR.keyPale, stroke: COLOR.keyEdge, 'stroke-width': 1, 'data-part': 'swing-key' });
     const colors = side === 'L' ? [COLOR.left, COLOR.leftEdge] : [COLOR.right, COLOR.rightEdge];
     el(svg, 'path', { d: discPath(now, P), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'data-part': 'swing-disc', 'data-angle': angle, 'data-pose': now.angle });
     const dotAt = P([edge, 0]);
-    el(svg, 'circle', { cx: r3(dotAt[0]), cy: r3(dotAt[1]), r: 4.5, fill: colors[1], stroke: '#ffffff', 'stroke-width': 1.2, 'data-part': 'swing-contact' });
+    if (!withdrawn) el(svg, 'circle', { cx: r3(dotAt[0]), cy: r3(dotAt[1]), r: 4.5, fill: colors[1], stroke: '#ffffff', 'stroke-width': 1.2, 'data-part': 'swing-contact' });
     // The pivot.
     const axis = P(pivot);
     el(svg, 'circle', { cx: r3(axis[0]), cy: r3(axis[1]), r: 3, fill: COLOR.text, 'data-part': 'swing-pivot' });
-    // An arc about the pivot, from where the cut rests with no key to where it is now, with its head.
+    const spring = springWire({ side, holes: now.holes }).map(P);
+    const ink = withdrawn ? COLOR.mark : COLOR.text;
+    el(svg, 'polyline', { points: list(spring), fill: 'none', stroke: withdrawn ? ink : COLOR.wire, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-part': 'swing-wire' });
+    // Show the direction at the back even when the arc is only 3 degrees.
+    // Keep the insertion arrow outside the key so the contact remains visible.
+    const arrow = [[-74,-6],[-22,-6],[-22,-17],[0,0],[-22,17],[-22,6],[-74,6]];
+    const tipX = withdrawn ? cx : cx - c.sign(side) * 138;
+    el(svg, 'polygon', { points: list(arrow.map(([x,y]) => [tipX + Math.sign(angle)*x, cy + y])), fill: ink, stroke: COLOR.bg, 'stroke-width': 3, 'stroke-linejoin': 'round', 'data-part': withdrawn ? 'swing-return' : 'swing-push' });
+    // Arc of the cut, starting at the dashed outline in either direction.
     const r = DISC.reach + 1.0;
     const angleOf = p => Math.atan2(p[1] - pivot[1], p[0] - pivot[0]) / DEG;
-    const a0 = angleOf(c.cutCenter(side, 0, c.REST)), a1 = a0 + angle;
+    const a0 = angleOf(c.cutCenter(side, 0, start)), a1 = a0 + angle;
     const steps = Math.max(2, Math.round(Math.abs(angle) / 2)), arc = [];
     for (let i = 0; i <= steps; i += 1) arc.push(P([pivot[0] + r * Math.cos((a0 + angle * i / steps) * DEG), pivot[1] + r * Math.sin((a0 + angle * i / steps) * DEG)]));
-    el(svg, 'polyline', { points: list(arc.slice(0, -1)), fill: 'none', stroke: COLOR.text, 'stroke-width': 3, 'stroke-linecap': 'round', 'data-part': 'swing-arc' });
-    const dir = Math.sign(angle), back = a1 - dir * 3.2;
+    el(svg, 'polyline', { points: list(arc.slice(0, -1)), fill: 'none', stroke: ink, 'stroke-width': 3, 'stroke-linecap': 'round', 'data-part': 'swing-arc' });
+    const dir = Math.sign(angle), back = a1 - dir * Math.min(3.2, Math.abs(angle));
     const tip = P([pivot[0] + r * Math.cos(a1 * DEG), pivot[1] + r * Math.sin(a1 * DEG)]);
     const inner = P([pivot[0] + (r - .8) * Math.cos(back * DEG), pivot[1] + (r - .8) * Math.sin(back * DEG)]), outer = P([pivot[0] + (r + .8) * Math.cos(back * DEG), pivot[1] + (r + .8) * Math.sin(back * DEG)]);
-    el(svg, 'polygon', { points: list([tip, inner, outer]), fill: COLOR.text, 'data-part': 'swing-head' });
+    el(svg, 'polygon', { points: list([tip, inner, outer]), fill: ink, 'data-part': 'swing-head' });
   }
 
   root.RotaryDiscViews = Object.freeze({
     DISC, KEY, PARTS, PRESETS, STACK, STACK_START, PART_MARKS, SPACER_OPACITY, BAR_OPACITY, CUT_OUTLINE,
-    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs,
+    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs, stackLimit, stackCutaway,
     multiply, rotate, axisAngle, view, unit, turn, arcball, ballPoint, slerp, presetName, validQuaternion, same,
     renderDisc, renderStack, renderParts, renderSwing
   });
