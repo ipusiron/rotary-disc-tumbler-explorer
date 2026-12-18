@@ -168,6 +168,20 @@ Now choose 9 discs and compare the two settings.
 | Either side | 9 | 9⁹ = 387,420,489 |
 | One side | 5 | 5⁹ = 1,953,125 |
 
+#### What if a disc treats different depths alike?
+
+Open “Explore further · Group depths by disc.” Initially, only disc 1 groups depths 1 and 2 together.
+This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
+The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
+
+For a smaller example, select “Clear all groups,” set both Depths and Discs to 2 and choose “Either side.”
+
+1. Both discs distinguish 0 from 1, giving 3 × 3 = 9 patterns.
+2. Group 0 and 1 on disc 1 only, giving 1 × 3 = 3 patterns.
+3. Group 0 and 1 on disc 2 as well, giving 1 × 1 = 1 pattern.
+
+Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Grouping changes how many patterns the model can distinguish. The physical key shapes stay the same.
+
 ### Review a missed question
 
 In “Quiz,” choose an answer. If you miss, read the hint and try again.

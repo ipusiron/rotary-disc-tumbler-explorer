@@ -42,7 +42,10 @@
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     speed: 'normal', tab: 'disc',
     quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null,
-    count: {steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true},
+    count: {
+      steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,
+      joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
+    },
     // The tab "How a disc works": how the solid disc and the four discs are
     // turned, the part whose name is pressed, the depth of the edge, and the
     // key through the four discs. Not saved.
@@ -55,7 +58,7 @@
     // A key that does not fit was tried with the bar (the plug turned a
     // little and came back): which discs held up the bar. Not saved.
     stopped: null,
-    open: { edit: false, slow: false, legend: false }
+    open: { edit: false, slow: false, legend: false, groups: false }
   };
   let raf = 0, last = null, keyDrag = null;
   // A drag has just ended: the click that may follow must not choose a disc.
@@ -449,11 +452,10 @@
 
   // A short piece of the blade at one disc. Its colored edge follows
   // the same depth scale as the full key. The uncut piece is shown once.
-  function countCut(side, depth) {
+  function cutPicture(side, depth) {
     const inset = (C.keyEdge(0) - C.keyEdge(depth)) * 5;
     const x = 3 + inset;
-    return `<span class="count-cut" id="count-cut-${side}${depth}">
-      <svg viewBox="0 0 50 62" aria-hidden="true">
+    return `<svg viewBox="0 0 50 62" aria-hidden="true">
         <g transform="${side === 'R' ? 'translate(50 0) scale(-1 1)' : 'translate(0 0)'}">
           <path d="M3 2H47V60H3V48L${x} 38V24L3 14Z" fill="#edc76b" stroke="#6f5010" stroke-width="1.6" stroke-linejoin="round"/>
           <path d="M42 4V58" stroke="#fff0b3" stroke-width="3"/>
@@ -461,7 +463,56 @@
           ${depth ? `<path d="M3 14V48" stroke="#687980" stroke-dasharray="2 2"/>
           <path d="M3 14L${x} 24V38L3 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>` : ''}
         </g>
-      </svg><b>${depth}</b></span>`;
+      </svg>`;
+  }
+
+  function countCut(side, depth) {
+    return `<span class="count-cut" id="count-cut-${side}${depth}">${cutPicture(side,depth)}<b>${depth}</b></span>`;
+  }
+
+  function countExtension() {
+    const discs=Array.from({length:C.COUNT},(_,i)=>`<button type="button" role="radio"
+      id="group-disc-${i+1}" aria-checked="false" tabindex="-1">
+      <span>${U((i+1)+'番','Disc '+(i+1))}</span><b id="group-ways-${i+1}"></b>
+    </button>`).join('');
+    const pairs=Array.from({length:C.MAX_DEPTH},(_,i)=>`<label id="join-label-${i+1}">
+      <input id="join-${i+1}" type="checkbox">${U(i+'と'+(i+1),i+' &amp; '+(i+1))}
+    </label>`).join('');
+    const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
+      id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i)}<b>${i}</b></span>`).join('');
+    return `<details id="count-advanced"${state.open.groups?' open':''}>
+      <summary>${U('発展　板ごとに段差をまとめる','Explore further · Group depths by disc')}</summary>
+      <div class="group-lab">
+        <p>${U('板（ディスク）を選び、段差が違っても同じ扱いにする組にチェックを入れます。別の板に切り替えても、前の板の設定は残ります。','Choose a disc and check each pair of depths it should treat alike. Switching discs keeps your other settings.')}</p>
+        <div class="group-heading">
+          <h3 id="group-select">${U('板を選ぶ','Choose a disc')}</h3>
+          ${button('group-reset','すべての組を解除','Clear all groups')}
+        </div>
+        <div class="group-discs" role="radiogroup" aria-labelledby="group-select">${discs}</div>
+        <div class="group-editor">
+          <fieldset>
+            <legend id="group-label"></legend>
+            <div class="group-pairs">${pairs}</div>
+            <p class="small" id="group-chain"></p>
+          </fieldset>
+          <div class="group-demo">
+            <div class="group-pieces">${shapes}</div>
+            <p id="group-names"></p>
+          </div>
+        </div>
+        <div class="group-results" role="status" aria-atomic="true">
+          <p id="group-rule"></p>
+          <p id="group-product"></p>
+          <div class="group-totals">
+            <div>${U('通常の鍵違い数','Original count')}<b id="group-original"></b></div>
+            <div>${U('まとめた後の鍵違い数','After grouping')}<strong id="group-total"></strong></div>
+          </div>
+          <p id="group-change"></p>
+        </div>
+        <p class="small" id="group-saved" hidden>${U('上の設定で範囲外になった板や段差は、計算から外しています。範囲を戻すと設定も戻ります。','Groups outside the selected range are ignored. They return when you restore those discs or depths.')}</p>
+        <p class="small">${U('上で数えた鍵の形は減りません。ここで減るのは、板が区別できる組み合わせです。この計算は模型の例です。','The number of physical key shapes stays the same. This example counts the patterns the model can distinguish.')}</p>
+      </div>
+    </details>`;
   }
 
   function countPanel() {
@@ -508,7 +559,76 @@
       </div>
       <p class="guide">${U('左右を選べると、枚数を増やさずに鍵の種類を増やせます。その分、組み立てるときに段差と左右の両方を確かめる必要があります。','Choosing a side for each disc gives more key shapes without adding discs. It also means checking both the depth and the side of every disc during assembly.')}</p>
       <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。模型とは別の数え方で、計算方法は公表されていません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method, and the details have not been published.')}</p>
+      ${countExtension()}
     </div>`;
+  }
+
+  function renderGroups() {
+    const {discs,steps,both,joins}=state.count;
+    state.count.selected=Math.min(state.count.selected,discs-1);
+    const selected=state.count.selected;
+    const {groups,factors,total,original}=C.countGroupedKeys(state.count,joins);
+    const current=groups[selected], n=selected+1, size=current.length;
+    const fmt=value=>value.toLocaleString('en-US');
+    for(let i=0;i<C.COUNT;i++){
+      const b=$('group-disc-'+(i+1));
+      b.hidden=i>=discs;
+      b.tabIndex=i===selected?0:-1;
+      b.setAttribute('aria-checked',String(i===selected));
+      b.classList.toggle('group-changed',i<discs && groups[i].length<steps);
+      if(i<discs) setText('group-ways-'+(i+1),U(factors[i]+'通り',factors[i]===1?'1 way':factors[i]+' ways'));
+    }
+    setText('group-label',U(`${n}番で同じ扱いにする段差`,`Depths to group on disc ${n}`));
+    const row=joins[selected];
+    for(let i=0;i<=C.MAX_DEPTH;i++){
+      if(i>0){
+        $('join-label-'+i).hidden=i>=steps;
+        $('join-'+i).checked=row[i-1];
+      }
+      const shape=$('group-shape-'+i);
+      shape.hidden=i>=steps;
+      shape.classList.toggle('join-left',i>0 && row[i-1]);
+      shape.classList.toggle('join-right',i+1<steps && row[i]);
+    }
+    setText('group-chain',steps>2 ?
+      U('「0と1」と「1と2」を選ぶと、0・1・2が1組になります。','Group 0 with 1 and 1 with 2 to count all three together.') :
+      U('選ぶと、段差0と1を区別しません。','Select the pair to count both depths as one.'));
+    const names=current.map(group=>'['+group.join(U('・',', '))+']').join(' ');
+    setText('group-names',names+U(`　${size}組`,size===1?' · 1 group':` · ${size} groups`));
+    const rule=both ? U('左右で同じようにまとめ、0を含む組は左右共通で1通りと数えます。','Both edges use the same groups. Count the group containing 0 only once.'):
+      U('片側だけなので、組の数がそのまま通り数になります。','With one edge, each group counts once.');
+    const expression=both ? `2 × ${size} − 1 = ${factors[selected]}` : String(size);
+    setText('group-rule',rule+U(`${n}番は${expression}通りです。`,` Disc ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
+    $('group-product').hidden=discs===1;
+    setText('group-product',factors.join(' × '));
+    setText('group-original',fmt(original));
+    setText('group-total',fmt(total));
+    const changed=groups.filter(g=>g.length<steps).length;
+    setText('group-change',changed ?
+      U(`${changed}枚の板で段差をまとめると、通常より${fmt(original-total)}通り減ります。`,
+        `Grouping depths on ${changed} ${changed===1?'disc':'discs'} gives ${fmt(original-total)} fewer ${original-total===1?'pattern':'patterns'}.`) :
+      U('すべての段差を区別すると、通常の数と一致します。','All depths are distinct. The two totals match.'));
+    $('group-saved').hidden=!joins.some((r,i)=>r.some((v,j)=>v && (i>=discs || j+1>=steps)));
+  }
+
+  function bindGroups() {
+    const count=state.count;
+    on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
+    const ids=count.joins.map((_,i)=>'group-disc-'+(i+1));
+    radioKeys(ids,id=>{
+      const i=ids.indexOf(id);
+      if(i<count.discs){count.selected=i;renderGroups();}
+    },()=>count.discs);
+    for(let i=1;i<=C.MAX_DEPTH;i++){
+      on('join-'+i,'change',e=>{
+        if(i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
+        renderGroups();
+      });
+    }
+    on('group-reset','click',()=>{
+      count.joins.forEach(row=>row.fill(false));
+      renderGroups();
+    });
   }
 
   function renderCount() {
@@ -549,9 +669,11 @@
     setText('count-aha',U(
       `左右を選べると${format(double)}通りで、${approx}${rounded}倍です。`,
       `Either side gives ${format(double)} keys, ${approx}${rounded} times as many.`));
+    renderGroups();
   }
 
   function bindCount() {
+    bindGroups();
     for (const id of ['steps','discs']) {
       on('count-'+id,'change',e=>{
         const n = Number(e.target.value);
@@ -913,12 +1035,13 @@
 
   // A group of radio buttons: a click chooses one; the arrow keys (and Home
   // and End) move to another and choose it.
-  function radioKeys(ids,choose) {
+  function radioKeys(ids,choose,visibleCount=()=>ids.length) {
     ids.forEach((id,i)=>{
       on(id,'click',()=>choose(id));
       on(id,'keydown',e=>{
         const step=['ArrowRight','ArrowDown'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0;
-        const target=e.key==='Home'?0:e.key==='End'?ids.length-1:step?(i+step+ids.length)%ids.length:null;
+        const length=visibleCount();
+        const target=e.key==='Home'?0:e.key==='End'?length-1:step?(i+step+length)%length:null;
         if(target===null)return;
         e.preventDefault();
         if($(ids[target]).disabled)return;

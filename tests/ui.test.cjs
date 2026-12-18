@@ -38,7 +38,7 @@ function boot(lang, options = {}) {
       contains() { return false; },
       get innerHTML() { return id === 'app' ? markup : ''; },
       set innerHTML(value) { if (id === 'app') markup = String(value); },
-      textContent: '', dataset: {}, hidden: false, disabled: false, value: ''
+      textContent: '', dataset: {}, hidden: false, disabled: false, value: '', tabIndex: -1, checked: false
     };
     return standIn(own);
   };
@@ -549,13 +549,16 @@ test('the four discs: the key that fits and the key off at one disc, then on to 
 });
 
 for (const lang of ['ja','en']) {
-  test('counting key shapes uses three controls and keeps zero once ('+lang+')', () => {
+  test('counting key shapes has three basic controls, one fold and a shared zero ('+lang+')', () => {
     const page = boot(lang);
     click(page,'tab-count');
     const markup = page.markup();
     const start = markup.indexOf('<section id="panel-count"');
     const panel = markup.slice(start,markup.indexOf('</section>',start));
-    assert.equal(shownControls(panel),3);
+    assert.equal(shownControls(panel.split('<details')[0]),3);
+    assert.equal(shownControls(panel),4);
+    assert.equal(shownControls(panel.replace('<details','<div').replace('</details>','</div>')),10);
+    assert.match(panel,/<details id="count-advanced">/);
     assert.match(panel,lang==='ja' ? /1億5千万/ : /150 million/);
     assert.match(panel,lang==='ja' ? /何通りの鍵が<wbr>作れる/ : /different keys/);
     assert.equal((panel.match(/class="count-cut"/g)||[]).length,9);
@@ -669,3 +672,42 @@ test('attachment changes reset damage but keep view and hint preferences', () =>
   assert.equal(page.drawn.at(-1).model.discs[0].depth,5);
   assert.ok(page.elements.get('tool-push').disabled);
 });
+
+for(const lang of ['ja','en']){
+  test('the optional disc groups follow the main settings and preserve the original count ('+lang+')',()=>{
+    const page=boot(lang);
+    click(page,'tab-count');
+    const change=(name,value)=>page.listeners.get('count-'+name+':change')({target:{value:String(value)}});
+    const check=(i,checked)=>page.listeners.get('join-'+i+':change')({target:{checked}});
+    assert.equal(text(page,'group-total'),'301,327,047');
+    assert.equal(text(page,'group-original'),text(page,'count-total'));
+    click(page,'group-disc-3');check(3,true);check(4,true);
+    assert.equal(text(page,'group-total'),'167,403,915');
+    assert.equal(text(page,'count-total'),'387,420,489');
+    change('discs',1);change('steps',2);
+    assert.equal(text(page,'group-total'),'3');
+    assert.equal(page.elements.get('group-saved').hidden,false);
+    assert.equal(page.elements.get('group-disc-1').tabIndex,0);
+    assert.equal(page.elements.get('group-product').hidden,true);
+    assert.equal(page.elements.get('join-1').checked,false);
+    assert.equal(page.elements.get('group-disc-3').hidden,true);
+    assert.equal(page.elements.get('join-label-2').hidden,true);
+    change('discs',9);change('steps',5);
+    assert.equal(text(page,'group-total'),'167,403,915');
+    assert.equal(page.elements.get('group-saved').hidden,true);
+    change('discs',3);change('steps',3);
+    click(page,'group-reset');
+    click(page,'group-disc-2');check(2,true);
+    assert.equal(page.elements.get('group-product').hidden,false);
+    assert.equal(text(page,'group-total'),'75');
+    assert.equal(text(page,'count-total'),'125');
+    click(page,'count-one');
+    assert.equal(text(page,'group-total'),'18');
+    assert.equal(text(page,'count-total'),'27');
+    check(1,true);
+    assert.equal(text(page,'group-total'),'9');
+    click(page,'group-reset');
+    change('steps',5);change('discs',9);
+    assert.equal(text(page,'group-total'),'1,953,125');
+  });
+}

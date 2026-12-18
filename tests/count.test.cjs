@@ -38,3 +38,63 @@ test('reject counts outside the teaching model', () => {
   for (const discs of [0,10,3.5,NaN,'9']) assert.throws(()=>C.countKeyDiffers({...valid,discs}),RangeError);
   for (const both of [0,'false',null,undefined]) assert.throws(()=>C.countKeyDiffers({...valid,both}),TypeError);
 });
+
+const separate=()=>Array.from({length:9},()=>Array(4).fill(false));
+
+test('grouping changes only the positions selected and leaves the basic count intact',()=>{
+  const options={steps:5,discs:9,both:true},joins=separate();
+  joins[0][1]=true;
+  const first=C.countGroupedKeys(options,joins);
+  assert.deepEqual(first.groups[0],[[0],[1,2],[3],[4]]);
+  assert.deepEqual(first.factors,[7,9,9,9,9,9,9,9,9]);
+  assert.equal(first.total,301327047);
+  assert.equal(first.original,387420489);
+  joins[2][2]=joins[2][3]=true;
+  const next=C.countGroupedKeys(options,joins);
+  assert.deepEqual(next.groups[2],[[0],[1],[2,3,4]]);
+  assert.equal(next.total,7*5*9**7);
+  assert.equal(C.countGroupedKeys({...options,both:false},joins).total,4*3*5**7);
+  assert.equal(C.countKeyDiffers(options).total,first.original);
+  assert.equal(C.countGroupedKeys({...options,steps:2,discs:2},joins).total,9);
+  assert.equal(C.countGroupedKeys(options,joins).total,next.total);
+});
+
+test('enumerating the distinct shapes agrees for every set of adjacent pairs',()=>{
+  for(const both of [false,true]) for(let steps=2;steps<=5;steps++){
+    for(let mask=0;mask<2**(steps-1);mask++){
+      const row=Array.from({length:steps-1},(_,i)=>Boolean(mask & (1<<i)));
+      // Reduce each signed depth to the smallest depth it is linked to.
+      const labels=new Set();
+      for(let i=both?1-steps:0;i<steps;i++){
+        let depth=Math.abs(i);
+        while(depth>0 && row[depth-1])depth--;
+        labels.add(Math.sign(i)*depth);
+      }
+      for(let discs=1;discs<=9;discs++){
+        const r=C.countGroupedKeys({steps,discs,both},Array(discs).fill(row));
+        assert.equal(r.total,labels.size**discs);
+        assert.ok(r.total>=1 && r.total<=r.original);
+        assert.deepEqual(r.groups[0].flat(),Array.from({length:steps},(_,i)=>i));
+      }
+    }
+  }
+});
+
+test('a group containing zero is shared and a chain can merge every depth',()=>{
+  const opts={steps:5,discs:1,both:true};
+  const row=[true,false,true,false];
+  const r=C.countGroupedKeys(opts,[row]);
+  assert.deepEqual(r.groups[0],[[0,1],[2,3],[4]]);
+  assert.equal(r.total,5);
+  assert.equal(C.countGroupedKeys(opts,[row.fill(true)]).total,1);
+  assert.equal(C.countGroupedKeys(opts,[row.fill(false)]).total,9);
+});
+
+test('invalid grouping inputs are rejected',()=>{
+  const opts={steps:3,discs:1,both:false};
+  for(const bad of [null,[],[[true]],[[false,false,false,false,false]],Array(10).fill([true,true])]){
+    assert.throws(()=>C.countGroupedKeys(opts,bad),RangeError);
+  }
+  for(const bad of ['false',0,null,undefined])assert.throws(()=>C.countGroupedKeys(opts,[[false,bad]]),TypeError);
+  assert.throws(()=>C.countGroupedKeys({...opts,steps:6},separate()),RangeError);
+});

@@ -503,8 +503,31 @@
     return { perPlace, total: perPlace ** discs };
   }
 
+  // Entry j joins depths j and j+1. The resulting groups are disjoint.
+  // The group containing the uncut shape is shared by both edges.
+  function countGroupedKeys(settings, joins) {
+    const {steps,discs,both}=settings;
+    const {total:original}=countKeyDiffers(settings);
+    if (!Array.isArray(joins) || joins.length<discs || joins.length>COUNT) throw new RangeError('Invalid disc list.');
+    const groups=Array.from({length:discs},(_,i)=>{
+      const row=joins[i];
+      if (!Array.isArray(row) || row.length<steps-1 || row.length>MAX_DEPTH) throw new RangeError('Invalid depth list.');
+      const sets=[[0]];
+      for(let depth=1;depth<steps;depth++){
+        const join=row[depth-1];
+        if(typeof join!=='boolean') throw new TypeError('Choose which depths to group.');
+        if(!join) sets.push([]);
+        sets[sets.length-1].push(depth);
+      }
+      return sets;
+    });
+    const factors=groups.map(sets=>both ? 2*sets.length-1 : sets.length);
+    const total=factors.reduce((product,n)=>product*n,1);
+    return {groups,factors,total,original};
+  }
+
   return Object.freeze({
-    countKeyDiffers,
+    countKeyDiffers, countGroupedKeys,
     createToolState, sampleTool, updateTool, TILT_AT,
     COUNT: COUNT, SIDES: SIDES, LOCK: LOCK, KEYS: KEYS, MAX_DEPTH: MAX_DEPTH, REST: REST,
     DEGREES_PER_STEP: DEGREES_PER_STEP, TURN: TURN, BAR_WEDGE: BAR_WEDGE, barDrop: barDrop, barCenter: barCenter, barSection: barSection, stopAngle: stopAngle,
