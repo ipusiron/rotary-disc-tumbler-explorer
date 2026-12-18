@@ -83,3 +83,39 @@ test('changing the view clears the old silhouette and resizing reallocates the b
   draw(canvas,'drill',28,14);
   assert.deepEqual(image,render('drill',28,14,120,80));
 });
+
+test('the two bent tips stand clear of the plate and overlap along the handle',()=>{
+  const width=620, height=216;
+  function silhouette(yaw,pitch) {
+    const data=render('wrench',yaw,pitch,width,height);
+    const solid=(x,y)=>data[(y*width+x)*4+3]>0;
+    const runs=y=>{
+      const intervals=[];
+      for(let x=0;x<width;x++) {
+        if(!solid(x,y)) continue;
+        const start=x;
+        while(x+1<width && solid(x+1,y)) x++;
+        intervals.push([start,x]);
+      }
+      return intervals;
+    };
+    return {runs,solid};
+  }
+  const edge=silhouette(0,90);
+  const tips=edge.runs(82), shoulders=edge.runs(110), plate=edge.runs(132);
+  assert.equal(tips.length,2);
+  assert.equal(shoulders.length,2);
+  assert.equal(plate.length,1);
+  for(const [i,[l,r]] of tips.entries()) {
+    assert.ok(r-l>=5 && r-l<shoulders[i][1]-shoulders[i][0]);
+    const x=Math.floor((l+r)/2);
+    for(let y=82;y<=132;y++) assert.ok(edge.solid(x,y),'connected to the plate');
+  }
+  const gap=Math.floor((tips[0][1]+tips[1][0])/2);
+  assert.ok(!edge.solid(gap,110) && edge.solid(gap,132));
+  // From the end, only one arm extends beyond the narrow upright.
+  const end=silhouette(90,0);
+  assert.equal(end.runs(28).length,1);
+  assert.ok(end.solid(380,28) && !end.solid(380,100));
+  assert.ok(end.solid(230,28) && end.solid(230,100));
+});

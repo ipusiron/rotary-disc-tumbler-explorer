@@ -137,6 +137,10 @@ In “Open with tools,” choose “Picking.”
 
 ① Compare the hook pick and tension wrench in 3D. Drag either model or focus it and press the arrow keys to rotate it. Click or tap to cycle through views. Home restores the starting angle.
 
+Click the wrench once to see the plate edge-on. Both tips extend from the same face. Click again to look along the handle. The tips overlap, revealing the L-shaped bend in profile. The next click shows the broad face of the plate, and one more returns to the starting angle.
+
+The two tips also overlap in the simulator’s side view. The handle is drawn extending to the left so you can drag it easily.
+
 Switch “Show wrench” on and off to compare front views of the horizontal keyway with and without the wrench. This leaves the simulator settings unchanged.
 
 ② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.

@@ -880,20 +880,17 @@
 
     castShadow(svg,214,168,183,9);
     const fork=el(svg,'g',{'data-part':'forked-wrench'});
-    // A single bevel continues around the notch between the two jaws.
-    metalPath(fork,'M205 132H283V117L290 111H309L315 117V136H354V117L361 111H380L386 117V153L379 160H205Z',m.face);
-    metalPath(fork,'M205 151H377L386 144V153L379 160H205Z',m.steel);
-    metalPath(fork,'M309 111L315 117V136H309Z','#647e8c');
-    metalPath(fork,'M283 117L290 111H309V117Z M354 117L361 111H380V117Z',m.steel);
-    for(const x of [290,361]) {
-      const jaw=el(fork,'g',{transform:'translate('+x+' 0)'});
-      metalPath(jaw,'M0 115L3 92L8 88H15L18 110L13 115Z',m.face);
-      metalPath(jaw,'M0 115L3 92H11L13 115Z',m.steel);
-      shine(jaw,'M3 112L5 95','#f6faf9',1.3);
-      shine(jaw,'M-4 119H17');
+    // Both tips project from the same face. Their rounded roots meet
+    // the top edge of the plate on either side of the central notch.
+    metalPath(fork,'M205 132H318V145H349V132H378L386 140V154L380 160H205Z',m.face);
+    metalPath(fork,'M205 152H378L386 146V154L380 160H205Z',m.steel);
+    for(const [x,sign] of [[318,-1],[349,1]]) {
+      const jaw=el(fork,'g',{transform:'translate('+x+' 0) scale('+sign+' 1)'});
+      metalPath(jaw,'M0 132V110H2V90L4 88H8L10 90V110H23V132Z',m.face);
+      metalPath(jaw,'M0 132Q0 120 3 119H20Q23 120 23 132Z',m.steel);
+      shine(jaw,'M3 125H20 M5 92V108','#f6faf9',1.5);
     }
-    shine(fork,'M219 134H281L285 131V121 M311 139H357V121', '#fff',1.8);
-    shine(fork,'M231 147H375L382 142','#6f8793',1.2);
+    shine(fork,'M222 135H290 M322 147H345','#fff',1.6);
     toolGrip(fork,m,26,145,201,40,false);
     nameplate(svg,126,106,en?'Tension wrench':'テンションレンチ');
   }
@@ -926,10 +923,14 @@
     if (gesture) {
       const wrench=el(set,'g',{'data-part':'wrench'});
       if (gesture.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(7*gesture.lift)} 786 180)`);
-      metalPath(wrench,'M681 198H741V181L748 177H766V198L758 217H681Z',m.face);
-      metalPath(wrench,'M690 213H749L759 199V179H766V206L758 219H690Z',m.steel);
-      metalPath(wrench,'M749 175H782L786 179V185H749Z',m.steel).setAttribute('data-part','wrench-side-end');
-      shine(wrench,'M701 201H743V184M751 178H781','#f9fbff',2);
+      // The grip extends to the left as a drag target. The overlapping
+      // tips are seen along the handle, as in the end view of the model.
+      metalPath(wrench,'M681 201H744V215H681Z',m.steel);
+      shine(wrench,'M700 204H740','#f9fbff',1.8);
+      metalPath(wrench,'M738 217V190Q738 174 754 174H766V186H754Q750 186 750 191V217L747 220H741Z',m.face);
+      metalPath(wrench,'M746 217V191Q746 182 755 182H766V186H754Q750 186 750 191V217L747 220Z',m.steel);
+      metalPath(wrench,'M766 176H784L786 178V182L784 184H766Z',m.steel).setAttribute('data-part','wrench-side-end');
+      shine(wrench,'M741 214V190Q741 177 754 177H763M768 178H783','#f9fbff',1.8);
       toolGrip(wrench,m,621,208,94,32,false);
       if(tension) {
         shine(set,'M703 238Q727 255 745 236',C.barEdge,5);
@@ -1154,12 +1155,12 @@
     // Keep the projected bridge between the pick and the backup pin
     // in the section, where the pin is also visible.
     const bridge=withHandle ? fork : el(fork,'g',{transform:'scale(1 .32)'});
-    metalPath(bridge,'M-54 0H-40V19H40V0H54V31L48 37H-48L-54 31Z',m.face,ink,2);
-    metalPath(bridge,'M-54 26L-48 31H48L54 26V31L48 37H-48L-54 31Z',m.steel);
-    shine(bridge,'M-51 6V25L-47 28H46L50 24V6','#f9feff',2);
+    metalPath(bridge,'M-57 5Q-57 -3 -49 -3H-45Q-38 -3 -38 5V19H38V5Q38 -3 45 -3H49Q57 -3 57 5V31L51 37H-51L-57 31Z',m.face,ink,2);
+    metalPath(bridge,'M-57 26L-51 31H51L57 26V31L51 37H-51L-57 31Z',m.steel);
+    shine(bridge,'M-54 6V25L-50 28H50L54 24V6','#f9feff',2);
     for(const dx of [-47,47]) {
       const end=el(fork,'g',{'data-part':'wrench-end',transform:`translate(${dx} 0)`});
-      metalPath(end,'M-6 7V-5L-3 -8H4L6 -5V7Z',m.steel);
+      metalPath(end,'M-6 6V-5L-4 -7H4L6 -5V6Q0 10 -6 6Z',m.steel);
       shine(end,'M-3 4V-4H3','#fff',1.6);
     }
   }

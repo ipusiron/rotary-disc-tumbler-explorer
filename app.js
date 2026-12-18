@@ -104,7 +104,7 @@
     <span class="specimen-angle" id="${id}-angle" aria-hidden="true"></span>
   </div>`;
   const specimenGuide = id => `<p id="${id}-guide" class="small model-guide">${U('3Dの図はドラッグか矢印キーで回せます。クリックやタップで角度を切り替え、Homeキーで元に戻せます。','Drag a 3D view or use the arrow keys to rotate it. Click or tap to cycle views. Home resets the view.')}</p>`;
-  const specimenAngles = {pick:[24,18],wrench:[24,18],twist:[32,21],saw:[46,23],drill:[46,23]};
+  const specimenAngles = {pick:[24,18],wrench:[-14,53],twist:[32,21],saw:[46,23],drill:[46,23]};
   const studies = new WeakMap();
   function showSpecimen(id,kind) {
     const canvas=$(id);
@@ -132,9 +132,10 @@
       }
       function cycle(){
         const [yaw,pitch]=specimenAngles[view.kind];
-        if(view.yaw===yaw && view.pitch===pitch)move(0,0);
-        else if(!view.yaw && !view.pitch)move(90,view.kind==='saw'?-5:0);
-        else move(yaw,pitch);
+        const angles=view.kind==='wrench' ? [[0,90],[90,0],[0,0]] : [[0,0],[90,view.kind==='saw'?-5:0]];
+        const views=[[yaw,pitch],...angles];
+        const at=views.findIndex(([x,y])=>view.yaw===x && view.pitch===y);
+        move(...views[(at+1)%views.length]);
       }
       function end(){
         const point=view.pointer;
@@ -230,7 +231,7 @@
             <figure class="pick-specimen">
               <figcaption>${U('テンションレンチ','Tension wrench')}</figcaption>
               ${specimenCanvas('wrench-canvas',U('テンションレンチを回す','Rotate tension wrench'))}
-              <p>${U('先が二股に分かれています。内筒に回す力をかけます。','The forked end applies a turning force to the plug.')}</p>
+              <p>${U('内筒を回すための道具です。2本の爪は板の同じ側に出ています。柄に沿って見ると、2本が重なってL字形に見えます。','The wrench applies torque to the plug. Both tips bend to the same side of the plate. Look along the handle to see them overlap in an L shape.')}</p>
             </figure>
             <figure class="keyway-study">
               <figcaption>${U('鍵穴を正面から見る','The keyway from the front')}</figcaption>

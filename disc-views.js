@@ -807,6 +807,10 @@
           [lo,-half+e],[lo+e,-half],[hi-e,-half],[hi,-half+e]]
           .map(([a,b])=>flat ? [x,y0+b,a] : [x,y0+a,b]);
       });
+      sweep(sections,mat);
+    }
+
+    function sweep(sections,mat) {
       for(let i=0;i<8;i++) {
         const next=(i+1)%8;
         for(let j=1;j<sections.length;j++) {
@@ -846,10 +850,35 @@
     }
     function wrench() {
       smallHandle(194,false);
-      bar([[188,-14,14,7],[246,-14,14,7],[250,-14,9,7],[350,-14,9,7],[357,-7,9,7]],steel);
-      for (const x of [255,326]) {
-        bar([[x,8,28,7],[x+6,8,35,7],[x+25,8,35,7],[x+31,8,28,7]],steel);
-        bar([[x+6,34,49,5],[x+9,34,59,5],[x+21,34,59,5],[x+24,34,49,5]],bright);
+      // The broad face is in the XY plane. The notch is open at the top.
+      bar([[188,-17,15,3.2],[277,-17,15,3.2],[280,-17,11,3.2],
+        [299,-17,11,3.2],[300,-17,-2,3.2],[326,-17,-2,3.2],
+        [327,-17,11,3.2],[346,-17,11,3.2],[349,-17,11,3.2],
+        [355,-17,10,3.2],[358,-14,7,3]],steel);
+      // Both shoulders curve out of the broad face toward -Z. Keep the
+      // same thickness through each bend, with a narrower flat tip.
+      for (const side of [-1,1]) {
+        const sections=[];
+        function section(y,z,angle,inner,outer,half) {
+          const e=Math.min(1.1,half*.34,(outer-inner)/5);
+          const cos=Math.cos(angle), sin=Math.sin(angle);
+          sections.push([[inner+e,half],[outer-e,half],[outer,half-e],[outer,-half+e],
+            [outer-e,-half],[inner+e,-half],[inner,-half+e],[inner,half-e]]
+            .map(([x,t])=>[313+side*x,y+t*sin,z+t*cos]));
+        }
+        section(8,0,0,14,33,3.2);
+        for(let i=0;i<=12;i++) {
+          const a=i*TAU/48;
+          section(11+6*Math.sin(a),6*(Math.cos(a)-1),a,14,33,3.2);
+        }
+        const upright=(z,lo,hi,t)=>section(17,-z,TAU/4,lo,hi,t);
+        upright(17,14,33,3.2);
+        upright(19,12,33,3.2);
+        upright(21,12,32,3.2);
+        upright(21.4,15,21,2.6);
+        upright(39,15,21,2.6);
+        upright(40.5,15.8,20.2,2);
+        sweep(sections,steel);
       }
     }
     function turning() {
