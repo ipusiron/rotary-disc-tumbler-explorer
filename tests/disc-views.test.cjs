@@ -440,3 +440,44 @@ test('the rear discs do not get pointers through the front disc after a quarter 
   assert.equal(svg.parts('stack-entry')[0].textContent,'Entry (far)');
   assert.equal(svg.parts('stack-near')[0].textContent,'Near');
 });
+
+test('the head detail shows the two holes at the same scale only when needed', () => {
+  for (const lang of ['ja','en']) {
+    const state={q:V.PRESETS.side,highlight:'head',lang};
+    const svg=draw('renderDisc',state);
+    const detail=svg.parts('pivot-detail')[0];
+    assert.equal(detail.getAttribute('pointer-events'),'none');
+    assert.equal(detail.all().find(n=>n.tag==='text').textContent,lang==='ja'?'正面・拡大':'Front detail');
+    const holes=C.discPose('L',2,0).holes;
+    const [pivot,spring]=holes.map(h=>detail.parts('detail-'+h.part)[0]);
+    const zoom=num(pivot,'r')/holes[0].r;
+    assert.ok(zoom>11.2);
+    assert.ok(Math.abs(zoom*holes[1].r-num(spring,'r'))<.001);
+    assert.ok(Math.abs(zoom*(holes[0].at[0]-holes[1].at[0])-num(pivot,'cx')+num(spring,'cx'))<.001);
+    assert.equal(pivot.getAttribute('fill'),'#ffffff');
+    assert.equal(pivot.getAttribute('stroke'),'#c21d7d');
+    assert.notEqual(spring.getAttribute('stroke'),pivot.getAttribute('stroke'));
+    for (const other of [{highlight:null},{highlight:'spring'},{q:V.PRESETS.front}])
+      assert.equal(draw('renderDisc',{...state,...other}).parts('pivot-detail').length,0);
+  }
+});
+
+test('only the offset disc has a double rim and the cut pointer gives way to the contact ring', () => {
+  const svg=new Node('svg');
+  for (const [key,angle] of [['wrong',0],['wrong',V.stackLimit('wrong')],['wrong',0],['fit',0]]) {
+    V.renderStack(svg,{key,angle,lang:'ja'});
+    const before=key==='wrong' && !angle;
+    assert.equal(svg.parts('misaligned-number').length,Number(before));
+    assert.equal(svg.parts('cut-guide').length,Number(before));
+    assert.equal(svg.parts('stack-blocked').length,Number(before));
+    assert.equal(svg.parts('stack-contact').length,Number(angle>0));
+    if (!before) continue;
+    assert.equal(num(svg.parts('misaligned-number')[0].parent,'data-disc'),3);
+    const guide=svg.parts('cut-guide')[0];
+    assert.equal(num(guide,'data-disc'),3);
+    const line=guide.childNodes[0], mark=svg.parts('stack-blocked')[0].childNodes[0];
+    assert.equal(num(line,'x1'),num(mark,'cx'));
+    assert.equal(num(line,'y1'),num(mark,'cy'));
+    assert.ok(num(line,'y2') < num(mark,'cy')-num(mark,'r'));
+  }
+});

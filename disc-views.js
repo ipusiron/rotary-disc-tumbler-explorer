@@ -285,6 +285,40 @@
     return el(parent, 'polyline', Object.assign({ points: list(points.map(p => cam.point(p))), fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, attrs));
   }
 
+  // At a shallow angle the projected hole is narrower than its outline.
+  // Keep the plate to scale and show the same two holes from the front.
+  function pivotDetail(svg, cam, pose, en) {
+    if (Math.abs(cam.toward([0,0,1])) > .45) return;
+    const xs = pose.points.concat(springWire({...pose,side:'L'}))
+      .flatMap(p => [-1,1].map(sign => cam.point([...p,sign*DISC.thick/2])[0]));
+    const right = Math.max(...xs) < 224;
+    if (!right && Math.min(...xs) < 136) return;
+    const pivot = pose.holes.find(h => h.part==='head');
+    const [px,py] = cam.point([...pivot.at,0]);
+    const x = right ? 234 : 8, y = Math.max(8, Math.min(198,py-58));
+    const g = el(svg, 'g', {'data-part':'pivot-detail','pointer-events':'none'});
+    el(g,'line',{x1:r3(px),y1:r3(py),x2:x+(right?0:118),y2:r3(y+58),
+      stroke:COLOR.mark,'stroke-width':2,'stroke-dasharray':'5 3'});
+    el(g,'rect',{x,y:r3(y),width:118,height:94,rx:10,fill:COLOR.bg,stroke:COLOR.ghost,'stroke-width':1.5});
+    el(g,'text',{x:x+59,y:r3(y+21),'font-size':16,'font-weight':700,'text-anchor':'middle',fill:COLOR.text},
+      en?'Front detail':'正面・拡大');
+    const id = 'pivot-crop-' + sequence;
+    const clip = el(el(g,'defs',{}),'clipPath',{id});
+    el(clip,'rect',{x:x+6,y:r3(y+26),width:106,height:61,rx:5});
+    const crop = el(g,'g',{'clip-path':'url(#'+id+')'});
+    const zoom = 18;
+    const project = ([u,v]) => [x+85+(u-pivot.at[0])*zoom, y+59-(v-pivot.at[1])*zoom];
+    el(crop,'polygon',{points:list(pose.points.map(project)),fill:'#c3d9eb',stroke:COLOR.leftEdge,'stroke-width':2});
+    for (const hole of pose.holes) {
+      const [cx,cy] = project(hole.at);
+      el(crop,'circle',{cx:r3(cx),cy:r3(cy),r:r3(hole.r*zoom),fill:COLOR.bg,
+        stroke:hole===pivot?COLOR.mark:COLOR.leftEdge,'stroke-width':hole===pivot?4:2,
+        'data-part':'detail-'+hole.part});
+    }
+    el(crop,'polyline',{points:list(springWire({...pose,side:'L'}).map(project)),
+      fill:'none',stroke:COLOR.wire,'stroke-linecap':'round','stroke-width':3});
+  }
+
   // ---- 1. One disc in your hand: a left disc of step 2 (disc 1 of the
   // key tab), with its holes and its tumbler spring.
   function renderDisc(svg, state) {
@@ -303,6 +337,7 @@
     // The tumbler spring, in the middle plane of the plate.
     const on = highlight === 'spring';
     wire(g, springWire(Object.assign({ side: 'L' }, pose)).map(p => [p[0], p[1], 0]), cam, { stroke: on ? COLOR.mark : COLOR.wire, 'stroke-width': on ? 4.5 : 2.2, opacity: highlight && !on ? .3 : 1, 'data-part': 'spring-wire' });
+    if (highlight==='head') pivotDetail(svg,cam,pose,en);
   }
 
   // ---- 4. Four discs with spacers, the pivot rods, the backup pin, and
@@ -441,7 +476,7 @@
       const cx = vertical ? 37 : middle+offset;
       const cy = vertical ? 170+offset : row;
       const hit = blocked && !d.aligned;
-      const ink = hit?COLOR.blocked:d.side==='L'?COLOR.leftEdge:COLOR.rightEdge;
+      const ink = !d.aligned?COLOR.blocked:d.side==='L'?COLOR.leftEdge:COLOR.rightEdge;
       if (!end) {
         const center = cam.point([0,0,d.z]);
         const len = Math.hypot(x,y);
@@ -457,7 +492,9 @@
           else title('stack-entry',entry,cx+direction*30,cy,direction<0?'end':'start');
         }
       }
-      badge(rail,cx,cy,20,String(d.index),{'data-part':'stack-number','data-disc':d.index},ink,hit);
+      const number=badge(rail,cx,cy,20,String(d.index),{'data-part':'stack-number','data-disc':d.index},ink,hit);
+      if (!d.aligned && !hit) el(number,'circle',{cx:r3(cx),cy:r3(cy),r:16,fill:'none',
+        stroke:ink,'stroke-width':2,'data-part':'misaligned-number'});
     });
   }
 
@@ -582,9 +619,20 @@
         return;
       }
       const p = cam.point([0, -15, d.z]);
+      // Point at the actual cut on the near face, leaving its outline visible.
+      const cut = cam.point([...c.cutCenter(d.side,d.step,d.depth),d.z+(toward?t:-t)]);
+      const length = Math.hypot(cut[0]-p[0],cut[1]-p[1]);
+      if (length > 24) {
+        const guide = el(svg,'g',{'data-part':'cut-guide','data-disc':d.index,'pointer-events':'none'});
+        const end = cut.map((v,i)=>r3(v+(p[i]-v)*7/length));
+        for (const [stroke,width] of [[COLOR.bg,5],[COLOR.blocked,2.5]]) {
+          el(guide,'line',{x1:r3(p[0]),y1:r3(p[1]),x2:end[0],y2:end[1],stroke,
+            'stroke-width':width,'stroke-linecap':'round'});
+        }
+      }
       const g = el(svg, 'g', { 'data-part': 'stack-blocked', 'data-disc': d.index, 'pointer-events': 'none' });
-      el(g, 'circle', { cx: r3(p[0]), cy: r3(p[1]), r: 11, fill: COLOR.blocked, stroke: '#ffffff', 'stroke-width': 1.6 });
-      const a = 4.6;
+      el(g, 'circle', { cx: r3(p[0]), cy: r3(p[1]), r: 13, fill: COLOR.blocked, stroke: '#ffffff', 'stroke-width': 2.2 });
+      const a = 5.6;
       el(g, 'path', { d: `M ${r3(p[0] - a)} ${r3(p[1] - a)} L ${r3(p[0] + a)} ${r3(p[1] + a)} M ${r3(p[0] - a)} ${r3(p[1] + a)} L ${r3(p[0] + a)} ${r3(p[1] - a)}`, stroke: '#ffffff', 'stroke-width': 2.6, 'stroke-linecap': 'round' });
     });
   }

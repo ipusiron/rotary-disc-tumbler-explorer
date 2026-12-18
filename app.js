@@ -133,7 +133,7 @@
               <p class="small">${U('赤紫の印が次の操作の目印です。ピックの先端や丸い番号を左右にドラッグすると、番号を選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. Slide the tip or a numbered circle to select a disc. Lift the pick and release to push once.')}</p>
             </div>
             ${svg('pick-kit')}
-            <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。この模型では、ばねの力や摩擦は計算しません。','The curved pick moves a disc. The forked wrench turns the plug slightly. This model omits spring force and friction.')}</p>
+            <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。','The curved pick moves a disc. The forked wrench turns the plug slightly.')}</p>
           </aside>
         </div>
       </div>
@@ -343,8 +343,8 @@
     const kit=$('pick-kit');
     if (state.tab==='tool' && kit.childElementCount===0) D.renderKit(kit,state.lang);
     const m = C.sampleTool(tool.mech);
-    setText('tool-intro', tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
-      U('本物の切り欠きがB溝です。その手前のA溝と、通り過ぎた先のC溝は浅いダミーの溝です。','B is the full cut. The shallow dummy grooves are A before B and C beyond it.'));
+    setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + (tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
+      U('本物の切り欠きがB溝です。その手前のA溝と、通り過ぎた先のC溝は浅いダミーの溝です。','B is the full cut. The shallow dummy grooves are A before B and C beyond it.')));
     $('step-a').hidden = simple;
     $('step-trap').hidden = !trap;
     setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));
@@ -1007,7 +1007,7 @@
         </div>
         <div class="card disc-card">
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('4枚のディスクで<wbr>2本の鍵を試す','Try two keys with four discs')}</h2>
-          <p class="guide">${U('ここでは9枚のうち手前の4枚を使います。鍵を回して、青緑のバーが赤紫の切り欠きに入るか見比べてください。','This model shows the first four of nine discs. Try both keys and watch whether the teal bar enters the cuts outlined in magenta.')}</p>
+          <p class="guide">${U('9枚のうち手前の4枚です。最初の視点では右が入口です。入口から1番、2番と数えます。鍵を回して、青緑のバーが赤紫の切り欠きに入るか見てください。','Here are the first four of nine discs. Count from the entrance, on the right in the initial view. Try both keys and watch whether the teal bar enters the cuts outlined in magenta.')}</p>
           <div id="stack-key-switch" class="view-switch stack-switch" role="radiogroup" aria-label="${U('鍵','Key')}">${STACK_KEYS.map(([id,ja,en])=>`<button type="button" role="radio" id="stack-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div>
           <div class="figure figure-stack">${svg('disc-stack','solid-view')}</div>
           <div class="preset-row stack-actions">
@@ -1047,9 +1047,10 @@
             <div class="speed-row"><label for="speed">${U('動きの速さ','Speed')}</label><select id="speed"><option value="slow">${U('ゆっくり（奥まで4秒）','Slow (4 seconds)')}</option><option value="normal">${U('ふつう（奥まで1.5秒）','Normal (1.5 seconds)')}</option><option value="fast">${U('はやい（奥まで0.7秒）','Fast (0.7 seconds)')}</option></select>${button('reset','最初に戻す','Start over')}</div>
           </div></details>
           <details id="key-edit"${state.open.edit?' open':''}><summary>${U('自分で鍵を作る', 'Make your own key')}</summary><div class="fold">
-            <p class="small">${U('9か所それぞれで、刻む縁（左・右）と深さ（<span class="nowrap">1〜4</span>）を選びます。数字が大きいほど深く削り、鍵山が低くなります。0はどちらの縁も削りません。番号は、鍵を入れる側から<span class="nowrap">1番〜9番</span>です。選び直すと、鍵は錠前の外に戻ります。','For each of the nine places, choose the edge (left or right) and the depth (1 to 4). A larger number is a deeper cut, that is, a lower bitting. 0 leaves both edges uncut. The places are numbered 1 to 9 from the side where the key goes in. Changing a place moves the key back outside the lock.')}</p>
+            <p class="small">${U('青のディスクは左の縁だけ、橙のディスクは右の縁だけを読みます。9か所で刻む縁と深さ（<span class="nowrap">1〜4</span>）を選びます。数字が大きいほど深く削り、鍵山が低くなります。0はどちらの縁も削りません。番号は、鍵を入れる側から<span class="nowrap">1番〜9番</span>です。','Blue discs read only the left edge, orange discs only the right. Choose an edge and depth (1 to 4) at each of the nine places. A larger number is a deeper cut, that is, a lower bitting. 0 leaves both edges uncut. The places are numbered 1 to 9 from the side where the key goes in.')}</p>
             <div class="edit-preview">${svg('key-edit-shape')}</div>
             <div class="edit-grid">${C.cutsOf(state.key).map((cut,i)=>`<label><span>${U(`${i+1}番`,`Place ${i+1}`)}</span><select id="cut-${i}">${CUT_CHOICES.map(([value,ja,en])=>`<option value="${value}">${U(ja,en)}</option>`).join('')}</select></label>`).join('')}</div>
+            <p class="small">${U('刻みを変えると、鍵は錠前の外に戻ります。上の「鍵を入れる」で試せます。','Changing a cut moves the key back out of the lock. Select “Insert key” above to try it.')}</p>
           </div></details>
           <p class="small">${U('図のディスクの列か番号の丸を押すと、そのディスクを正面から見た図に替わります。','Select a column of discs or a numbered circle in the drawing to see that disc from the front.')}</p>
         </div>
