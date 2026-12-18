@@ -206,13 +206,13 @@
           ['ホールソー', '金属を輪の形に削る'],
           ['ドリル', '穴を開ける']
         ]], 'ドリルが進むのを防ぐために、とても硬い板（超硬板）を入れた錠前もあります。'],
-      ['「5分以上」は|何の時間？', '',
-        ['日本の建物用の錠前には、防犯性能の表示が必要なものがあります。「耐かぎ穴壊し性能」は、鍵穴を壊して開ける試験の結果を示す項目です。'],
+      ['なぜ5分と10分で|分けるの？', '',
+        ['錠前に表示される「耐かぎ穴壊し性能」は、決められた条件で鍵穴を壊して開ける試験の結果です。耐ピッキング性能は別の項目です。'],
         '', ['耐かぎ穴壊し性能の表示', ['表示', '試験結果の区分'], [
           ['5分未満', '5分に届かない'],
           ['5分以上', '5分から10分未満'],
           ['10分以上', '10分以上']
-        ]], '決められた条件での試験結果です。実際に開くまでの時間を保証するものではありません。耐ピッキング性能は別の項目です。'],
+        ]], '実際に侵入を防げる時間を保証する表示ではありません。'],
       ['1か所で|何通り選べる？', 'edges',
         ['鍵の刻み方の違いを鍵違いといいます。図は3本の鍵の5番目の刻みを拡大しています。段差1から4では、左を削るか右を削るかで、異なる形の鍵ができます。合わせて2×4＝8通りです。',
           '段差0は両方の縁を削りません。左のディスクでも右のディスクでも鍵は同じ形です。これを1通りだけ足して、1か所で9通りです。'],
@@ -314,13 +314,13 @@
           ['Hole saw', 'Cuts a ring in the metal'],
           ['Drill', 'Bores a hole']
         ]], 'Some locks have a very hard carbide plate that can stop a drill.'],
-      ['What does “5 minutes or more” mean?', '',
-        ['In Japan, some building locks carry required security ratings. One rating measures resistance to destructive attacks through the keyway.'],
+      ['Why do lock ratings use 5 and 10 minutes?', '',
+        ['In Japan, the keyway attack rating shows how long a lock resisted a destructive test under set conditions. Picking resistance has a separate rating.'],
         '', ['Keyway attack resistance', ['Label', 'Test result'], [
           ['Under 5 min', 'Less than 5 minutes'],
           ['5 min or more', 'At least 5 but less than 10 minutes'],
           ['10 min or more', 'At least 10 minutes']
-        ]], 'The ratings describe tests under set conditions. They cannot guarantee a time in actual use. Picking resistance has a separate rating.'],
+        ]], 'The label cannot guarantee how long a lock will keep someone out of a home.'],
       ['How many choices at one position?', 'edges',
         ['The number of distinct key patterns is called the number of key differs. The circles magnify position 5 on each key. At steps 1 to 4, cutting the left edge gives a different key from cutting the right. That makes 2 × 4 = 8 patterns.',
           'At step 0, both edges stay uncut. The key looks the same for a left or a right disc. Add that pattern once for a total of nine.'],
@@ -410,6 +410,29 @@
       '<h4>' + (en ? 'Inside the cylinder from the side' : 'シリンダーの中を横から見る') + '</h4>';
   }
 
+  function ratingContext(en) {
+    // The published survey groups responses by interval. Show cumulative
+    // shares in tenths of a percent, separate from the lock test results.
+    const withinFive = 171 + 514;
+    const withinTen = withinFive + 229;
+    const row = (minutes,tenths) => '<div class="survey-row"><span>' +
+      (en ? 'By ' + minutes + ' min' : minutes + '分以内') + '</span>' +
+      '<meter aria-hidden="true" min="0" max="1000" value="' + tenths + '"></meter>' +
+      '<b>' + (tenths / 10).toFixed(1) + '%</b></div>';
+    return '<figure class="time-survey"><figcaption>' +
+      (en ? 'When would burglars give up trying to get in?' : '侵入を何分であきらめる？') +
+      '</figcaption>' + row(5,withinFive) + row(10,withinTen) +
+      '<p class="small">' + (en ? 'Former burglars’ answers, published by Japan’s National Police Agency. The 10-minute total includes the first 5 minutes.'
+        : '警察庁「住まいる防犯110番」の図から元泥棒の回答を集計しました。10分以内には5分以内の回答も含みます。') + '</p></figure>' +
+      '<p>' + (en ? 'About 7 in 10 respondents said they would give up within 5 minutes. That finding informed the 5-minute benchmark. The top rating singles out locks that lasted at least 10 minutes so buyers can compare them.'
+        : '約7割が「5分以内」と答えたため、試験では5分が目安になりました。錠前を選ぶときに性能を比べやすいよう、10分以上耐えたものは別の区分にしています。') + '</p>' +
+      '<p>' + (en ? 'A burglar who can choose a house may decide it is quicker to move on than to spend time on a lock that is hard to open or break.'
+        : '泥棒が狙う家を選べるなら、開けにくく壊しにくい錠前に時間をかけるより、別の家を狙うほうが早いと考えるかもしれません。') + '</p>' +
+      '<aside class="note"><h4>' + (en ? 'What if the burglar wants this particular home?' : '特定の家を狙っていたら？') + '</h4><p>' +
+      (en ? 'If someone is willing to spend as long as it takes, even a strong lock may only buy time. That delay can give someone a chance to notice what is happening.'
+        : '時間がかかってもその家に入ると決めた相手には、丈夫な錠前も時間稼ぎにしかならないことがあります。その間に、周囲の人が異変に気づく可能性があります。') + '</p></aside>';
+  }
+
   function learning(lang) {
     const language = lang === 'en' ? 'en' : 'ja';
     const en = language === 'en';
@@ -424,6 +447,7 @@
         card[2].flatMap(pieces).map(paragraph => '<p>' + escape(paragraph) + '</p>').join('') +
         (card[4] ? table(card[4], number === '17') : '') +
         (card[5] ? '<p class="small">' + escape(card[5]) + '</p>' : '') +
+        (number === '13' ? ratingContext(en) : '') +
         (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1]) + '</li>').join('') + '</ul>' : '') +
         '</article>';
     });
@@ -481,7 +505,7 @@
       ['超硬板に当たると|途中で止まることがあるのは|どの道具ですか。', ['ピック', 'テンションレンチ', 'ドリル'], 2,
         '超硬板はとても硬いので、穴を開けようとするドリルが途中で止まることがあります。', 12, '金属に穴を開ける道具を選んでください。', 'ピックは板を動かし、レンチは回転力をかけます。残る道具は金属にどんな作用をしますか。'],
       ['耐かぎ穴壊し性能の|「5分以上」は|何を表しますか。', ['決められた条件での|試験結果', 'どんな場合も|5分間は開かない保証', 'ピッキングの|試験結果'], 0,
-        '鍵穴を壊して開ける試験の結果です。耐ピッキング性能には別の表示があります。', 13, '表示の項目名と、時間を測った条件を確認しましょう。', '表示は鍵穴を壊す試験の記録です。試験と違う条件での時間まで保証できるでしょうか。'],
+        '決められた条件で鍵穴を壊して開ける試験の結果です。5分たてば誰もが侵入をあきらめるわけではありません。', 13, '表示の項目名と、時間を測った条件を確認しましょう。', '表示は鍵穴を壊す試験の記録です。試験と違う条件での時間まで保証できるでしょうか。'],
       ['段差が0・1・2の3種類で|左右を選べるとき、|鍵は1か所で|何通りですか。', ['3通り', '5通り', '6通り'], 1,
         '左の1と2、右の1と2で4通りです。刻まない0を1通りだけ足すと5通りです。', 14, '左の0と右の0で、鍵の形に違いはあるでしょうか。', '0は左右共通です。残りの1と2は左右で別々に数え、最後に0の分を足します。'],
       ['1か所が9通りです。|2か所をそれぞれ|自由に選べるなら、|何通りですか。', ['9通り', '18通り', '81通り'], 2,
@@ -523,7 +547,7 @@
       ['Which tool might a carbide plate stop?', ['A pick', 'A tension wrench', 'A drill'], 2,
         'The plate is hard enough to stop a drill as it bores a hole.', 12, 'Which tool bores holes in metal?', 'The pick moves a disc and the wrench applies torque. What does the remaining tool do to metal?'],
       ['What does “5 minutes or more” mean on a keyway attack resistance label?', ['A result under set test conditions', 'A guarantee under all conditions', 'A picking test result'], 0,
-        'The test measures resistance to destructive attacks through the keyway. Picking has its own rating.', 13, 'Check the name of the rating and how the result was measured.', 'This label reports a destructive test. Can it guarantee a time under other conditions?'],
+        'This rating measures resistance in a keyway attack test. Some burglars may keep trying beyond 5 minutes.', 13, 'Check the name of the rating and how the result was measured.', 'This label reports a destructive test. Can it guarantee a time under other conditions?'],
       ['You have steps 0, 1 and 2 and can choose either edge. How many patterns are there at one position?', ['3', '5', '6'], 1,
         'Steps 1 and 2 on the left and on the right make four patterns. Add the uncut edge once to get five.', 14, 'Does left 0 look different from right 0?', 'Count depths 1 and 2 separately on each edge. Then add just one pattern for the uncut key.'],
       ['There are nine choices at each position. How many patterns can two independent positions make?', ['9', '18', '81'], 2,

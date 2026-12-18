@@ -405,6 +405,15 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .card-table th[scope=rowgroup]{background:var(--soft)}
 .card-table tbody th[scope=row]{width:33%}
 #theory-08 .card-table th[scope=row]{width:auto}
+.time-survey{display:grid;gap:.35rem;min-width:0;margin:0}
+.time-survey figcaption{font-weight:700;color:var(--accent);line-height:1.45}
+.survey-row{display:grid;grid-template-columns:5em minmax(0,1fr) 3.6em;gap:.4rem;align-items:center;font-size:.9rem;font-variant-numeric:tabular-nums}
+.survey-row b{text-align:right}
+.survey-row meter{width:100%;min-width:0;height:1.25rem;border:none;background:none}
+.survey-row meter::-webkit-meter-bar{border:none;background:var(--soft)}
+.survey-row meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:1rem}
+.survey-row meter::-moz-meter-bar{background:var(--accent);border-radius:1rem}
+#theory-13 .note h4{margin-bottom:.25rem}
 .other-tools{padding:0;list-style:none}
 .other-tools a{border:1px solid var(--border);border-radius:.5rem;padding:.3rem .6rem;text-decoration:none;font-size:.9rem}
 .other-tools a:hover{background:var(--soft)}

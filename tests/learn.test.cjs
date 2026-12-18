@@ -100,3 +100,16 @@ test('lesson 04 moves from the bolt in the door to the separate bar in the cylin
     assert.match(card,lang==='ja'?/上から見る.*受け金具.*横から見る.*ロッキングバー/:/from above.*strike plate.*from the side.*locking bar/);
   }
 });
+
+for (const lang of ['ja','en']) {
+  test('card 13 distinguishes lab ratings, cumulative survey answers and a determined intruder: ' + lang, () => {
+    const card = cardsOf(T.learning(lang))[12][0];
+    assert.match(card,lang==='ja' ? /5分から10分未満.*保証する表示ではありません/ : /less than 10 minutes.*cannot guarantee/);
+    const survey = card.match(/<figure class="time-survey">(.+?)<\/figure>/)[1];
+    assert.deepEqual([...survey.matchAll(/<meter [^>]*value="(\d+)"><\/meter><b>([\d.]+)%/g)].map(m=>[m[1],m[2]]),
+      [['685','68.5'],['914','91.4']]);
+    assert.match(survey,lang==='ja' ? /5分以内.*10分以内.*警察庁.*元泥棒.*5分以内の回答も含みます/ : /By 5 min.*By 10 min.*Former burglars.*National Police Agency.*includes the first 5/);
+    assert.match(card,lang==='ja' ? /約7割.*5分が目安.*別の家.*時間稼ぎ/ : /7 in 10.*5-minute benchmark.*move on.*only buy time/);
+    assert.equal(T.quiz(lang).filter(q=>q.card==='13').length,1);
+  });
+}
