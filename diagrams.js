@@ -925,7 +925,7 @@
       'stroke-width':40,'stroke-linecap':'round','pointer-events':'stroke','aria-hidden':'true','data-tool-drag':'pick'});
   }
 
-  // The guide is seen from the side in the comparison and obliquely in the detail.
+  // Only the oblique detail shows the broad face of the guide.
   function blade(g,x,y,length,m,keyShaped=false) {
     const b=el(g,'g',{'data-part':'guide-blade',transform:'translate('+x+' '+y+')'});
     // The hole saw has a flat, key-shaped centering guide.
@@ -1149,20 +1149,31 @@
       el(onPhase(g,'bar-loss','1'),'rect',{...strip,y:256,height:11});
     }
   }
+  // The horizontal guide shows only its thin edge in a strict side view.
+  // Scale the end view to the side drawing using the two housing diameters.
+  const guideCenterY=kind=>kind===1 ? 0 : -37;
+  function guideEdgeOn(g,kind,x,length,m) {
+    const scale=128/198, y=116+guideCenterY(kind)*scale, half=11*scale;
+    const edge=el(g,'g',{'data-part':'guide-blade',transform:`translate(${x} ${n(y)})`});
+    el(edge,'rect',{x:0,y:n(-half),width:length,height:n(2*half),rx:1,
+      fill:m.brass,stroke:'#574226','stroke-width':1.5,'data-part':'guide-edge-on'});
+    shine(edge,`M0 -4H${length-2}`,'#ffefc3',1.4);
+    shine(edge,`M${length-2} -4V4`,'#ffdb8b',1.2);
+  }
   function attachmentSide(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-side',transform:'translate(20 363) scale(1.36)'});
     if(kind===0) return turningTool(g,m);
     if(kind===1) {
       metalPath(g,'M29 103H128V129H29L23 124V108Z',m.black);
       metalPath(g,'M107 76L124 64H163V168H124L107 156Z',m.black);
-      blade(g,228,116,182,m,true);
+      guideEdgeOn(g,kind,228,182,m);
       metalPath(g,'M153 52H270V180H153L139 166V66Z',m.steel);
       for(let x=146;x<=160;x+=5)shine(g,`M${x} 62V170`,'#374c54',2);
       for(const y of [78,140])metalPath(g,`M188 ${y}h41a7 7 0 0 1 0 14h-41a7 7 0 0 1 0 -14Z`,m.hollow);
       for(let i=0;i<10;i++)metalPath(g,`M270 ${52+i*13}h14l-3 6l-11 5Z`,m.face);
     } else {
       metalPath(g,'M18 146H401L413 155L401 164H18Z',m.steel);
-      blade(g,174,87,127,m);
+      guideEdgeOn(g,kind,174,127,m);
       for(let i=0;i<7;i++){
         metalPath(g,`M${203+27*i} 146q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
         shine(g,`M${205+27*i} 146q12 4 17 17`,'#fff');
@@ -1194,7 +1205,7 @@
         oval(g,0,47,22,22,m.steel);
         metalPath(g,'M-20 43L-3 26L2 48L20 51L3 68L-2 46Z',m.hollow);
       }
-      const y=kind===1?0:-37;
+      const y=guideCenterY(kind);
       const guide=el(g,'g',{'data-part':'guide-end',transform:'translate(0 '+y+')'});
       oval(guide,0,0,34,34,m.steel);
       metalPath(guide,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z',m.brass,'#593917',2);

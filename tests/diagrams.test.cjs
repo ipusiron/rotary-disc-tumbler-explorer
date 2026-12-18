@@ -1179,3 +1179,23 @@ test('the two hatched strips span the bar and stay on their own parts in section
   assert.ok(num(wall,'height')>=num(bar,'height'));
   assert.ok(bottom(wall)<317);
 });
+
+test('horizontal guides show only their thin edge in the side projection',()=>{
+  for(const kind of [0,1,2]){
+    const side=new Node('svg'),end=new Node('svg'),detail=new Node('svg');
+    D.renderForceSide(side,kind,0,'ja','Side','Test');
+    D.renderDamage(end,kind,0,'ja','End','Test');
+    D.renderForce(detail,kind,'ja');
+    assert.equal(side.parts('guide-edge-on').length,Number(kind!==0));
+    assert.equal(detail.parts('guide-edge-on').length,0);
+    if(kind===0) continue;
+    const edge=side.parts('guide-edge-on')[0], group=side.parts('guide-blade')[0];
+    const front=end.parts('guide-end')[0];
+    const center=node=>Number(node.getAttribute('transform').match(/ ([-.\d]+)\)$/)[1]);
+    assert.equal(edge.tag,'rect');
+    assert.ok(num(edge,'width')>6*num(edge,'height'));
+    assert.ok(Math.abs(num(edge,'height')/128-22/198)<.001);
+    assert.ok(Math.abs((center(group)-116)/128-center(front)/198)<.001);
+    assert.equal(group.childNodes.filter(node=>node.getAttribute('fill')!=='none').length,1);
+  }
+});
