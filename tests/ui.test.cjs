@@ -847,6 +847,24 @@ test('the room labels follow the design and the grouping example follows disc 1'
   }
 });
 
+for(const lang of ['ja','en']){
+  test(lang+' · the advanced count is a separate card with a heading outside the disclosure',()=>{
+    const page=boot(lang);
+    click(page,'tab-count');
+    const panel=page.markup().split('<section id="panel-count"')[1].split('</section>')[0];
+    const [basic,extension]=panel.split('<div class="card count-card count-extension">');
+    assert.ok(extension);
+    assert.equal((basic.match(/<div\b/g)||[]).length,(basic.match(/<\/div>/g)||[]).length);
+    assert.equal((basic.match(/class="count-lesson"/g)||[]).length,4);
+    assert.ok(basic.indexOf('class="small count-limit"')>basic.indexOf('id="count-compare"'));
+    assert.equal((panel.match(/<h2>/g)||[]).length,2);
+    const title=lang==='ja'?'発展':'Explore further';
+    assert.ok(extension.trimStart().startsWith(`<h2>${title}</h2>`));
+    assert.match(extension,/<\/h2>\s*<details id="count-advanced">\s*<summary>[^<]+[?？]<\/summary>/u);
+    assert.ok(!extension.match(/<summary>([^<]+)<\/summary>/)[1].includes(title));
+  });
+}
+
 test('a single grouped disc explains how its local loss scales to the whole key',()=>{
   for(const lang of ['ja','en']){
     const page=boot(lang);

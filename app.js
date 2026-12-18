@@ -1147,7 +1147,7 @@
     const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
       id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i,'group')}<b>${i}</b></span>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
-      <summary>${U('発展　形の違う2本の鍵で、同じ錠が開く？','Explore further · Can two different keys open the same lock?')}</summary>
+      <summary>${U('形の違う2本の鍵で、同じ錠が開く？','Can two different keys open the same lock?')}</summary>
       <div class="group-lab">
         <p>${U('元の鍵と、刻みを1か所だけ深くした鍵を比べます。この模型では、ディスクがその差を見分けられないと、どちらでも開きます。','Start with a key that opens the lock. Make a second key with just one cut a little deeper. If the disc at that position accepts both depths, both keys open the same lock in this model.')}</p>
         <p><strong>${U('作れる鍵の種類は減りません。','You can still make just as many key shapes.')}</strong>${U('それでも、錠が区別できる鍵の種類は減ります。',' Yet the lock can tell fewer of them apart.')}</p>
@@ -1272,8 +1272,11 @@
         </div>
         <p class="small" id="count-compare"><span id="count-single"></span><span id="count-aha"></span></p>
       </div>
-      ${countExtension()}
       <p class="small count-limit">${U('この模型では部屋ごとに段差を自由に選べます。ある製品の理論上の鍵違い数は約1億5千万通りです。出典と比較するときの注意点は座学15をご覧ください。鍵違いの数だけで防犯性能は比べられません。','This model allows independent choices at every slot. A manufacturer reports about 150 million theoretical key differs for one lock. See card 15 for the source and the limits of this comparison. The count alone cannot tell you how well a lock resists attack.')}</p>
+    </div>
+    <div class="card count-card count-extension">
+      <h2>${U('発展','Explore further')}</h2>
+      ${countExtension()}
     </div>`;
   }
 
