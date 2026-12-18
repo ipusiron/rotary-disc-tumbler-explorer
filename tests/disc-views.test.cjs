@@ -157,6 +157,30 @@ test('the parts drawing numbers six parts and marks the chosen one', () => {
   }
 });
 
+test('the mouth follows the full inner rim in one open stroke in both drawings', () => {
+  const pose = C.discPose('L', 2, 0);
+  const rim = pose.points.slice(pose.parts.indexOf('mouth'), pose.parts.lastIndexOf('mouth') + 2);
+  const check = (mark, cx, cy, scale) => {
+    const d = mark.getAttribute('d');
+    assert.equal(d.match(/M/g).length, 1, 'one stroke');
+    assert.doesNotMatch(d, /z/i, 'leave the opening clear');
+    const expected = Array.from(rim, ([x, y]) => [cx + x * scale, cy - y * scale]).flat().map(n => +n.toFixed(2));
+    assert.deepEqual(d.match(/-?[\d.]+/g).map(Number), expected);
+  };
+  const parts = draw('renderParts', { highlight: 'mouth' });
+  const mark = parts.parts('parts-mark')[0];
+  check(mark, 200, 184, 12);
+  assert.equal(parts.parts('parts-area')[0].getAttribute('d').replace(/ Z$/, ''), mark.getAttribute('d'));
+  const solid = draw('renderDisc', { q: V.PRESETS.front, highlight: 'mouth' });
+  check(solid.parts('mark-mouth')[0], 180, 152, 11.2);
+  for (const q of [V.PRESETS.oblique, V.PRESETS.side, [0, 1, 0, 0]]) {
+    const d = draw('renderDisc', { q, highlight: 'mouth' }).parts('mark-mouth')[0].getAttribute('d');
+    assert.equal(d.match(/M/g).length, 1);
+    assert.equal(d.match(/L/g).length, rim.length - 1);
+    assert.doesNotMatch(d, /z/i);
+  }
+});
+
 test('the swing drawings turn each disc about its pivot by the angle of the core, from the dashed rest, with the key and an arrow at every depth', () => {
   for (const side of ['L', 'R']) for (let depth = 0; depth <= 4; depth += 1) {
     const svg = draw('renderSwing', { side, depth, lang: 'ja' });

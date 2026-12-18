@@ -232,22 +232,34 @@
     }
     return node;
   }
+  // The two lips enclose a single rim, including the relief and push face.
+  // Fill the space up to the opening, but never draw a line across it.
+  function partPath(fig, part, project) {
+    const points = fig.points, parts = fig.parts;
+    if (part === 'mouth') {
+      const rim = points.slice(parts.indexOf('mouth'), parts.lastIndexOf('mouth') + 2);
+      return 'M ' + rim.map(project).map(p => r3(p[0]) + ' ' + r3(p[1])).join(' L ');
+    }
+    let d = '';
+    parts.forEach((name, i) => {
+      if (name !== part) return;
+      const a = project(points[i]), b = project(points[(i + 1) % points.length]);
+      d += 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
+    });
+    return d;
+  }
   // The sides of a cap that belong to one part (and the rim of a hole of
   // that part), drawn over it in a color (the mark of a chosen part when
   // none is given), named name (mark-part when none is given).
   function partLines(parent, f, cam, part, width, color, name) {
-    const fig = f.outline, n = fig.points.length, z = f.points[0][2];
+    const fig = f.outline, z = f.points[0][2];
     const seg = (a, b) => 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
-    let d = '';
-    for (let i = 0; i < n; i += 1) {
-      if (fig.parts[i] !== part) continue;
-      d += seg(cam.point([...fig.points[i], z]), cam.point([...fig.points[(i + 1) % n], z]));
-    }
+    let d = partPath(fig, part, p => cam.point([...p, z]));
     (f.holes || []).forEach((ring, k) => {
       if (fig.holes[k].part !== part) return;
       ring.forEach((p, i) => { d += seg(cam.point(p), cam.point(ring[(i + 1) % ring.length])); });
     });
-    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: color || COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'data-part': name || 'mark-' + part });
+    if (d) el(parent, 'path', { d: d.trim(), fill: 'none', stroke: color || COLOR.mark, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-part': name || 'mark-' + part });
   }
   function depthOf(f, cam) { return f.points.reduce((s, p) => s + cam.point(p)[2], 0) / f.points.length; }
   // A plate: the walls that face the viewer (back to front), then what is
@@ -469,19 +481,13 @@
       // A pale fill for the space a part is about, then its sides.
       const cutIndex = pose.parts.indexOf('cut');
       const areas = {
-        // The mouth: the inner edges from the corner of the head to the tip of the arm, closed across the opening.
-        mouth: DISC.points.slice(14, 30),
         cut: pose.points.slice(cutIndex, cutIndex + 4),
         // The relief: the scoop and the pin it clears.
         relief: [[-1.87, -4.59], [0, -5.1], [2.04, -4.59], [0, DISC.pin.at[1] - DISC.pin.r]]
       };
-      if (areas[highlight]) el(g, 'path', { d: figurePath(areas[highlight].map(P)), fill: COLOR.mark, 'fill-opacity': .18, stroke: 'none', 'data-part': 'parts-area' });
-      let d = '';
-      pose.parts.forEach((part, i) => {
-        if (part !== highlight) return;
-        const a = P(pose.points[i]), b = P(pose.points[(i + 1) % pose.points.length]);
-        d += 'M ' + r3(a[0]) + ' ' + r3(a[1]) + ' L ' + r3(b[0]) + ' ' + r3(b[1]) + ' ';
-      });
+      let d = partPath(pose, highlight, P);
+      const areaPath = highlight === 'mouth' ? d : areas[highlight] && figurePath(areas[highlight].map(P));
+      if (areaPath) el(g, 'path', { d: areaPath, fill: COLOR.mark, 'fill-opacity': .18, stroke: 'none', 'data-part': 'parts-area' });
       pose.holes.forEach(h => {
         if (h.part !== highlight) return;
         const ring = circle(h.at, h.r, 24).map(P);
@@ -499,6 +505,11 @@
       const m = PART_MARKS[part], b = P(m.badge), on = part === highlight;
       if (m.to) {
         const to = P(m.to);
+        // Keep the two dark leader dots clear of the selected rim.
+        if (highlight === 'mouth') {
+          if (part === 'push') to[0] -= 10;
+          if (part === 'relief') to[1] -= 10;
+        }
         el(svg, 'line', { x1: r3(b[0]), y1: r3(b[1]), x2: r3(to[0]), y2: r3(to[1]), stroke: on ? COLOR.mark : COLOR.text, 'stroke-width': 2, 'data-part': 'parts-leader' });
         el(svg, 'circle', { cx: r3(to[0]), cy: r3(to[1]), r: 3.2, fill: on ? COLOR.mark : COLOR.text });
       }
