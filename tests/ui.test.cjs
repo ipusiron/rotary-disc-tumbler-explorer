@@ -69,7 +69,10 @@ function boot(lang, options = {}) {
   for (const name of ['core.js', 'content.js']) vm.runInContext(read(name), context, { filename: name });
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
-  context.RotaryDiagrams = { renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {} };
+  context.RotaryDiagrams = {
+    renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
+    renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
+  };
   // The drawings of the disc tab: the real geometry, with the drawing
   // functions only recording what they are given.
   vm.runInContext(read('disc-views.js'), context, { filename: 'disc-views.js' });
@@ -121,11 +124,19 @@ for (const lang of ['ja', 'en']) {
     const markup = boot(lang).markup();
     assert.doesNotMatch(markup, /panel-compare|tab-compare/);
     const panel = markup.slice(markup.indexOf('<section id="panel-tool"'), markup.indexOf('<section id="panel-count"'));
-    const pick = panel.slice(0, panel.indexOf('<div id="force-panel"'));
+    const pick = panel.slice(panel.indexOf('<div id="pick-panel"'), panel.indexOf('<div id="force-panel"'));
     assert.match(pick, /tool-tension/);
     assert.match(panel, /force-kind/);
-    assert.ok(shownControls(pick) + 2 <= 10);
-    assert.ok(shownControls(panel.slice(panel.indexOf('<div id="force-panel"'))) + 1 <= 10);
+    const options=panel.slice(0,panel.indexOf('<div id="pick-panel"'));
+    assert.equal(shownControls(options),3); // mode + either grooves or attachment
+    const shared=2;
+    const stack=2; // numbered discs and drag
+    const noMenu=pick.replace(/<select id="tool-disc"[^]*?<\/select>/,'');
+    const noViews=pick.replace(/<div [^>]*id="tool-view"[^]*?<\/div>/,'');
+    assert.ok(shared+shownControls(noMenu)+stack<=10); // phone, stack
+    assert.ok(shared+shownControls(pick)<=10); // phone, front
+    assert.ok(shared+shownControls(noViews)+stack<=10); // both views
+    assert.ok(shared+shownControls(panel.slice(panel.indexOf('<div id="force-panel"')))<=10);
     const learn = markup.slice(markup.indexOf('<section id="panel-learn"'),markup.indexOf('<section id="panel-quiz"'));
     assert.equal((learn.match(/class="card theory-card"/g)||[]).length,17);
     assert.ok(shownControls(learn) <= 10);
@@ -613,4 +624,48 @@ test('the first push gives feedback before reaching a groove in either language'
     click(page,'tool-push');
     assert.match(text(page,'tool-body'),lang==='ja'?/1段押しました/:/moved 1 step\./);
   }
+});
+
+test('switching hints changes both guides without resetting a disc', () => {
+  for(const lang of ['ja','en']){
+    const page=boot(lang), last=()=>page.drawn.at(-1);
+    click(page,'tab-tool');
+    assert.equal(last().cue.action,'tension');
+    click(page,'tool-tension'); click(page,'tool-push');
+    assert.equal(last().cue.action,'push');
+    const before=last().model.discs[0].depth;
+    click(page,'tool-hints');
+    assert.equal(last().cue,null);
+    assert.ok(page.elements.get('tool-steps').hidden);
+    assert.ok(page.elements.get('tool-why').hidden);
+    assert.equal(last().model.discs[0].depth,before);
+    assert.doesNotMatch(text(page,'tool-body'),/もう1段|Push once/);
+    click(page,'tool-hints');
+    assert.equal(last().model.discs[0].depth,before);
+    assert.equal(last().cue.action,'push');
+    click(page,'tool-push');
+    assert.equal(last().cue.action,'next');
+    assert.equal(last().cue.index,1);
+    assert.equal(last().cue.cut,'A');
+    click(page,'tool-next');
+    assert.equal(last().selected,1);
+    assert.equal(last().cue.action,'push');
+  }
+});
+
+test('attachment changes reset damage but keep view and hint preferences', () => {
+  const page=boot('ja');
+  click(page,'tab-tool'); click(page,'tool-hints');
+  click(page,'tool-tension'); click(page,'tool-push');
+  click(page,'tool-view-front'); click(page,'tool-kind-force');
+  assert.equal(page.elements.get('force-stage').dataset.view,'front');
+  click(page,'force-kind-1'); click(page,'force-phase-2');
+  assert.match(text(page,'force-title'),/外れました/);
+  click(page,'force-kind-2');
+  assert.match(text(page,'force-title'),/またがっています/);
+  click(page,'tool-kind-pick');
+  assert.equal(page.elements.get('tool-stage').dataset.view,'front');
+  assert.equal(page.drawn.at(-1).cue,null);
+  assert.equal(page.drawn.at(-1).model.discs[0].depth,5);
+  assert.ok(page.elements.get('tool-push').disabled);
 });

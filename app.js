@@ -83,10 +83,11 @@
     if (numbers.length === 2) return 'discs ' + numbers.join(' and ');
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: 0, phase: 0, view: 'stack', revealed: false };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: 0, phase: 0, view: 'stack', revealed: false, hints: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   const forceKinds = [['0','強制回転','Twist'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
+  const forceViews = [['stack','真横から','Side'],['front','正面から','Front']];
   const forcePhases = [['0','',''],['1','',''],['2','','']];
   function toolGroup(group, title, choices) {
     return `<div class="view-switch" id="${group}" role="radiogroup" aria-label="${title}">${choices.map(([id,ja,en]) =>
@@ -94,16 +95,17 @@
   }
   function toolPanel() {
     return `<div class="card flow">
-      <div class="tool-row">${toolGroup('tool-kind',U('道具','Tool'),toolKinds)}
+      <div class="tool-row tool-options">${toolGroup('tool-kind',U('道具','Tool'),toolKinds)}
         <div id="tool-dummies" class="tool-row"><b>${U('ダミーの溝','Dummy grooves')}</b>${toolGroup('tool-groove',U('ダミーの溝','Dummy grooves'),grooveKinds)}</div>
+        ${toolGroup('force-kind',U('破錠の道具','Forced entry tool'),forceKinds)}
       </div>
       <div id="pick-panel">
         <p class="guide" id="tool-intro"></p>
         <div class="tool-work">
           <div class="tool-machine">
-            <p class="small" id="tool-start">${U('テンションをかけたら、手前の1番から押します。','After applying tension, start with disc 1 at the entrance.')}</p>
             <div class="tool-row" id="tool-controls">
               <button type="button" id="tool-tension" aria-pressed="false"></button>
+              <button type="button" id="tool-hints" aria-pressed="true" aria-controls="tool-steps tool-stage"></button>
               ${toolGroup('tool-view',U('見る方向','View'),VIEWS)}
             </div>
             <div class="stage" id="tool-stage" data-view="stack">${svg('tool-stack','stage-stack')}${svg('tool-front','stage-front')}</div>
@@ -118,36 +120,39 @@
             <div class="tool-progress"><span id="tool-ready"></span><strong id="tool-title"></strong></div>
             <p id="tool-body"></p>
             <div id="compare-cuts" hidden>${svg('cut-example')}</div>
-            <p><span class="aha-label">${U('なるほど','Why')}</span><span id="tool-aha"></span></p>
+            <p id="tool-why"><span class="aha-label">${U('なるほど','Why')}</span><span id="tool-aha"></span></p>
           </div>
           <aside class="tool-guide">
-            <h2>${U('9枚をそろえるには','Line up all nine discs')}</h2>
-            <ol>${['tension','a','b','trap','turn'].map(id=>`<li id="step-${id}"></li>`).join('')}</ol>
-            <p class="small">${U('図の番号か、図の下の「番号」で1枚を選びます。金色の帯が付いたピックの柄を上にドラッグしても1段押せます。','Use the Disc menu below either view to select a disc. Drag the pick handle with the gold band up to move it one step.')}</p>
+            <div id="tool-steps">
+              <h2>${U('9枚をそろえるには','Line up all nine discs')}</h2>
+              <ol>${['tension','a','b','turn','trap'].map(id=>`<li id="step-${id}"></li>`).join('')}</ol>
+              <p class="small">${U('赤紫の印が次の操作の目印です。横の図では、ピックの金色の帯を上にドラッグしても1段押せます。','Magenta marks the next action. In the side view you can also drag the gold band on the handle up one step.')}</p>
+            </div>
             ${svg('pick-kit')}
             <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。','The curved pick moves a disc. The forked wrench applies a turning force to the plug.')}</p>
           </aside>
         </div>
       </div>
       <div id="force-panel" hidden>
-        <div class="force-options">
-          <p class="guide">${U('錠前の一部を壊して開けることを破錠といいます。道具を選び、損傷前の図と比べましょう。','Forced entry damages the lock. Choose a tool and compare each example with the intact lock.')}</p>
-          ${toolGroup('force-kind',U('破錠の道具','Forced entry tool'),forceKinds)}
-        </div>
-        <div class="force-pair">
-          <figure>
-            <figcaption id="force-name"></figcaption>
+        <p class="guide">${U('錠前の一部を壊して開けることを破錠といいます。道具を選び、損傷前の図と比べましょう。','Forced entry damages the lock. Choose a tool and compare each example with the intact lock.')}</p>
+        <div class="tool-work">
+          <div class="tool-machine">
+            <div class="tool-row" id="force-controls">
+              <strong id="force-caption"></strong>
+              ${toolGroup('force-view',U('見る方向','View'),forceViews)}
+            </div>
+            <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
+            ${toolGroup('force-phase',U('損傷の比較','Compare damage'),forcePhases)}
+          </div>
+          <div class="status tool-status" aria-live="polite" aria-atomic="true">
+            <strong id="force-title"></strong><p id="force-body"></p>
+            <p><span class="aha-label">${U('なるほど','Why')}</span><span id="force-aha"></span></p>
+          </div>
+          <aside class="tool-guide">
+            <h2 id="force-name"></h2>
             ${svg('force-figure')}
             <p id="force-feature"></p>
-          </figure>
-          <figure>
-            <figcaption id="force-caption"></figcaption>
-            ${svg('force-model')}
-            ${toolGroup('force-phase',U('図を切り替える','Compare views'),forcePhases)}
-          </figure>
-        </div>
-        <div class="status" aria-live="polite" aria-atomic="true"><strong id="force-title"></strong><p id="force-body"></p>
-          <p><span class="aha-label">${U('なるほど','Why')}</span><span id="force-aha"></span></p>
+          </aside>
         </div>
       </div>
     </div>`;
@@ -170,13 +175,13 @@
       },
       {
         name:U('ホールソー','Hole saw'),
-        feature:U('筒の縁に刃が並んでいます。中央に見える金色の部品はガイドです。','Teeth line the rim of the cup. The gold-colored part in the center is a guide.'),
+        feature:U('筒の縁に刃が並んでいます。この模型では、中央の金色の部品が鍵の形をしたガイドです。鍵穴に収まり、筒の中心がずれるのを防ぎます。','Teeth line the rim of the cup. In this model, the gold key-shaped guide fits the keyway to keep the cup centered.'),
         caption:U('内筒と外筒に注目','Compare the plug and housing'),
         labels:[U('損傷前','Intact'),U('削れた輪','Ring cut'),U('内筒の分離','Plug out')],
         titles:[U('外筒の中に内筒が収まっています','The plug sits inside the housing'),U('内筒を留める部分が輪の形に削れました','A ring of metal has been cut away'),U('外筒を残して内筒が外れました','The plug has separated from the housing')],
         bodies:[
           U('鍵穴があるのが内筒です。内筒は回転できますが、手前に抜けないように留めてあります。','The part with the keyway is the plug. It can turn with the right key, but a retaining feature keeps it from sliding out.'),
-          U('橙色の輪は金属が削れた部分です。中央の鍵穴はまだ元の形を保っています。','The orange ring marks missing material. The keyway in the center still has its original shape.'),
+          U('横の断面で橙色の2か所を見つけてください。正面から見ると、2か所は1つの輪につながっています。中央の鍵穴は元の形のままです。','Find the two orange marks in the side view. The front view shows that they belong to a single ring of missing metal. The keyway is intact.'),
           U('この例では、内筒を留めていた部分がなくなり、鍵穴のある内筒を取り出せるようになりました。','With the retaining material gone, the plug can come out. The outer housing stays in place.')
         ],
         why:U('内筒が外れても、ドアを留めるかんぬきが動いたとは限りません。','Removing the plug does not necessarily retract the bolt that holds the door shut.')
@@ -184,7 +189,7 @@
       {
         name:U('ガイド付きドリル','Guided drill'),
         feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
-        caption:U('正面図とバーの拡大図','Front view and bar detail'),
+        caption:U('外筒の溝とバーに注目','Check the groove and bar'),
         labels:[U('損傷前','Intact'),U('外筒の欠け','Housing'),U('バーの欠け','Bar')],
         titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('外筒の溝が欠けた例です','Example of damage to the housing'),U('バーの先が欠けた例です','Example of damage to the bar')],
         bodies:[
@@ -204,6 +209,8 @@
       D.renderForce(instrument,force,state.lang);
       instrument.setAttribute('data-kind',force);
     }
+    $('force-stage').dataset.view=tool.view;
+    D.renderForceSide($('force-side'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
     D.renderDamage($('force-model'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
   }
 
@@ -212,19 +219,19 @@
     const { mode, tension, tried } = tool.mech;
     const d = m.discs[tool.selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
     const prep = m.discs.filter(x => x.step < C.MAX_DEPTH && x.offset <= 1).length;
-    const preparing = tension && !simple && !m.over && !m.open && !m.blocked && !tool.revealed;
+    const preparing = tool.hints && tension && !simple && !m.over && !m.open && !m.blocked && !tool.revealed;
     $('tool-ready').hidden = !preparing || !m.firstPass;
     const compare = Boolean(tool.revealed && !m.canTurn && !m.over);
-    $('compare-cuts').hidden = !compare;
-    if (compare) D.renderCuts($('cut-example'),d,state.lang);
+    $('compare-cuts').hidden = !compare || !tool.hints;
+    if (compare && tool.hints) D.renderCuts($('cut-example'),d,state.lang);
     setText('tool-ready',U(`準備：${prep}/7枚`,`First pass: ${prep}/7`));
     const needsPush = x => m.firstPass ? x.offset > 1 : x.offset > 0 && x.under !== 'half';
-    const next = needsPush(d) && !d.under ? d : m.discs.find(needsPush);
+    const next = needsPush(d) ? d : m.discs.find(needsPush);
     const go = next === d ? U(`${num}番をもう1段押します。`,`Push disc ${num} once more.`) : next ? U(`次は${next.index}番です。`,`Try disc ${next.index} next.`) : U('内筒を回してみましょう。','Try turning the plug.');
-    let title = m.firstPass ? U(`A溝に乗った：${m.shallow}/9枚`,`At A: ${m.shallow}/9 discs`) :
+    let title = m.firstPass ? U(`A溝に乗った：${m.shallow}/7枚`,`At A: ${m.shallow}/7 discs`) :
       U(`B溝にそろった：${m.apparent}/9枚`,`At B: ${m.apparent}/9 discs`);
     if (m.firstPass && m.apparent) title += U(`　B溝：${m.apparent}/9枚`,` · B: ${m.apparent}/9`);
-    if (trap && !tool.revealed) title = m.firstPass
+    if (trap && (!tool.revealed || !tool.hints)) title = m.firstPass
       ? U(`手応えあり：${m.shallow + m.apparent}/9枚`,`Felt a change: ${m.shallow + m.apparent}/9`)
       : U(`B溝の手応え：${m.apparent}/9枚`,`Feels like B: ${m.apparent}/9 discs`);
     let step = m.firstPass ? 'a' : 'b';
@@ -251,7 +258,7 @@
       title = m.blocked ? U('半切り欠きでバーが止まりました','A half cut stopped the bar') :
         remaining === 1 ? U('浅い溝はあと1枚です','One shallow cut left') :
         U('浅い溝を2枚探しましょう','Find the two shallow cuts');
-      body = U('図の下の「番号」で1枚を選びます。右の溝が見本より浅いときだけ、もう1段押します。','Use the Disc menu below the drawing. Push once only if the cut on the right is shallower.');
+      body = U('番号を選び、下の図で溝を比べます。右が浅いときだけ、もう1段押します。','Select a disc. Compare the cuts below. Push once only if the right cut is shallower.');
       why = d.under === 'half'
         ? U('右の溝は見本の半分の深さです。','The cut on the right is half as deep as the example.')
         : U(`${num}番は見本と同じ深さです。別の番号も調べましょう。`,`Disc ${num} matches the example. Check another disc.`);
@@ -263,15 +270,31 @@
     } else {
       const which = U(`${num}番`,`Disc ${num}`);
       if (d.under === 'A') body = which + U('がフッと軽くなりました。', ' feels lighter. ') + (m.firstPass ? go : U('もう1段でB溝です。','Push once more for B.'));
-      else if (d.under) body = which + U('に少し遊びがあります。ここで止めます。',' has some play. Stop here. ') + go;
+      else if (d.under) body = which + U('には少しだけ動く余裕（遊び）があります。',' can wiggle a little. This is called play. ') + go;
       else if (!simple && d.step === 4) body = which + U('にはA溝がありません。',' has no A groove. ') + (m.firstPass ? go : U('1段だけ押します。','Push just once.'));
       else if (d.depth === C.REST) body = U(`${num}番を選んでいます。「1段押す」を押してください。`,`Press “Push once” to move disc ${num}.`);
       else body = U(`${num}番を${C.REST-d.depth}段押しました。もう1段押します。`,
         `Disc ${num} moved ${C.REST-d.depth} ${C.REST-d.depth === 1 ? 'step' : 'steps'}. Push once more.`);
-      if (m.firstPass) why = U('3番と8番は後で押します。残り7枚はA溝かB溝まで進めば準備完了です。','Start with the seven discs other than 3 and 8. Discs already at B count toward this goal.');
-      if (d.under === 'A' && !m.firstPass && next !== d) body = which + U('がA溝です。7枚の準備ができました。',' reached A. All seven are ready. ') + go;
+      if (m.firstPass) why = U('3番と8番はA溝がないため後回しです。ほかの7枚はB溝でも準備に数えます。','Discs 3 and 8 have no A groove. The other seven count as ready at A or B.');
+      if (d.under === 'A' && !m.firstPass && !m.apparent) why = U('7枚の準備ができました。今度は9枚全部をB溝にそろえます。','Seven discs are ready. Now line up all nine at B.');
       if (tried) body = U('バーが止まりました。','The bar stopped. ') + go;
       if (m.tilted) why = U('カクンとバーが傾きました。まだ全部はそろっていません。','The bar tipped slightly. Some discs are still out of line.');
+    }
+    if (!tool.hints) {
+      // Keep the model's feedback, including the deceptive feel of a half cut.
+      if (!tension) {
+        title=U('テンションなし','No tension');
+        body=U('9枚とも元の位置です。','All nine discs are at rest.');
+      } else if (m.over) {
+        body=m.over.under==='C' ? U('C溝で止まりました。','It reached C.') : U('B溝を通り過ぎました。','It went beyond B.');
+      } else if (!m.open) {
+        if (m.blocked) title=U('バーが途中で止まりました','The bar stopped partway');
+        else if (compare) title=U('内筒は回りません','The plug is locked');
+        body = d.under==='A' ? U(`${num}番が軽くなりました。`,`Disc ${num} feels lighter.`) :
+          d.under ? U(`${num}番には少しだけ動く余裕（遊び）があります。`,`Disc ${num} has a little room to move (play).`) :
+          U(`${num}番を${C.REST-d.depth}段押した状態です。`,`Disc ${num} is at step ${C.REST-d.depth}.`);
+        if (tried && !m.blocked) body += U('バーが止まりました。',' The bar stopped.');
+      }
     }
     setText('tool-title', title); setText('tool-body', body); setText('tool-aha', why);
     for (const id of ['tension','a','b','trap','turn']) $('step-'+id).setAttribute('aria-current', id === step ? 'step' : 'false');
@@ -279,10 +302,23 @@
     return next;
   }
 
+  // Navigation and both drawings use the same cue. A false cut is never
+  // singled out until the learner has tried turning and selected that disc.
+  function toolCue(m, next) {
+    if (!tool.hints) return null;
+    const index=tool.selected, d=m.discs[index];
+    if (!tool.mech.tension) return {action:'tension',index};
+    if (m.open) return {action:'open',index};
+    if (m.over) return {action:'restart',index:m.over.index-1};
+    if (tool.revealed && !m.canTurn) return {action:d.under==='half'?'push':'compare',index};
+    if (m.apparent===C.COUNT) return {action:'turn',index};
+    return next && next.index!==d.index ? {action:'next',index:next.index-1} : {action:'push',index};
+  }
+
   function renderTool() {
     const { mode, tension, tried } = tool.mech;
     const force = tool.kind === 'force', simple = mode === 'none', trap = mode === 'trap';
-    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
+    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,tool.view],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
       for (const [id] of choices) {
         const b = $(name+'-'+id);
         b.tabIndex = id === value ? 0 : -1;
@@ -290,36 +326,40 @@
       }
     }
     $('pick-panel').hidden = $('tool-dummies').hidden = force;
-    $('force-panel').hidden = !force;
+    $('force-panel').hidden = $('force-kind').hidden = !force;
     if (force) return renderForce();
     const kit=$('pick-kit');
     if (state.tab==='tool' && kit.childElementCount===0) D.renderKit(kit,state.lang);
     const m = C.sampleTool(tool.mech);
-    setText('tool-intro', simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
+    setText('tool-intro', tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
       U('本物の切り欠きがB溝です。その手前のA溝と、通り過ぎた先のC溝は浅いダミーの溝です。','B is the full cut. The shallow dummy grooves are A before B and C beyond it.'));
     $('step-a').hidden = simple;
     $('step-trap').hidden = !trap;
-    setText('step-tension',U('テンションをかけます。手前が1番です。','Apply tension. Disc 1 is closest to the entrance.'));
-    setText('step-a',trap ? U('手前から1枚ずつ押し、軽くなるか遊びが出たら止めます。3番と8番は後で押します。','Stop when a disc feels lighter or has some play. Leave 3 and 8 for later.') :
-      U('A溝のある7枚を手前から順に押します。3番と8番は後で押します。','Move seven discs to A, starting at the entrance. Skip 3 and 8, which have no A.'));
-    setText('step-b',simple ? U('1枚ずつB溝まで押します。遊びが出たら次の1枚に移ります。','Push each disc to B. Move on when you feel some play.') :
-      U('A溝からもう1段押してB溝へ。3番と8番は最初の位置から1段だけ押します。','Push once from A to B. Push 3 and 8 just once each from the start.'));
-    setText('step-trap',U('内筒を回して、半切り欠きで止まったら溝の深さを見比べます。','If a half cut stops the plug, compare the groove depths.'));
-    setText('step-turn',U('9枚のB溝がそろったら内筒を回します。','Turn the plug with all nine discs at B.'));
+    setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));
+    setText('step-a',trap ? U('3番と8番は後で押します。手応えが変わったら次の1枚に移ります。','Skip 3 and 8. Stop at the first change in feel.') :
+      U('3番と8番を除く7枚を、浅いA溝まで押します。','Move seven discs to A. Leave 3 and 8 for later.'));
+    setText('step-b',simple ? U('少しだけ動く余裕（遊び）が出たら、次の1枚に移ります。','Move to the next disc when you feel a little play.') :
+      U('A溝からもう1段でB溝です。3番と8番は最初から1段だけ押します。','Move all nine to B. Include 3 and 8 this time.'));
+    setText('step-turn',U('9枚そろったら、内筒を回します。','Turn the plug when all nine line up.'));
+    setText('step-trap',U('途中で止まったら、溝の深さを見比べます。','If it stops, compare the cut depths.'));
+
     const next = toolFeedback(m);
-    $('tool-next').disabled = !m.over && (!next || next.index === tool.selected + 1 || !tension);
-    $('tool-next').classList.toggle('primary',Boolean(m.over || (tension && next && next.index !== tool.selected+1)));
-    const compare = tool.revealed && !m.canTurn && !m.over;
-    const shallow = m.discs[tool.selected].under === 'half';
-    $('tool-disc').classList.toggle('compare-disc',Boolean(compare && !shallow));
-    $('tool-push').classList.toggle('primary',Boolean(tension && !m.over && !m.open &&
-      (compare ? shallow : next?.index === tool.selected + 1)));
-    $('tool-turn').classList.toggle('primary',!compare && !m.over && !tried && m.apparent === C.COUNT);
-    $('tool-next').dataset.index = next ? next.index - 1 : '';
-    setText('tool-next',m.over ? U('やり直す','Restart') : next && next.index !== tool.selected+1 ? U(`${next.index}番へ`,`Go to ${next.index}`) : U('次の1枚','Next disc'));
+    const cue = toolCue(m,next);
+    const target = tool.hints ? (next ? next.index-1 : null) : (tool.selected+1)%C.COUNT;
+    const move = target!==null && target!==tool.selected;
+    $('tool-next').disabled = !m.over && (!move || !tension || m.open);
+    $('tool-next').classList.toggle('primary',cue?.action==='restart'||cue?.action==='next');
+    const compare = tool.hints && tool.revealed && !m.canTurn && !m.over;
+    $('tool-disc').classList.toggle('compare-disc',cue?.action==='compare');
+    $('tool-push').classList.toggle('primary',cue?.action==='push');
+    $('tool-turn').classList.toggle('primary',cue?.action==='turn');
+    $('tool-next').dataset.index = target ?? '';
+    setText('tool-next',m.over ? U('やり直す','Restart') : move && tension && !m.open && tool.hints ? U(`${target+1}番へ`,`Go to ${target+1}`) : U('次の1枚','Next disc'));
     $('tool-push').disabled = !tension || m.open || m.discs[tool.selected].depth === 0;
     $('tool-turn').disabled = !tension;
-    $('tool-start').hidden = tension;
+    $('tool-hints').setAttribute('aria-pressed', String(tool.hints));
+    setText('tool-hints', U('ヒント','Hints') + (tool.hints ? ' ON' : ' OFF'));
+    $('tool-steps').hidden = $('tool-why').hidden = !tool.hints;
     $('tool-tension').setAttribute('aria-pressed',String(tension));
     setText('tool-tension',tension ? U('テンションを切る','Release tension') : U('テンションをかける','Apply tension'));
     setText('tool-turn',tried ? U('内筒を戻す','Return plug') : U('内筒を回す','Turn plug'));
@@ -327,7 +367,10 @@
     if(compare) $('tool-disc').setAttribute('aria-describedby','tool-body');
     else $('tool-disc').removeAttribute('aria-describedby');
     $('tool-stage').dataset.view = tool.view;
-    const draw = { model:m, angle:m.angle, lang:state.lang, selected:tool.selected, crop:true, tight:true, hideTurnNote:true };
+    const cut=m.discs[tool.selected].under;
+    // Do not give away a deceptive cut before the comparison.
+    if(cue && cut) cue.cut=trap && !tool.revealed && !m.open && (cut==='B'||cut==='half') ? 'B?' : cut;
+    const draw = { model:m, cue, angle:m.angle, lang:state.lang, selected:tool.selected, crop:true, tight:true, hideTurnNote:true };
     D.renderStack($('tool-stack'),draw);
     D.renderFront($('tool-front'),draw);
   }
@@ -349,8 +392,14 @@
     function select(index) { tool.selected = index; renderTool(); }
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
       if (tool.kind === id.slice(10)) return;
-      tool.kind = id.slice(10); tool.force = 0; tool.phase = 0; reset(tool.mech.mode); renderTool();
+      const view=tool.view;
+      tool.kind = id.slice(10); tool.force = 0; tool.phase = 0;
+      reset(tool.mech.mode);
+      tool.view=view;
+      renderTool();
     });
+    on('tool-hints','click',()=>{tool.hints=!tool.hints; renderTool();});
+    radioKeys(forceViews.map(([id])=>'force-view-'+id),id=>{tool.view=id.slice(11); renderTool();});
     radioKeys(forceKinds.map(([id])=>'force-kind-'+id),id=>{
       const next=Number(id.slice(11));
       if(next!==tool.force) { tool.force=next; tool.phase=0; renderTool(); }

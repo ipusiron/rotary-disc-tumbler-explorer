@@ -964,3 +964,48 @@ test('the plug can separate and the two types of material loss remain independen
     }
   }
 });
+
+test('tool cues are opt-in overlays and never change the key drawings', () => {
+  const model=C.sampleTool(C.createToolState());
+  for(const lang of ['ja','en']) for(const name of ['renderStack','renderFront']){
+    const cue={action:'next',index:1,cut:'A'};
+    assert.equal(draw(name,{lang,model}).parts('tool-hint').length,0);
+    assert.equal(draw(name,{lang,cue}).parts('tool-hint').length,0);
+    const svg=draw(name,{lang,model,cue});
+    const mark=svg.parts('tool-hint')[0];
+    assert.equal(mark.dataset.index,'1');
+    assert.equal(mark.dataset.action,'next');
+    assert.equal(mark.getAttribute('pointer-events'),'none');
+    if(name==='renderFront') assert.equal(mark.parts('current-cut')[0].textContent,lang==='ja'?'A溝':'A');
+  }
+});
+
+test('both projections show the selected attachment and the same damage state', () => {
+  const front=new Node('svg'),side=new Node('svg');
+  for(const lang of ['ja','en']) for(const kind of [0,1,2]){
+    let moving;
+    for(const phase of [0,1,2,0]){
+      D.renderDamage(front,kind,phase,lang,'Front','Test');
+      D.renderForceSide(side,kind,phase,lang,'Side','Test');
+      for(const svg of [side,front]){
+        assert.equal(svg.dataset.scene,kind+'-'+lang);
+        assert.equal(svg.dataset.phase,String(phase));
+        const effects=[['torsion','distortion'],['cut-ring'],['housing-loss','bar-loss']][kind];
+        for(const effect of effects) assert.equal(svg.parts(effect).length,1);
+        for(const node of svg.all()) for(const value of node.attrs.values()) assert.doesNotMatch(value,/NaN|undefined/);
+      }
+      const slot=front.parts('keyway')[0].childNodes[0];
+      assert.ok(num(slot,'width')>num(slot,'height'));
+      assert.equal(side.parts('attachment-side').length,1);
+      assert.equal(front.parts('attachment-end').length,1);
+      assert.equal(front.parts('guide-end').length,Number(kind!==0));
+      if(kind===1){
+        const plug=side.parts('moving-plug')[0];
+        if(moving)assert.equal(plug,moving);
+        moving=plug;
+        assert.equal(front.parts('guide-end')[0].getAttribute('transform'),'translate(0 0)');
+        assert.equal(front.parts('moving-plug')[0].getAttribute('data-show'),'0 1');
+      }
+    }
+  }
+});

@@ -126,6 +126,9 @@ Both A and C line up eight discs. Set “Locking bar” to “Without” and try
 In “Open with tools,” choose “Picking.” A pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
 
+Hints start on. The directions and magenta marks show which disc to select and when to push.
+Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
+
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
 2. Start with disc 1 at the entrance. Press “Push once” for each step, or drag the handle of the pick upward.
 3. When the message says a disc feels lighter, the bar has reached shallow groove A. Move seven discs to A, skipping discs 3 and 8 because they have no A groove.
@@ -136,12 +139,14 @@ At B, the disc can move a little. This is called play. Pushing farther can bring
 If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.
 
 Now choose “Some traps.” The bar can still stop short even if the feedback feels the same.
-When the bar stops, choose a disc number. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
+With hints on, choose a disc number when the bar stops. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
 Switching to “Forced entry” resets the tension and the disc positions.
 
 ### Compare the effects of damage
 
-Select “Forced entry” in “Open with tools.” Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
+In “Forced entry,” the lock appears above the tool. Compare the side and front views. On narrow screens, switch between “Side” and “Front.”
+The hole saw in this model has a key-shaped guide at its center. It fits the horizontal keyway to keep the cup centered.
+Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
 
 - Twist shows the direction of torque and one possible form of keyway deformation.
 - Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
