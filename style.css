@@ -393,7 +393,9 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #count-total{font-size:1.65rem}
 }
 /* Optional depth groups use their own calculation below the standard count. */
-#count-advanced summary{color:var(--accent)}
+#count-advanced summary{color:var(--accent);text-wrap:balance}
+#count-advanced .group-lab>p,#group-rule,#group-change,#group-loss{text-wrap:balance}
+#group-loss{word-break:keep-all;overflow-wrap:anywhere}
 .group-lab,.group-results,.group-demo,.group-editor{display:grid;gap:.75rem;grid-template-columns:minmax(0,1fr);min-width:0}
 .group-lab{padding-top:.5rem;font-size:.925rem}
 .group-heading,.group-pairs{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.4rem}

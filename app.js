@@ -870,10 +870,11 @@
     const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
       id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i,'group')}<b>${i}</b></span>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
-      <summary>${U('発展　ディスクが段差の違いを見分けられないと？','Explore further · What if a disc accepts more than one depth?')}</summary>
+      <summary>${U('発展　形の違う2本の鍵で、同じ錠が開く？','Explore further · Can two different keys open the same lock?')}</summary>
       <div class="group-lab">
-        <p>${U('空の部屋では、どの段差も通りました。では、ディスクを入れても、一部の段差を見分けられないとしたらどうでしょうか。','An empty slot accepts every depth. Now keep a disc in place and let it treat some neighboring depths alike.')}</p>
-        <p id="group-example" class="note">${U('まず1番だけ、段差1と2のどちらでも通るとします。下の図で、1と2が同じ枠に入っているのを確かめましょう。','The example groups depths 1 and 2 on disc 1 only. Choose “Clear all groups” to start with every depth separate.')}</p>
+        <p>${U('元の鍵と、刻みを1か所だけ深くした鍵を比べます。この模型では、ディスクがその差を見分けられないと、どちらでも開きます。','Start with a key that opens the lock. Make a second key with just one cut a little deeper. If the disc at that position accepts both depths, both keys open the same lock in this model.')}</p>
+        <p><strong>${U('作れる鍵の種類は減りません。','You can still make just as many key shapes.')}</strong>${U('それでも、錠が区別できる鍵の種類は減ります。',' Yet the lock can tell fewer of them apart.')}</p>
+        <p id="group-example" class="note">${U('下の図では、1番のディスクだけが段差1と2を区別しません。たった1枚で、錠が区別できる鍵は何通り減るでしょうか。','In the diagram, only disc 1 treats depths 1 and 2 alike. How many fewer keys can the lock tell apart when just one disc changes?')}</p>
         <p id="group-no-disc" class="note" hidden>${U('今は9部屋とも空です。④でディスクを1枚以上入れると、段差を選べます。','All slots are empty. Fit at least one disc in step 4 to explore depth groups.')}</p>
         <div id="group-experiment">
           <div class="group-heading">
@@ -899,6 +900,7 @@
                 <div>${U('段差をまとめた後','Distinct patterns')}<strong id="group-total"></strong></div>
               </div>
               <p id="group-change"></p>
+              <strong id="group-loss" hidden></strong>
             </div>
           </div>
         </div>
@@ -1004,7 +1006,8 @@
     const selected=state.count.selected;
     const settings={steps,discs:C.COUNT,both};
     const {groups,factors,total}=C.countGroupedKeys(settings,joins,empty);
-    const original=C.countKeyDiffers(settings).perPlace**discs;
+    const {perPlace}=C.countKeyDiffers(settings);
+    const original=perPlace**discs;
     $('group-no-disc').hidden=discs!==0;
     $('group-experiment').hidden=!discs;
     const current=groups[selected]||[], n=selected+1, size=current.length;
@@ -1046,7 +1049,19 @@
     setText('group-rule',rule+U(`${n}番は${expression}通りです。`,` Disc ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
     $('group-product').hidden=discs===1;
     setText('group-product',factors.join(' × '));
-    const changed=groups.filter((g,i)=>!empty[i] && g.length<steps).length;
+    const changedSlots=factors.flatMap((factor,i)=>!empty[i] && factor<perPlace ? [i] : []);
+    const changed=changedSlots.length;
+    const explainLoss=changed===1 && discs>1;
+    $('group-loss').hidden=!explainLoss;
+    if(explainLoss){
+      const i=changedSlots[0], fewer=perPlace-factors[i], rest=fmt(original/perPlace);
+      setText('group-change',U(
+        `${i+1}番では${perPlace}通りが${factors[i]}通りに減りました。残り${discs-1}枚の組み合わせは${rest}通りあります。どの組み合わせでも、${i+1}番で${fewer}通りずつ減ります。`,
+        `Disc ${i+1} can now tell ${factors[i]} patterns apart instead of ${perPlace}. That costs ${fewer} ${fewer===1?'pattern':'patterns'} for each of the ${rest} combinations on the other ${discs===2?'disc':'discs'}.`));
+      const loss=`${fewer} × ${rest} = ${fmt(original-total)}`;
+      setText('group-loss',U(loss+'通り減少',loss+' fewer patterns'));
+      return;
+    }
     setText('group-change',changed ?
       U(`${changed}枚のディスクで段差をまとめると、④より${fmt(original-total)}通り減ります。`,
         `Grouping depths on ${changed} ${changed===1?'disc':'discs'} gives ${fmt(original-total)} fewer ${original-total===1?'pattern':'patterns'}.`) :

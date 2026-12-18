@@ -845,6 +845,39 @@ test('the room labels follow the design and the grouping example follows disc 1'
   }
 });
 
+test('a single grouped disc explains how its local loss scales to the whole key',()=>{
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-count');
+    const discs=value=>page.listeners.get('count-discs:change')({target:{value}});
+    const join=i=>page.listeners.get('join-'+i+':change')({target:{checked:true}});
+    const loss=page.elements.get('group-loss');
+    assert.match(page.markup(),lang==='ja'?/形の違う2本の鍵で、同じ錠が開く？/:/Can two different keys open the same lock/);
+    assert.equal(loss.hidden,false);
+    assert.match(text(page,'group-loss'),/^2 × 43,046,721 = 86,093,442/);
+    click(page,'count-one');
+    assert.match(text(page,'group-loss'),/^1 × 390,625 = 390,625/);
+    discs('8');
+    click(page,'group-disc-2');
+    assert.match(text(page,'group-change'),lang==='ja'?/^1番/:/^Disc 1 /);
+    assert.match(text(page,'group-loss'),/^1 × 78,125 = 78,125/);
+    join(2);
+    assert.equal(loss.hidden,true);
+    assert.match(text(page,'group-change'),/140,625/);
+    click(page,'group-reset');
+    assert.equal(loss.hidden,true);
+    click(page,'group-disc-2');
+    join(1);
+    assert.equal(loss.hidden,false);
+    assert.match(text(page,'group-change'),lang==='ja'?/^2番/:/^Disc 2 /);
+    discs('1');
+    join(1);
+    assert.equal(loss.hidden,true);
+    discs('0');
+    assert.equal(page.elements.get('group-experiment').hidden,true);
+  }
+});
+
 test('the preset grouping is named only while that exact example applies', () => {
   const page=boot('ja');
   click(page,'tab-count');
