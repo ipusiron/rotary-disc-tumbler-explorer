@@ -424,8 +424,9 @@
   function cuttingScene(p) {
     const saw=tool.force===1;
     const phase=p<40?'insert':p===40?'ready':p<60?'cut':p===60?'pause':p<100?'finish':'end';
+    const cut=saw?(p-40)/20:p<60?(p-44)/48:(p-40)/60;
     return {kind:tool.force,wall:tool.wall,phase,insertion:Math.min(p/40,1),
-      cursor:Math.max(0,p-40)*1.5,cut:clamp((p-40)/(saw?20:60),0,1),
+      cursor:Math.max(0,p-40)*1.5,cut:clamp(cut,0,1),
       out:saw?clamp((p-70)/30,0,1):0,progress:p};
   }
   function cuttingInstructions(scene) {
@@ -438,15 +439,16 @@
       U('道具を動かそう','Move the tool'),
       U(`断面図の${start}を右へドラッグします。`,`Drag the ${start} to the right in the side view.`),U('道具を合わせる','Position tool')];
     if(phase==='ready')return [
-      U('道具が錠前に届きました','The tool is in place'),arc,
-      saw?U('輪の変化を見る','Watch the ring'):U('途中まで見る','Show first change')];
+      saw?U('ガイドが入り、筒の縁が届きました','The guide is in place and the rim has reached the face'):
+        U('金色のガイドが奥で止まりました','The gold guide has stopped at the back'),arc,
+      saw?U('輪の変化を見る','Watch the ring'):U('刃の動きを見る','Watch the bit')];
     if(phase==='cut')return [
-      saw?U('輪ができる途中です','A ring is forming'):U(`${part}が削れています`,`Watch ${part}`),
+      saw?U('輪ができる途中です','A ring is forming'):U('ガイドは止まったまま、刃だけが進みます','The guide stays still as the bit advances'),
       arc,U('変化を確かめる','Pause and check')];
     if(phase==='pause')return [
       saw?U('輪ができました','The ring is complete'):U(`${part}に斜線が現れました`,`Hatching appears on ${part}`),
       saw?U('正面の輪が、断面では上下2か所に見えます。','The ring appears as two marks in the side view. ')+more:
-        U('斜線は削れた部分です。','Hatching marks missing metal. ')+more,
+        U('赤紫の三角が刃先、斜線が削れた部分です。','The triangle marks the tip. Hatching shows missing metal. ')+more,
       saw?U('内筒の分離を見る','See plug separate'):U('最後まで見る','Finish')];
     if(phase==='finish')return [
       saw?U('内筒が外れる途中です','The plug is sliding out'):U(`${part}の斜線が広がります`,`More of ${part} is hatched`),
@@ -505,10 +507,11 @@
     const pauseAt=tool.force===0?55:60;
     const end=start<40?40:(start<pauseAt || start===100)?60:100;
     if(reducedMotion.matches)return setTurn(end);
+    const duration=tool.force===2 && start>=40 ? Math.max(650,(end-start)*38) : 650;
     let first;
     function step(t) {
       if(first===undefined)first=t;
-      const u=Math.min(1,(t-first)/650);
+      const u=Math.min(1,(t-first)/duration);
       setTurn(start+(end-start)*(1-Math.cos(Math.PI*u))/2);
       turnFrame=u<1?requestAnimationFrame(step):0;
     }
@@ -743,7 +746,7 @@
         point:U('丸い穴と輪の違いは？','How does a hole differ from a ring?'),
         concept:U('ドリルは円の内側も削ります。正面から見た橙色の円は刃が通った範囲です。同じ穴を横から切って見ると、帯の形に見えます。','The drill removes material across the circle. The orange circle marks the path of the bit from the front. A lengthwise section of the same hole looks like a strip.'),
         note:U('③の斜線は、金属が削れた範囲です。バーが壊れた場合と、バーを受ける外筒の溝の壁が壊れた場合を、別々の例として比べます。','Hatching in step 3 marks missing metal. Compare two separate examples of damage, one to the bar and one to the groove wall in the housing.'),
-        feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
+        feature:U('金色の部品は鍵穴の形に合うガイドです。らせん状の溝がある刃は、ガイドとは別に動きます。','The gold guide matches the shape of the keyway. The spiral bit moves independently of the guide.'),
         caption:U('下のドリルを左右にドラッグします。左はバー、右は外筒の例です。中央に戻すと損傷前です。','Drag the drill left for damage to the bar or right for damage to the housing. Return to the center to reset.'),
         labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
         titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('バーの先が壊れています','The end of the bar is broken'),U('バーを受ける溝の壁が壊れています','The groove wall in the housing is broken')],

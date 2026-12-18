@@ -1541,21 +1541,32 @@
     shine(edge,`M0 -4H${length-2}`,'#ffefc3',1.4);
     shine(edge,`M${length-2} -4V4`,'#ffdb8b',1.2);
   }
-  function attachmentSide(svg,m,kind) {
+  function attachmentSide(svg,m,kind,guideEnd) {
     const g=el(svg,'g',{'data-part':'attachment-side',transform:'translate(20 363) scale(1.36)'});
     if(kind===0) return turningTool(g,m);
     if(kind===1) {
       metalPath(g,'M29 103H128V129H29L23 124V108Z',m.black);
       metalPath(g,'M107 76L124 64H163V168H124L107 156Z',m.black);
-      guideEdgeOn(g,kind,228,182,m);
+      const start=guideEnd===undefined?228:279;
+      guideEdgeOn(g,kind,start,(guideEnd??410)-start,m);
       metalPath(g,'M153 52H270V180H153L139 166V66Z',m.steel);
       for(let x=146;x<=160;x+=5)shine(g,`M${x} 62V170`,'#374c54',2);
       for(const y of [78,140])metalPath(g,`M188 ${y}h41a7 7 0 0 1 0 14h-41a7 7 0 0 1 0 -14Z`,m.hollow);
       for(let i=0;i<10;i++)metalPath(g,`M270 ${52+i*13}h14l-3 6l-11 5Z`,m.face);
     } else {
-      const bit=el(g,'g',{'data-part':'bit-side',transform:`translate(0 ${n(116+bitY*endToSide)}) scale(1 ${n(bitRadius*endToSide/9)})`});
-      metalPath(bit,'M18 -9H401L413 0L401 9H18Z',m.steel);
-      guideEdgeOn(g,kind,174,127,m);
+      let shaft=g;
+      if(guideEnd!==undefined){
+        // Keep the exterior opaque and let the hatching show through inside.
+        const id='cut-bit-'+(++titleSequence);
+        const mask=el(el(g,'defs'),'mask',{id,maskUnits:'userSpaceOnUse',x:-120,y:0,width:580,height:245});
+        el(mask,'rect',{x:-120,y:0,width:311,height:245,fill:'#fff'});
+        el(mask,'rect',{x:191,y:0,width:269,height:245,fill:'#fff',opacity:.22});
+        shaft=el(g,'g',{mask:'url(#'+id+')'});
+      }
+      const bit=el(shaft,'g',{'data-part':'bit-side',transform:`translate(0 ${n(116+bitY*endToSide)}) scale(1 ${n(bitRadius*endToSide/9)})`});
+      const rear=guideEnd===undefined?18:143, start=guideEnd===undefined?174:191;
+      metalPath(bit,`M${rear} -9H401L413 0L401 9H${rear}Z`,m.steel);
+      guideEdgeOn(g,kind,start,(guideEnd??301)-start,m);
       for(let i=0;i<7;i++){
         metalPath(bit,`M${203+27*i} -9q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
         shine(bit,`M${205+27*i} -9q12 4 17 17`,'#fff');
@@ -1816,34 +1827,47 @@
   // The side and front drawings share the same marks as the comparison.
   // The dot is a playback control, independent of the illustrated scale.
   const cuttingDrawings=new WeakMap();
+  // Coordinates in the section illustration. The guide, cup and collar
+  // move as one rigid assembly. The bit slides independently in the collar.
+  const sawView={face:380,axis:172,scale:.73,back:256};
+  const drillView={face:423,axis:172,scale:.63,back:256};
   function cuttingDrawing(side,front,kind,en) {
     const saw=kind===1;
     reset(side,640,354,en?'Side section and tool':'道具と錠前の断面図',' ');
     reset(front,380,354,en?'Front view of the changes':'正面から見た変化',' ');
     const sm=finishes(side),fm=finishes(front);
     if(!saw){sm.loss=lossHatch(side,.65);fm.loss=lossHatch(front,.55);}
-    const section=el(side,'g',{transform:'translate(380 172) scale(.73) translate('+(saw?-290:-150)+' -196.5)'});
+    const {face:entry,axis,scale,back}=saw?sawView:drillView;
+    const section=el(side,'g',{transform:`translate(${entry} ${axis}) scale(${scale}) translate(${saw?-290:-150} -196.5)`});
     sideLock(section,sm,kind,en,false,true);
+    const unit=saw ? .92 : .85, nose=saw?284:191;
+    const reach=scale*(saw?back*.8:back);
     const slide=el(side,'g',{'data-turn-drag':'slide'});
-    const body=attachmentSide(slide,sm,kind);
+    const body=attachmentSide(slide,sm,kind,nose+reach/unit);
+    const toolPose=`scale(${unit}) translate(${-nose} ${-116-guideCenterY(kind)*endToSide})`;
+    body.setAttribute('transform',toolPose);
     const bit=body.querySelector('[data-part="bit-side"]');
-    // In the moving section the bit has its own layer behind the collar.
-    // Only the exposed portion is drawn as the illustration advances.
-    if(bit){
-      const id='moving-bit-'+(++titleSequence);
-      const window=el(el(side,'defs'),'clipPath',{id});
-      el(window,'rect',{x:190,y:98,width:420,height:150});
-      const holder=el(body,'g',{'clip-path':'url(#'+id+')'});
-      holder.appendChild(bit);
-    }
-    const unit=saw ? .92 : .88;
-    const tip=saw?410:413;
-    body.setAttribute('transform',`scale(${unit}) translate(${-tip} ${-116-guideCenterY(kind)*endToSide})`);
-    el(slide,'rect',{x:-356,y:-88,width:365,height:176,fill:'transparent'});
+    // Leave the seated guide visible when the bit fades to show the damage.
+    const key=layer(side,'seated-guide');
+    side.insertBefore(key,slide);
+    key.setAttribute('pointer-events','none');
+    const bladeHolder=el(key,'g',{transform:toolPose});
+    bladeHolder.appendChild(body.querySelector('[data-part="guide-blade"]'));
+    const hit=el(slide,'rect',{x:saw?-248:-236,y:-88,width:reach+(saw?248:236),height:181,fill:'transparent'});
+    hit.setAttribute('data-part','guide-hit');
     const label={'font-size':25,'font-weight':700,'text-anchor':'middle'};
     const guide=el(side,'g',{});
     shine(guide,'M80 80H245M227 64L245 80L227 96','#b50e5d',7);
     text(guide,165,52,en?'Drag right':'右にドラッグ',label);
+    const seated=layer(side,'guide-label');
+    const leader=entry+reach-10;
+    text(seated,entry+22,40,saw?(en?'Guide':'ガイド'):(en?'Fixed guide':'ガイドは固定'),label);
+    const callout=`M${entry+106} 32H${leader}V${axis}`;
+    shine(seated,callout,'#ffffff',6);
+    shine(seated,callout,'#654617',2.4);
+    oval(seated,leader,axis,4,4,'#fff','#654617',2);
+    const pointer=layer(side,'bit-marker');
+    metalPath(pointer,'M0 0L-10 15H10Z','#ad165a','#fff',1.6);
     const caption=text(side,319,326,'',label);
     const face=el(front,'g',{transform:'translate(190 177)'});
     const lock=el(face,'g',{transform:`scale(${saw?1:.80}) translate(-235 -205)`});
@@ -1863,7 +1887,8 @@
     }
     const dial=motionDial(face);
     const effects=[prepareChanges(side,kind,false),prepareChanges(front,kind,true)];
-    const view={kind,front,slide,guide,caption,dial,effects,overlay,edge,bit,detail:part('bore-detail')};
+    const view={kind,front,slide,guide,caption,dial,effects,overlay,edge,bit,unit,nose,
+      key,reach,seated,pointer,detail:part('bore-detail')};
     cuttingDrawings.set(side,view);
     return view;
   }
@@ -1874,29 +1899,35 @@
     if(!v || v.kind!==kind || v.front!==front)v=cuttingDrawing(side,front,kind,en);
     const phase=saw?(cut===0?0:out>0?2:1):(cut===0?0:wall?2:1);
     const value=saw?(out>0?100*out:100*(cut-1)):(wall?100:-100)*cut;
-    // Keep the tool, the housing and the two views in one coordinate system
-    // while the guide approaches. Fade it out to reveal the cross-section.
-    const x=376+TURN_TRAVEL*insertion+(saw?8:0)*insertion;
+    const {face:entry,axis,scale}=saw?sawView:drillView;
+    const x=entry-(v.reach+16)*(1-insertion);
     const active=insertion===1;
-    const reveal=clamp((p-40)/10,0,1);
-    v.overlay.setAttribute('opacity',n(clamp((x-(saw?380:479))/8,0,1)*(1-.45*reveal)*(1-clamp((p-60)/10,0,1))));
+    const fade=saw?clamp((p-60)/10,0,1):clamp((p-92)/8,0,1);
+    const guideOpacity=saw?1-fade:1;
+    const pose=`translate(${n(x)} ${axis})`;
+    v.slide.setAttribute('transform',pose);
+    v.key.setAttribute('transform',pose);
+    v.key.setAttribute('opacity',n(guideOpacity));
+    v.seated.setAttribute('opacity',active?n(guideOpacity):0);
+    v.overlay.setAttribute('opacity',n(clamp((x+v.reach-entry)/8,0,1)*guideOpacity));
     v.edge.setAttribute('opacity',active ? n(.85*(1-Math.min(1,cut*2))):0);
+    v.pointer.setAttribute('opacity',!saw && active?n(1-fade):0);
     if(saw) {
       v.edge.setAttribute('transform',`rotate(${n(cut*360)})`);
     } else {
       const bore=bores[wall?1:0];
       v.edge.setAttribute('transform',`translate(${n(bore.cx*.8)} ${n(bore.cy*.8)}) rotate(${n(cut*360)})`);
-      // Clip the same illustration at its collar; the projected tip follows
-      // the leading edge of the hatched area, independently of the guide.
-      const tip=380+.73*(sectionBarShape.x+cut*sectionBarShape.width);
-      const y=172+.73*(bore.y+bore.height/2-196.5);
-      const tx=(tip-(376+TURN_TRAVEL))/.88;
-      const ty=(y-172)/.88+116+guideCenterY(kind)*endToSide;
+      // The point remains flush with the collar until the guide stops.
+      // Once the bit reaches the strip, its point follows the hatched edge.
+      const approach=clamp((p-40)/4,0,1);
+      const feed=scale*(sectionBarShape.x*approach+cut*sectionBarShape.width);
+      const y=scale*(bore.y+bore.height/2-196.5);
+      const tx=v.nose-413+feed/v.unit;
+      const ty=y/v.unit+116+guideCenterY(kind)*endToSide;
       v.bit.setAttribute('transform',`translate(${n(tx)} ${n(ty)}) scale(1 ${n(bitRadius*endToSide/9)})`);
+      v.pointer.setAttribute('transform',`translate(${n(x+feed)} ${n(axis+y+15)})`);
     }
-    v.slide.setAttribute('transform',`translate(${n(x)} 172)`);
-    const fade=saw?clamp((p-60)/10,0,1):clamp((p-75)/25,0,1);
-    v.slide.setAttribute('opacity',n((1-.52*clamp((p-40)/10,0,1))*(1-fade)));
+    v.slide.setAttribute('opacity',n((1-(saw ? .52 : 0)*clamp((p-40)/10,0,1))*(1-fade)));
     v.guide.setAttribute('opacity',p===0?1:0);
     const caption=saw?
       (out>0?(en?'Plug separation':'内筒の分離'):(en?'Retaining ring':'内筒を支える輪')):

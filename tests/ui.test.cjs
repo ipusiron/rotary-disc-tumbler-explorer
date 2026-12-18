@@ -2117,3 +2117,28 @@ for (const lang of ['ja','en']) {
     assert.equal(el('candidate-disc-0').dataset.example.depth,4);
   });
 }
+
+for(const lang of ['ja','en']){
+  test(lang+' · drill reaches the back before any loss appears and scrubs in both directions',()=>{
+    const page=boot(lang,{reduce:true});
+    for(const id of ['tab-tool','tool-kind-force','force-kind-2'])click(page,id);
+    const seek=value=>{
+      page.listeners.get('turn-progress:input')({target:{value:String(value)}});
+      return page.drawn.at(-1);
+    };
+    for(const wall of [false,true]){
+      if(wall)click(page,'drill-case-wall');
+      const stages=[[20,0],[40,0],[42,0],[44,0],[52,1/6],[60,1/3],[80,2/3],[100,1]];
+      for(const [p,loss] of [...stages,...stages.reverse()]){
+        const state=seek(p);
+        assert.equal(state.wall,wall);
+        assert.equal(state.kind,2);
+        assert.equal(state.cut,loss);
+        assert.equal(state.insertion,Math.min(1,p/40));
+        assert.equal(state.cursor,Math.max(0,p-40)*1.5);
+        if(p===40)assert.match(text(page,'turn-state'),lang==='ja'?/ガイドが奥で止まり/:/stopped at the back/);
+        if(p===52)assert.match(text(page,'turn-state'),lang==='ja'?/刃だけが進みます/:/bit advances/);
+      }
+    }
+  });
+}

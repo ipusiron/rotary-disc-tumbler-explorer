@@ -1965,3 +1965,55 @@ test('the two walls of a grouped cut rotate with the same left disc at every dep
     }
   });
 });
+
+for(const [label,kind,wall] of [['saw',1,false],['drill (bar)',2,false],['drill (wall)',2,true]]){
+  test(label+' keeps the seated guide in place and rewinds both views',()=>{
+    const side=new Node('svg'),front=new Node('svg');
+    const transform=node=>node.getAttribute('transform');
+    const x=pose=>parseFloat(pose.split('(')[1]);
+    const frame=p=>{
+      D.renderTurnDemo(side,front,{
+        kind,wall,progress:p,insertion:Math.min(1,p/40),cursor:Math.max(0,p-40)*1.5,
+        cut:kind===1?Math.min(1,Math.max(0,p-40)/20):Math.max(0,p<60?(p-44)/48:(p-40)/60),
+        out:kind===1?Math.max(0,p-70)/30:0
+      },'ja',String(p));
+      const slide=side.querySelector('[data-turn-drag="slide"]');
+      const guide=side.parts('seated-guide')[0];
+      const edge=guide.parts('guide-edge-on')[0];
+      assert.equal(side.parts('guide-edge-on').length,1);
+      assert.equal(slide.parts('guide-edge-on').length,0);
+      assert.equal(transform(guide),transform(slide));
+      const path=[edge.getAttribute('x'),edge.getAttribute('width')];
+      for(let node=edge;node!==side;node=node.parent)path.push(transform(node));
+      return {
+        path,slide:transform(slide),bit:kind===2?transform(slide.parts('bit-side')[0]):null,
+        sideOpacity:guide.getAttribute('opacity'),
+        frontOpacity:front.parts('guide-in-slot')[0].getAttribute('opacity')
+      };
+    };
+    const steps=[0,20,40,44,60,65,70,80,92,100];
+    const frames=new Map(steps.map(p=>[p,frame(p)]));
+    const seated=frames.get(40);
+    assert.ok(x(frames.get(0).slide)<x(frames.get(20).slide));
+    assert.ok(x(frames.get(20).slide)<x(seated.slide));
+    for(const [p,f] of frames){
+      if(p<=40)assert.equal(f.bit,seated.bit);
+      if(p<40)continue;
+      assert.deepEqual(f.path,seated.path,'guide at '+p);
+      assert.equal(f.slide,seated.slide);
+      assert.equal(f.frontOpacity,f.sideOpacity);
+      if(kind===2 || p<=60)assert.equal(f.frontOpacity,'1');
+      else if(p>=70)assert.equal(f.frontOpacity,'0');
+      else assert.ok(+f.frontOpacity>0 && +f.frontOpacity<1);
+    }
+    if(kind===2){
+      let previous=x(seated.bit);
+      for(const p of [44,60,80,92]){
+        const current=x(frames.get(p).bit);
+        assert.ok(current>previous,'bit advances at '+p);
+        previous=current;
+      }
+    }
+    for(const p of steps.reverse())assert.deepEqual(frame(p),frames.get(p),'rewind to '+p);
+  });
+}
