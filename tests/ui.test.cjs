@@ -138,7 +138,7 @@ for (const lang of ['ja', 'en']) {
     assert.ok(shared+shownControls(noViews)+stack<=10); // both views
     assert.ok(shared+shownControls(panel.slice(panel.indexOf('<div id="force-panel"')))<=10);
     const learn = markup.slice(markup.indexOf('<section id="panel-learn"'),markup.indexOf('<section id="panel-quiz"'));
-    assert.equal((learn.match(/class="card theory-card"/g)||[]).length,17);
+    assert.equal((learn.match(/class="card theory-card"/g)||[]).length,18);
     assert.ok(shownControls(learn) <= 10);
     const quiz = markup.slice(markup.indexOf('<section id="panel-quiz"'),markup.indexOf('</main>'));
     const active = quiz.replace(/<fieldset[^>]* hidden>[\s\S]*?<\/fieldset>/g,'');
@@ -711,3 +711,24 @@ for(const lang of ['ja','en']){
     assert.equal(text(page,'group-total'),'1,953,125');
   });
 }
+
+test('the two swing states compare the same key depth, with keyboard access in both languages', () => {
+  for (const lang of ['ja','en']) {
+    const page = boot(lang, { reduce:true });
+    click(page,'depth-4');
+    page.listeners.get('swing-in:keydown')({key:'ArrowRight',preventDefault(){}});
+    assert.equal(page.elements.get('swing-out').tabIndex,0);
+    assert.equal(page.elements.get('swing-in').tabIndex,-1);
+    assert.equal(discData(page).depth,4);
+    assert.equal(discData(page).swingL,3);
+    assert.equal(discData(page).swingR,-3);
+    assert.equal(text(page,'swing-back-L'), lang === 'ja' ? '背は右へ →' : 'Back moves right →');
+    assert.equal(text(page,'swing-back-R'), lang === 'ja' ? '← 背は左へ' : '← Back moves left');
+    assert.match(text(page,'swing-text-L'),lang === 'ja' ? /反時計回りに3°/ : /3° counterclockwise/);
+    click(page,'depth-0');
+    assert.equal(discData(page).swingL,15);
+    click(page,'swing-in');
+    assert.equal(discData(page).swingL,-15);
+    assert.equal(discData(page).swingR,15);
+  }
+});

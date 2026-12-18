@@ -5,8 +5,8 @@ slug: rotary-disc-tumbler-explorer
 title: "Rotary Disc Tumbler Explorer"
 subtitle_ja: "左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み"
 subtitle_en: "How a key swings the discs until the locking bar drops"
-description_ja: "ロータリーディスクタンブラー錠の仕組みを学ぶシミュレーターです。C字のディスクを立体で観察し、鍵や道具で9枚の切り欠きをそろえて、ロッキングバーが動く条件を確かめます。鍵違いの計算、17枚の解説カード、20問の確認問題もあります。"
-description_en: "Explore a rotary disc tumbler lock in 3D. Use a key or tools to line up nine discs and see what lets the locking bar move. Count distinct key patterns, read 17 illustrated lessons, and test your understanding with 20 questions."
+description_ja: "ロータリーディスクタンブラー錠の仕組みを学ぶシミュレーターです。C字のディスクを立体で観察し、鍵や道具で9枚の切り欠きをそろえて、ロッキングバーが動く条件を確かめます。鍵違いの計算、18枚の解説カード、20問の確認問題もあります。"
+description_en: "Explore a rotary disc tumbler lock in 3D. Use a key or tools to line up nine discs and see what lets the locking bar move. Count distinct key patterns, read 18 illustrated lessons, and test your understanding with 20 questions."
 category_ja:
   - 物理的セキュリティ
 category_en:
@@ -43,7 +43,7 @@ Rotary Disc Tumbler Explorerは、ロータリーディスクタンブラー錠�
 鍵を回し始めると、その下にある1本のロッキングバーが切り欠きに入り、内筒が回ります。
 
 どのディスクがバーを止めているか、図の中の鍵を動かして確かめてください。
-道具でディスクを1枚ずつ動かす実験や、鍵違いの計算もできます。17枚の座学カードと20問の確認問題で復習できます。
+道具でディスクを1枚ずつ動かす実験や、鍵違いの計算もできます。18枚の座学カードと20問の確認問題で復習できます。
 
 ## 🌐 デモページ
 
@@ -110,7 +110,7 @@ Rotary Disc Tumbler Explorerは、ロータリーディスクタンブラー錠�
 
 ### 座学
 
-- 「錠前の作り」「道具で開ける・壊す」「鍵違いと名前」「発展」の4つに分けた17枚のカード
+- 「錠前の作り」「道具で開ける・壊す」「鍵違いと名前」「発展」の4つに分けた18枚のカード
 - 部品の図、段差ごとの溝の有無、ほかの錠前との比較表、参考資料と関連ツールへのリンク
 
 ### 確認問題
@@ -126,7 +126,10 @@ Rotary Disc Tumbler Explorerは、ロータリーディスクタンブラー錠�
 「ディスクのしくみ」で、立体をドラッグしてC字の口と切り欠きを探してください。
 「切り欠き」を押すと、正面の図と立体に同じ部分が示されます。
 
-下の「鍵の縁の深さ」で0と4を選び、左と右のディスクを見比べます。
+「鍵を差す」と「鍵を抜く」を切り替え、C字の口と反対の側（背）に注目してください。
+鍵を差す側から見ると、鍵を抜いたときにタンブラーバネで左のディスクの背は右へ（反時計回り）、右のディスクの背は左へ（時計回り）戻ります。座学のカード03でも両方の動きを見比べられます。
+
+「鍵の縁の深さ」で0と4を選び、振れる角度を見比べます。
 深さ0は刻んでいない鍵の縁です。ディスクを押し戻す角度は、深さ0で15°、深さ4で3°です。
 
 ### 4枚のディスクで2本の鍵を試す
@@ -178,7 +181,7 @@ B溝では少し動かせる余裕（遊び）が出ます。さらに押すと�
 - ホールソーでは、内筒を留めていた部分が輪の形に削れる。内筒が外れた後も外筒は残る
 - ドリルでは、ロッキングバーを受ける外筒の溝が欠けた場合と、バーの先が欠けた場合を別々に表示する
 
-鍵穴が壊れたり、内筒が外れたりしても、ドアを留めるかんぬきが引っ込むとは限りません。防護板など、破壊を難しくする設計については座学のカード11で説明しています。
+鍵穴が壊れたり、内筒が外れたりしても、ドアを留めるかんぬきが引っ込むとは限りません。防護板など、破壊を難しくする設計については座学のカード12で説明しています。
 
 ### 鍵の形を数える
 
@@ -230,7 +233,7 @@ B溝では少し動かせる余裕（遊び）が出ます。さらに押すと�
 - 重複を除いて組み合わせを数える。左0と右0を同じ形と考えると1か所は10通りから9通りになる。2か所で100通りと81通りの差が生じる理由を説明する
 
 学校や勉強会で錠前の断面を示したり、参考図書の部品名を立体で復習したりできます。
-「座学」のカード16から関連ツールを開くと、鍵が動かす部品や内筒を止める部品を見比べられます。
+「座学」のカード17から関連ツールを開くと、鍵が動かす部品や内筒を止める部品を見比べられます。
 
 - [Day133 Pin Tumbler Explorer](https://ipusiron.github.io/pin-tumbler-explorer/)で、上下のピンの切れ目がそろう位置を確かめる
 - [Day134 Disc Detainer Explorer](https://ipusiron.github.io/disc-detainer-explorer/)で、円盤そのものが回るときのバーの動きを見る
@@ -263,7 +266,7 @@ IPUSIRON『ハッカーの学校 鍵開けの教科書』（データハウス�
 道具の図は、参考図書と[警察庁の特殊開錠用具の写真](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html)を参考に描きました。
 [特開2008-050804「シリンダ錠」](https://patents.google.com/patent/JP2008050804A/en)では、ロッキングバーの破壊を遅らせる構造を説明しています。図の欠け方は、部品の役割がわかるように簡略化した例です。
 
-座学のカード12では、防犯性能の表示について次の資料を参照しています。
+座学のカード13では、防犯性能の表示について次の資料を参照しています。
 
 - [警察庁「住まいる防犯110番」防犯性能の表示](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_b_1_main.html)
 - [警察庁「指定建物錠の防犯性能の表示」に関する通達（PDF）](https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf)

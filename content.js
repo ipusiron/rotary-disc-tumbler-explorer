@@ -44,7 +44,7 @@
           'Open with a key: put a key in, watch the discs swing, and turn the plug',
           'Open with tools: move one disc at a time or compare three forms of forced entry',
           'How many keys? Compare the number of keys when one or both edges can be cut',
-          'Learn: explore the parts, the tools and other types of locks in 17 cards',
+          'Learn: explore the parts, the tools and other types of locks in 18 cards',
           'Quiz: answer 20 questions and revisit the matching cards']],
       ['Words',
         ['Disc: a C-shaped plate in the plug. It swings about the pivot rod through the hole in its head. When nothing pushes it, the tumbler spring swings it to its far end',
@@ -85,7 +85,7 @@
           '鍵で開ける：鍵を入れ、ディスクが振れる様子を見て、内筒を回す',
           '道具で開ける：ディスクを1枚ずつ動かす。錠前を壊して開ける破錠の例も比べる',
           '鍵違いを数える：左右の縁を選べるときと片側だけのときで鍵の種類を比べる',
-          '座学：17枚のカードで部品の働きやほかの錠前との違いを確かめる',
+          '座学：18枚のカードで部品の働きやほかの錠前との違いを確かめる',
           '確認問題：20問を解き、関連するカードで復習する']],
       ['言葉',
         ['ディスク：内筒の中のC字の板。頭の穴を通る回転軸のまわりに振れる。押すものがないと、タンブラーバネで端まで振れる',
@@ -146,9 +146,15 @@
         ['ディスクの周りにある部品', ['部品', '位置と働き'], [
           ['仕切板', '隣り合うディスクの間を仕切る板'],
           ['バックアップピン', '鍵の下を通る棒'],
-          ['ロッキングバー', '内筒の下で回転を止める棒'],
+          ['ロッキングバー', '内筒の下を手前から奥まで延び、回転を止める棒'],
           ['コイルバネ', 'バーを外筒の溝へ押すバネ']
         ]], ''],
+      ['鍵を抜くと、|ディスクはどちらへ？', 'spring',
+        ['鍵を差す側から見た図です。C字の口と反対の側を「背」と呼びます。左のディスクは鍵の左の縁を、右のディスクは右の縁を読みます。',
+          '鍵を差すと、鍵の縁が背を外側へ押します。鍵を抜くと、内筒の壁を押しているタンブラーバネの働きで、背が鍵穴の中央へ戻ります。',
+          '頭の回転軸を中心に、左のディスクは反時計回りに振れて背が右へ、右のディスクは時計回りに振れて背が左へ動きます。'],
+        '鍵を抜いたときの動き。青い左のディスクの背は右へ、橙の右のディスクの背は左へ戻る。',
+        null, '点線は鍵を差したときの位置です。赤紫の針金がタンブラーバネです。バーを押すコイルバネとは別の部品です。'],
       ['1本のバーが|内筒を止める', 'bar',
         ['戸を開かないようにする横棒を閂（かんぬき）といいます。この錠前でその役目をするのがロッキングバーです。',
           'バーは内筒と外筒の境目に沿って、手前から奥まで延びています。下の部分が外筒の溝に入っている間は、内筒が回りません。',
@@ -247,9 +253,15 @@
         ['Parts around the discs', ['Part', 'Where to look'], [
           ['Spacer', 'A thin plate between neighboring discs'],
           ['Backup pin', 'A rod under the key'],
-          ['Locking bar', 'A bar under the plug that blocks rotation'],
+          ['Locking bar', 'A bar that runs from front to back under the plug and blocks rotation'],
           ['Coil springs', 'Springs that press the bar into the groove in the housing']
         ]], ''],
+      ['Which way does the spring move the disc?', 'spring',
+        ['Look in from the keyhole. The back of the C is opposite its opening. A left disc reads the left edge of the key. A right disc reads the right edge.',
+          'The key pushes the back outward. When you remove the key, the wire spring pressing against the plug wall swings the back toward the center of the keyway.',
+          'Each disc pivots at the top. The left disc swings counterclockwise, moving its back to the right. The right disc swings clockwise, moving its back to the left.'],
+        'When you remove the key, the back of the blue left disc moves right and the back of the orange right disc moves left.',
+        null, 'The dashed outline shows the position with the key in. The magenta wire is the tumbler spring. Separate coil springs push the locking bar.'],
       ['How one bar blocks the plug', 'bar',
         ['Think of a door held shut by a bar. The locking bar serves a similar purpose here.',
           'It lies along the shear line, from the front of the plug to the back. As long as its lower edge sits in the groove in the housing, the plug cannot turn.',
@@ -341,13 +353,13 @@
 
   const groups = {
     ja: [
-      ['錠前の作り', '鍵を入れたときと、回し始めたときに、どの部品が動くでしょうか。', 6],
+      ['錠前の作り', '鍵を入れたときと、回し始めたときに、どの部品が動くでしょうか。', 7],
       ['道具で開ける・壊す', '手応えの違いと、壊れにくくする工夫を見ていきます。', 6],
       ['鍵違いと名前', '鍵の形を数えてから、ほかの錠前と比べましょう。', 4],
       ['発展', '今度は、鍵の周りを円盤が回る仕組みです。', 1]
     ],
     en: [
-      ['Inside the lock', 'What moves when you insert a key? What moves when you start to turn it?', 6],
+      ['Inside the lock', 'What moves when you insert a key? What moves when you start to turn it?', 7],
       ['Tools and damage', 'Explore what you can feel and how a lock can resist damage.', 6],
       ['Key differs and names', 'Count the patterns, then compare the designs.', 4],
       ['Going further', 'See how round discs turn around a key.', 1]
@@ -391,13 +403,13 @@
     const en = language === 'en';
     const cardHTML = cards[language].map(function (card, i) {
       const number = pad(i + 1);
-      const tools = number === '01' ? [others[0]] : number === '16' ? others : number === '17' ? [others[1]] : [];
+      const tools = number === '01' ? [others[0]] : number === '17' ? others : number === '18' ? [others[1]] : [];
       return '<article class="card theory-card" id="theory-' + number + '" tabindex="-1">' +
         '<h3><span class="kicker">' + number + '</span> ' + breakable(card[0]) + '</h3>' +
         '<a class="quiz-back" id="theory-back-' + number + '" href="#panel-quiz" hidden></a>' +
         (card[1] ? '<svg class="theory-svg" data-example="' + escape(card[1]) + '" role="img" aria-label="' + escape(card[3]) + '"></svg>' : '') +
         card[2].flatMap(pieces).map(paragraph => '<p>' + escape(paragraph) + '</p>').join('') +
-        (card[4] ? table(card[4], number === '16') : '') +
+        (card[4] ? table(card[4], number === '17') : '') +
         (card[5] ? '<p class="small">' + escape(card[5]) + '</p>' : '') +
         (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1]) + '</li>').join('') + '</ul>' : '') +
         '</article>';
@@ -411,15 +423,15 @@
         '<p class="small">' + escape(group[1]) + '</p>' +
         '<div class="cards-grid">' + part + '</div></section>';
     }).join('');
-    return '<p class="guide">' + (en ? 'Explore the lock in 17 short lessons.' : '17枚のカードで錠前の仕組みを読み解きます。') +
+    return '<p class="guide">' + (en ? 'Explore the lock in 18 short lessons.' : '18枚のカードで錠前の仕組みを読み解きます。') +
       '<a class="quiz-jump" href="#panel-quiz">' + (en ? 'Take the 20-question quiz' : '確認問題20問へ') + '</a></p>' +
       '<select id="lesson-menu" aria-label="' + (en ? 'Jump to a section' : '目次から選ぶ') + '">' +
       '<option disabled selected>' + (en ? 'Jump to a section' : '目次から選ぶ') + '</option>' +
       groups[language].map((group,i)=>'<option value="' + (i+1) + '">' + escape(group[0]) + '</option>').join('') + '</select>' +
       groupHTML +
       '<section class="card" aria-labelledby="sources-title"><h2 id="sources-title">' + (en ? 'This model and its sources' : 'この模型と参考資料') + '</h2>' +
-      '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 06 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード06では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +
-      '<p class="small">' + (en ? 'Card 12 follows the ratings on the National Police Agency website. The draft notice is included for background. The sources below are in Japanese.' : 'カード12の表示は警察庁「住まいる防犯110番」で確認できます。告示の試案は、基準ができるまでの参考資料です。') + '</p>' +
+      '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 07 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード07では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +
+      '<p class="small">' + (en ? 'Card 13 follows the ratings on the National Police Agency website. The draft notice is included for background. The sources below are in Japanese.' : 'カード13の表示は警察庁「住まいる防犯110番」で確認できます。告示の試案は、基準ができるまでの参考資料です。') + '</p>' +
       '<div class="reference-links">' + sources.map(source => {
         const label = source[en ? 2 : 1];
         return source[0] ? external(source[0], label) : '<span class="reference-book">' + escape(label) + '</span>';
@@ -432,85 +444,85 @@
       ['ピンタンブラー錠で、|合う鍵を入れると|何が境目にそろいますか。', ['ピンの先端', '上下のピンの切れ目', 'バネの先端'], 1,
         '上下のピンの切れ目がシアラインにそろいます。境目をまたぐピンがなくなるので内筒が回ります。', 1, 'ピンは上下2本で1組です。どこで分かれるでしょうか。'],
       ['鍵を抜くと、|C字のディスクを|元の位置に戻すのは|どの部品ですか。', ['タンブラーバネ', '仕切板', 'バックアップピン'], 0,
-        '頭から伸びる針金がタンブラーバネです。鍵を抜くと、このバネでディスクが回転軸の周りを振れます。', 2, 'ディスクの頭にある細い針金に注目してください。'],
+        '頭から伸びる針金がタンブラーバネです。鍵を差す側から見ると、鍵を抜いたとき、左のディスクの背は右へ、右のディスクの背は左へ戻ります。', 3, 'ディスクの頭にある細い針金に注目してください。'],
       ['ロッキングバーは|どこにありますか。', ['鍵の上に|左右に延びている', 'ディスクの頭の穴を|貫いている', '内筒の下に|手前から奥まで|延びている'], 2,
-        'バーは内筒と外筒の境目に沿って、9枚のディスクの下を通ります。', 3, '回転軸の棒と、内筒が回るのを止める棒を見分けましょう。'],
+        'バーは内筒と外筒の境目に沿って、9枚のディスクの下を通ります。', 2, '回転軸の棒と、内筒が回るのを止める棒を見分けましょう。'],
       ['鍵Aでは|5番の切り欠きだけが|ずれています。|回そうとすると|どうなりますか。', ['8枚がそろっているので|回る', 'バーが5番だけを|押し戻して回る', 'バーが5番に当たり、|途中で止まる'], 2,
-        '1本のバーが9枚にまたがっています。5番の縁が邪魔をすると、バーが外筒の溝から抜け出せません。', 3, 'バーは1枚ごとに分かれているでしょうか。'],
+        '1本のバーが9枚にまたがっています。5番の縁が邪魔をすると、バーが外筒の溝から抜け出せません。', 4, 'バーは1枚ごとに分かれているでしょうか。'],
       ['段差3のディスクです。|鍵の縁が|どの深さなら|そろいますか。', ['深さ3', '深さ2', '深さ4'], 0,
-        'ディスクの段差と鍵の縁の深さが同じなら、切り欠きがバーの真上に来ます。', 4, '「鍵で開ける」の5番に合う鍵Bを思い出してください。'],
+        'ディスクの段差と鍵の縁の深さが同じなら、切り欠きがバーの真上に来ます。', 5, '「鍵で開ける」の5番に合う鍵Bを思い出してください。'],
       ['合う鍵を回し始めると、|バーを内筒の中心へ|押すのはどこですか。', ['鍵の先端', '外筒の溝の斜面', 'ディスクの回転軸'], 1,
-        'バーの先が斜面を滑り、9枚の切り欠きに入ります。鍵を奥まで入れた直後は、まだ外筒の溝にあります。', 6, '正面から見て、バーの先がどこに触れるか考えましょう。'],
+        'バーの先が斜面を滑り、9枚の切り欠きに入ります。鍵を奥まで入れた直後は、まだ外筒の溝にあります。', 7, '正面から見て、バーの先がどこに触れるか考えましょう。'],
       ['3番は右のディスクです。|この位置で鍵の左の縁だけを|削ると、3番は|どうなりますか。', ['位置は変わらない', 'さらに右へ振れる', '左へ振れる'], 0,
-        '3番が読むのは右の縁だけです。左の縁の深さを変えても3番は動きません。', 5, '1枚のディスクは左右両方の縁を読むでしょうか。'],
+        '3番が読むのは右の縁だけです。左の縁の深さを変えても3番は動きません。', 6, '1枚のディスクは左右両方の縁を読むでしょうか。'],
       ['ダミーの溝が「全部」で、|段差4のディスクに|ある溝はどれですか。', ['A溝とB溝', 'A溝とB溝とC溝', 'B溝とC溝'], 2,
-        '段差4にはA溝がありません。「全部」でも、ダミーの溝の数は段差によって違います。', 7, '溝の表でいちばん下の行を確認してください。'],
+        '段差4にはA溝がありません。「全部」でも、ダミーの溝の数は段差によって違います。', 8, '溝の表でいちばん下の行を確認してください。'],
       ['「全部」で|テンションをかけ、|段差4のディスクを|最初から2回押すと、|どの溝に来ますか。', ['B溝', 'C溝', 'A溝'], 1,
-        '段差4にはA溝がないので、1回目でB溝です。もう1回押すとC溝まで行き過ぎます。', 9, '1回目に来る溝を考えてから、次の1段をたどりましょう。'],
+        '段差4にはA溝がないので、1回目でB溝です。もう1回押すとC溝まで行き過ぎます。', 10, '1回目に来る溝を考えてから、次の1段をたどりましょう。'],
       ['「トラップ数枚」で、|9枚ともそろったように|感じます。バーが途中で|止まる原因は何ですか。', ['半切り欠きが|浅すぎる', '切り欠きが|広すぎる', '仕切板が|足りない'], 0,
-        '本物と同じ幅でも、半切り欠きではバーが半分までしか入りません。', 8, '見かけの幅が同じでも、バーがどこまで入るかに注目しましょう。'],
+        '本物と同じ幅でも、半切り欠きではバーが半分までしか入りません。', 9, '見かけの幅が同じでも、バーがどこまで入るかに注目しましょう。'],
       ['この模型で|3枚がB溝にそろったあと、|テンションを切ると|どうなりますか。', ['3枚だけB溝に残る', '9枚とも|最初の位置に戻る', '残り6枚もB溝にそろう'], 1,
-        'テンションをかけている間だけ、押した位置が保たれます。切ると最初からやり直せます。', 9, 'バーが傾いたあとも、位置を保つには力が必要です。'],
+        'テンションをかけている間だけ、押した位置が保たれます。切ると最初からやり直せます。', 10, 'バーが傾いたあとも、位置を保つには力が必要です。'],
       ['奥から手前へ|1枚につき1回、|音が鳴るとします。|9枚のうち、3回目は|何番ですか。', ['3番', '6番', '7番'], 2,
-        'いちばん奥が9番です。9番、8番、7番の順なので、3回目は7番です。', 10, '番号は入口から数えます。音はどちら側から数えていますか。'],
+        'いちばん奥が9番です。9番、8番、7番の順なので、3回目は7番です。', 11, '番号は入口から数えます。音はどちら側から数えていますか。'],
       ['超硬板に当たると|途中で止まることがあるのは|どの道具ですか。', ['ピック', 'テンションレンチ', 'ドリル'], 2,
-        '超硬板はとても硬いので、穴を開けようとするドリルが途中で止まることがあります。', 11, '金属に穴を開ける道具を選んでください。'],
+        '超硬板はとても硬いので、穴を開けようとするドリルが途中で止まることがあります。', 12, '金属に穴を開ける道具を選んでください。'],
       ['耐かぎ穴壊し性能の|「5分以上」は|何を表しますか。', ['決められた条件での|試験結果', 'どんな場合も|5分間は開かない保証', 'ピッキングの|試験結果'], 0,
-        '鍵穴を壊して開ける試験の結果です。耐ピッキング性能には別の表示があります。', 12, '表示の項目名と、時間を測った条件を確認しましょう。'],
+        '鍵穴を壊して開ける試験の結果です。耐ピッキング性能には別の表示があります。', 13, '表示の項目名と、時間を測った条件を確認しましょう。'],
       ['段差が0・1・2の3種類で|左右を選べるとき、|鍵は1か所で|何通りですか。', ['3通り', '5通り', '6通り'], 1,
-        '左の1と2、右の1と2で4通りです。刻まない0を1通りだけ足すと5通りです。', 13, '左の0と右の0で、鍵の形に違いはあるでしょうか。'],
+        '左の1と2、右の1と2で4通りです。刻まない0を1通りだけ足すと5通りです。', 14, '左の0と右の0で、鍵の形に違いはあるでしょうか。'],
       ['1か所が9通りです。|2か所をそれぞれ|自由に選べるなら、|何通りですか。', ['9通り', '18通り', '81通り'], 2,
-        '最初の1か所をどれに決めても、次の1か所には9通りあります。9×9＝81通りです。', 14, '1か所目を固定したとき、2か所目は何通りでしょうか。'],
+        '最初の1か所をどれに決めても、次の1か所には9通りあります。9×9＝81通りです。', 15, '1か所目を固定したとき、2か所目は何通りでしょうか。'],
       ['模型の9⁹通りと|製品の約1億5千万通りが|違います。|何が言えますか。', ['製品のディスクは|必ず8枚', '数え方が違い、|製品の計算方法は非公表', '製品は片側の縁だけを|使う'], 1,
-        '9⁹通りはこの模型の条件で求めた数です。公表された数だけでは、製品がどう数えたかはわかりません。', 14, '模型で決めた条件と、製品について公表された情報を区別しましょう。'],
+        '9⁹通りはこの模型の条件で求めた数です。公表された数だけでは、製品がどう数えたかはわかりません。', 15, '模型で決めた条件と、製品について公表された情報を区別しましょう。'],
       ['ディスクタンブラー錠で|上下に動く板の端が|外筒の溝に出ています。|何が内筒を止めますか。', ['板そのもの', 'C字のディスクの|回転軸', 'サイドバー'], 0,
-        '上下に動く板の端が外筒の溝に入ると、板そのものが内筒を止めます。', 16, '比べる表で、板が上下する錠前の欄を読んでください。'],
+        '上下に動く板の端が外筒の溝に入ると、板そのものが内筒を止めます。', 17, '比べる表で、板が上下する錠前の欄を読んでください。'],
       ['英語の資料に|disc tumblerとあります。|指す部品を見分けるには|何を確認しますか。', ['鍵の本数', '部品の形と動き', '外筒の色'], 1,
-        '上下する板と回る円盤の両方を指すことがあります。図でどちらの動きか確かめます。', 15, '同じ英語が別の部品を指すことがあります。'],
+        '上下する板と回る円盤の両方を指すことがあります。図でどちらの動きか確かめます。', 16, '同じ英語が別の部品を指すことがあります。'],
       ['C字のディスクが|振れる錠前と|円盤が回る錠前の|共通点は何ですか。', ['切り欠きがそろうと|1本の棒が入る', 'どちらも板が|上下する', 'どちらもピンの切れ目が|境目にそろう'], 0,
-        'ディスクの動きは違っても、切り欠きが一列にそろうと、内筒を止めていた棒がそこに入ります。', 17, '内筒を止めていた部品がどこに入るか考えましょう。']
+        'ディスクの動きは違っても、切り欠きが一列にそろうと、内筒を止めていた棒がそこに入ります。', 18, '内筒を止めていた部品がどこに入るか考えましょう。']
     ],
     en: [
       ['In a pin tumbler lock, what lines up with the shear line when the right key goes in?', ['The pin tips', 'The gaps between the upper and lower pins', 'The ends of the springs'], 1,
         'The gaps between the pins line up at the shear line. No pin crosses it, so the plug can turn.', 1, 'Think of each pair of pins. Where do they separate?'],
       ['What returns a C-shaped disc to its starting position when you remove the key?', ['The tumbler spring', 'The spacer', 'The backup pin'], 0,
-        'The wire at the top is the tumbler spring. It swings the disc back around the pivot rod.', 2, 'Look at the thin wire at the head of the disc.'],
+        'The wire at the top is the tumbler spring. Looking in from the keyhole, you see the back of the left disc return to the right and the back of the right disc return to the left.', 3, 'Look at the thin wire at the head of the disc.'],
       ['Where is the locking bar?', ['Across the top of the key', 'Through the heads of the discs', 'Under the plug, from front to back'], 2,
-        'The bar runs under all nine discs along the boundary between the plug and the housing.', 3, 'Distinguish the pivot rod from the bar that blocks the plug.'],
+        'The bar runs under all nine discs along the boundary between the plug and the housing.', 2, 'Distinguish the pivot rod from the bar that blocks the plug.'],
       ['Key A misses only disc 5. What happens when you try to turn it?', ['Eight discs are enough to turn', 'The bar pushes disc 5 into line', 'The bar hits disc 5 and stops'], 2,
-        'One bar spans all nine discs. The edge of disc 5 keeps the bar from clearing the groove in the housing.', 3, 'Does each disc have its own bar?'],
+        'One bar spans all nine discs. The edge of disc 5 keeps the bar from clearing the groove in the housing.', 4, 'Does each disc have its own bar?'],
       ['Which key depth lines up a step 3 disc?', ['Depth 3', 'Depth 2', 'Depth 4'], 0,
-        'When the key depth matches the step, the cut sits directly over the bar.', 4, 'Think of key B at disc 5 in “Open with a key.”'],
+        'When the key depth matches the step, the cut sits directly over the bar.', 5, 'Think of key B at disc 5 in “Open with a key.”'],
       ['As you start turning the right key, what pushes the bar toward the center of the plug?', ['The tip of the key', 'The slope in the housing groove', 'The pivot rod'], 1,
-        'The bar slides up the slope into the nine cuts. It was still in the housing groove just after the key went in.', 6, 'In the front view, what touches the tip of the bar?'],
+        'The bar slides up the slope into the nine cuts. It was still in the housing groove just after the key went in.', 7, 'In the front view, what touches the tip of the bar?'],
       ['Disc 3 is on the right. What if you make only the left edge of the key deeper at that position?', ['Disc 3 stays in place', 'Disc 3 swings farther right', 'Disc 3 swings left'], 0,
-        'Disc 3 reads only the right edge. Changing the left edge does not move it.', 5, 'Does one disc read both edges?'],
+        'Disc 3 reads only the right edge. Changing the left edge does not move it.', 6, 'Does one disc read both edges?'],
       ['With all dummy grooves enabled, which grooves does a step 4 disc have?', ['A and B', 'A, B and C', 'B and C'], 2,
-        'A step 4 disc has no A. The number of dummy grooves depends on the step.', 7, 'Check the last row of the groove table.'],
+        'A step 4 disc has no A. The number of dummy grooves depends on the step.', 8, 'Check the last row of the groove table.'],
       ['With all dummy grooves enabled and tension on, press a step 4 disc twice from rest. Which groove is over the bar?', ['B', 'C', 'A'], 1,
-        'Step 4 has no A, so one press takes it to B. The next press goes too far, to C.', 9, 'Find the groove you reach on the first press, then go one step farther.'],
+        'Step 4 has no A, so one press takes it to B. The next press goes too far, to C.', 10, 'Find the groove you reach on the first press, then go one step farther.'],
       ['With traps enabled, all nine discs feel aligned. What could stop the bar halfway?', ['A half cut is too shallow', 'A cut is too wide', 'A spacer is missing'], 0,
-        'A half cut looks as wide as a true cut, but it lets the bar in only halfway.', 8, 'Two openings look equally wide. How far can the bar enter each one?'],
+        'A half cut looks as wide as a true cut, but it lets the bar in only halfway.', 9, 'Two openings look equally wide. How far can the bar enter each one?'],
       ['Three discs are at B. What happens if you release tension in this model?', ['Only those three stay at B', 'All nine return to their starting positions', 'The other six line up at B'], 1,
-        'Tension holds the discs in place. Releasing it lets you start over.', 9, 'Even after the bar tilts, what holds the discs in place?'],
+        'Tension holds the discs in place. Releasing it lets you start over.', 10, 'Even after the bar tilts, what holds the discs in place?'],
       ['You hear one click per disc, starting at the back of a row of nine. Which disc makes the third click?', ['Disc 3', 'Disc 6', 'Disc 7'], 2,
-        'Disc 9 is farthest back. The order is 9, 8, 7, so the third click is disc 7.', 10, 'Disc numbers start at the entrance. Where do you start counting clicks?'],
+        'Disc 9 is farthest back. The order is 9, 8, 7, so the third click is disc 7.', 11, 'Disc numbers start at the entrance. Where do you start counting clicks?'],
       ['Which tool might a carbide plate stop?', ['A pick', 'A tension wrench', 'A drill'], 2,
-        'The plate is hard enough to stop a drill as it bores a hole.', 11, 'Which tool bores holes in metal?'],
+        'The plate is hard enough to stop a drill as it bores a hole.', 12, 'Which tool bores holes in metal?'],
       ['What does “5 minutes or more” mean on a keyway attack resistance label?', ['A result under set test conditions', 'A guarantee under all conditions', 'A picking test result'], 0,
-        'The test measures resistance to destructive attacks through the keyway. Picking has its own rating.', 12, 'Check the name of the rating and how the result was measured.'],
+        'The test measures resistance to destructive attacks through the keyway. Picking has its own rating.', 13, 'Check the name of the rating and how the result was measured.'],
       ['You have steps 0, 1 and 2 and can choose either edge. How many patterns are there at one position?', ['3', '5', '6'], 1,
-        'Steps 1 and 2 on the left and on the right make four patterns. Add the uncut edge once to get five.', 13, 'Does left 0 look different from right 0?'],
+        'Steps 1 and 2 on the left and on the right make four patterns. Add the uncut edge once to get five.', 14, 'Does left 0 look different from right 0?'],
       ['There are nine choices at each position. How many patterns can two independent positions make?', ['9', '18', '81'], 2,
-        'For each choice at the first position there are nine choices at the second, giving 9 × 9 = 81.', 14, 'Fix the first position. How many choices remain at the second?'],
+        'For each choice at the first position there are nine choices at the second, giving 9 × 9 = 81.', 15, 'Fix the first position. How many choices remain at the second?'],
       ['The model gives 9⁹ patterns. A published figure is about 150 million. What can we conclude?', ['The product must have eight discs', 'It uses a different, unpublished counting method', 'It uses only one edge'], 1,
-        'The model count depends on its rules. The published figure alone does not tell us how the product count was calculated.', 14, 'Separate the assumptions of the model from the available information about the product.'],
+        'The model count depends on its rules. The published figure alone does not tell us how the product count was calculated.', 15, 'Separate the assumptions of the model from the available information about the product.'],
       ['A flat wafer slides into a groove in the housing of a wafer tumbler lock. What blocks the plug?', ['The wafer itself', 'A pivot rod in a C-shaped disc', 'A sidebar'], 0,
-        'The end of the wafer extends into the housing groove and blocks the plug directly.', 16, 'Look for the lock with sliding wafers in the comparison.'],
+        'The end of the wafer extends into the housing groove and blocks the plug directly.', 17, 'Look for the lock with sliding wafers in the comparison.'],
       ['An English text says “disc tumbler.” What helps you identify the part?', ['The number of keys', 'The shape and motion of the part', 'The color of the housing'], 1,
-        'The term can refer to a sliding wafer or a rotating disc. Look at how the part moves in the diagram.', 15, 'The same term can refer to different parts.'],
+        'The term can refer to a sliding wafer or a rotating disc. Look at how the part moves in the diagram.', 16, 'The same term can refer to different parts.'],
       ['What do the swinging C-shaped discs and the rotating round discs have in common?', ['One bar enters the aligned cuts', 'Both slide up and down', 'Both line up gaps in pins'], 0,
-        'The discs move differently, but in both locks one bar enters the row of cuts and frees the plug.', 17, 'Where does the part that blocked the plug go?']
+        'The discs move differently, but in both locks one bar enters the row of cuts and frees the plug.', 18, 'Where does the part that blocked the plug go?']
     ]
   };
 

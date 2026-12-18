@@ -73,6 +73,7 @@
   function line(parent, x1, y1, x2, y2, extra) {
     return el(parent, 'line', Object.assign({ x1: n(x1), y1: n(y1), x2: n(x2), y2: n(y2), stroke: C.stroke, 'stroke-width': 2 }, extra));
   }
+  const polar = function (r, deg) { const a = deg * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
   function points(list) { return list.map(function (p) { return n(p[0]) + ',' + n(p[1]); }).join(' '); }
   function reset(svg, width, height, title, description, preserved) {
     // preserved: a node kept in place (and so keeping its listeners, pointer
@@ -537,7 +538,6 @@
     const FX = function (x) { return n(cx + x * s); };
     const FY = function (y) { return n(cy - y * s); };
     const at = function (p) { return [FX(p[0]), FY(p[1])]; };
-    const polar = function (r, deg) { const a = deg * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
     const sideName = disc.side === 'L' ? (en ? 'left' : '左') : (en ? 'right' : '右');
     reset(svg, 500, INSET.height,
       en ? 'Disc ' + (selected + 1) + ' seen from the front' : (selected + 1) + '番のディスクを正面から見た図',
@@ -1171,7 +1171,7 @@
     line(svg,25,71-unit*c.CUT_DEPTH,285,71-unit*c.CUT_DEPTH,{stroke:C.keyEdge,'stroke-width':2,'stroke-dasharray':'5 4'});
   }
 
-  const LEARNING_FIGURES = Object.freeze(['pins','parts','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
+  const LEARNING_FIGURES = Object.freeze(['pins','parts','spring','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
   function renderLearning(svg, kind, lang) {
     const c = core(), en = lang === 'en';
     reset(svg, 340, 168, svg.getAttribute('aria-label') || kind);
@@ -1214,6 +1214,26 @@
       label(60,112,'バネ','Spring');
       label(266,119,'切り欠き','Cut');
       line(g,219,122,143,149);
+    } else if (kind === 'spring') {
+      // Front view, after key removal. The dashed pose uses an uncut key.
+      for (const side of c.SIDES) {
+        const left = side === 'L', cx = left ? 85 : 255, cy = 72, k = 5.45;
+        const fill = left ? C.left : C.right, edge = left ? C.leftEdge : C.rightEdge;
+        const at = p => [cx + k*p[0], cy - k*p[1]];
+        const before = c.discPose(side, 0, 0), after = c.discPose(side, 0, c.REST);
+        el(g, 'polygon', {points:points(before.points.map(at)), fill:'none', stroke:C.muted, 'stroke-width':1.7, 'stroke-dasharray':'4 3', 'data-part':'spring-before'});
+        el(g, 'polygon', {points:points(after.points.map(at)), fill, stroke:edge, 'stroke-width':2, 'data-part':'spring-after'});
+        for (const h of after.holes) circle(...at(h.at), k*h.r, C.bg, edge);
+        circle(...at(after.pivot), k*c.DISC.rod, C.rod);
+        const spring = c.DISC.spring, mirror = a => left ? a : 180-a;
+        const wire = [at(after.holes[1].at)];
+        for (let i=0; i<=6; i++) wire.push(at(polar(spring.radius, mirror(spring.from + (spring.to-spring.from)*i/6))));
+        el(g,'polyline',{points:points(wire),fill:'none',stroke:'#c21d7d','stroke-width':3.4,'stroke-linejoin':'round','stroke-linecap':'round','data-part':'spring-wire'});
+        const sign = c.sign(side);
+        const tip = [[-46,-4],[-10,-4],[-10,-10],[5,0],[-10,10],[-10,4],[-46,4]];
+        el(g,'polygon',{points:points(tip.map(([x,y])=>[cx+sign*x,cy+y])),fill:'#c21d7d',stroke:'#fff','stroke-width':1.8,'stroke-linejoin':'round','data-part':'spring-return'});
+        label(cx,154,left ? '左の背は右へ' : '右の背は左へ',left ? 'Back moves right' : 'Back moves left');
+      }
     } else if (kind === 'steps') {
       for (const [x,step] of [[88,0],[263,4]]) {
         const pt = disc(x,65,step,6);

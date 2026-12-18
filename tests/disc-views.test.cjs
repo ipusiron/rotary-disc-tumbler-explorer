@@ -352,3 +352,23 @@ test('the plate: the walls of a hole face into it, and a cap with holes is one e
   assert.equal(solid.caps[0].holes.length, 2);
   assert.equal(solid.caps[0].holes[0].length, 16);
 });
+
+test('removing the key reverses each arc about its pivot and brings the back inward at every depth', () => {
+  for (const side of C.SIDES) for (let depth = 0; depth <= C.MAX_DEPTH; depth++) {
+    const svg = draw('renderSwing', { side, depth, withdrawn:true, lang:'en' });
+    assert.equal(Number(svg.getAttribute('data-angle')), -C.swingAngle(side,depth));
+    assert.equal(Number(svg.parts('swing-disc')[0].getAttribute('data-pose')), C.poseAngle(side,C.REST));
+    for (const part of ['swing-key','swing-contact','swing-rest']) assert.equal(svg.parts(part).length,0);
+    for (const part of ['swing-wire','swing-inserted','swing-return']) assert.equal(svg.parts(part).length,1);
+    const xs = svg.parts('swing-return')[0].getAttribute('points').split(' ').map(p=>Number(p.split(',')[0]));
+    assert.equal(Math.sign(xs[3]-xs[0]), side === 'L' ? 1 : -1);
+    const arcStart = s => s.parts('swing-arc')[0].getAttribute('points').split(' ')[0];
+    const arcEnd = s => s.parts('swing-head')[0].getAttribute('points').split(' ')[0];
+    const keyed = draw('renderSwing',{side,depth,lang:'en'});
+    const push = keyed.parts('swing-push')[0].getAttribute('points').split(' ').map(p=>Number(p.split(',')[0]));
+    assert.equal(Math.sign(push[3]-push[0]), -Math.sign(xs[3]-xs[0]));
+    assert.equal(arcStart(svg),arcEnd(keyed));
+    assert.equal(arcEnd(svg),arcStart(keyed));
+    assert.equal(svg.parts('swing-inserted')[0].getAttribute('d'),keyed.parts('swing-disc')[0].getAttribute('d'));
+  }
+});

@@ -173,6 +173,10 @@ html{scrollbar-gutter:stable}
 .part-button[aria-pressed=true] .part-note{color:#fff}
 .depth-row{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .6rem}
 .depth-row .view-switch button{min-width:40px;padding:0 .6rem;font-size:.9375rem}
+.swing-switch.view-switch{justify-self:center;height:44px;border-radius:24px}
+.swing-switch.view-switch button{min-width:6.25rem;font-size:.9375rem;border-radius:20px}
+.swing-switch.view-switch button::after{inset:-3px 0}
+.swing-back{color:var(--accent);font-size:.9375rem;overflow-wrap:anywhere}
 .swing-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;justify-self:center;width:min(100%,560px)}
 .swing-one{margin:0;display:grid;gap:.3rem;min-width:0;align-content:start}
 :lang(ja) .swing-text{white-space:nowrap}
@@ -381,14 +385,14 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .theory-card .card-table{font-size:.875rem}
 .card-table th[scope=rowgroup]{background:var(--soft)}
 .card-table tbody th[scope=row]{width:33%}
-#theory-07 .card-table th[scope=row]{width:auto}
+#theory-08 .card-table th[scope=row]{width:auto}
 .other-tools{padding:0;list-style:none}
 .other-tools a{border:1px solid var(--border);border-radius:.5rem;padding:.3rem .6rem;text-decoration:none;font-size:.9rem}
 .other-tools a:hover{background:var(--soft)}
 .reference-links{display:grid;gap:.2rem;font-size:.9rem}
 .reference-links a{display:block;align-content:center}
-@media(min-width:700px){#theory-16,#theory-17{grid-column:1 / -1}#theory-16 .other-tools{display:flex;flex-wrap:wrap;gap:.5rem}#theory-17{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#theory-17 h3,#theory-17 .quiz-back{grid-column:1/-1}#theory-17 svg{grid-row:span 5}}
-@media(min-width:1050px){#theory-13,#theory-14,#theory-15{align-self:stretch}#theory-16 .card-table{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}#theory-16 .card-table caption{grid-column:1/-1}#theory-16 tbody{display:table;width:100%;border-collapse:collapse}}
+@media(min-width:700px){#theory-07,#theory-17,#theory-18{grid-column:1 / -1}#theory-17 .other-tools{display:flex;flex-wrap:wrap;gap:.5rem}#theory-07,#theory-18{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#theory-07 h3,#theory-07 .quiz-back,#theory-18 h3,#theory-18 .quiz-back{grid-column:1/-1}#theory-07 svg,#theory-18 svg{grid-row:span 5}}
+@media(min-width:1050px){#theory-14,#theory-15,#theory-16{align-self:stretch}#theory-17 .card-table{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}#theory-17 .card-table caption{grid-column:1/-1}#theory-17 tbody{display:table;width:100%;border-collapse:collapse}}
 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .quiz{display:grid;gap:1rem}

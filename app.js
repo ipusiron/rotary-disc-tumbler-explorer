@@ -21,7 +21,7 @@
     ['mouth','C字の口','Mouth of the C','鍵が通る所','Where the key passes'],
     ['push','鍵が押す面','Face the key pushes','背の内側。左か右の片側だけ','Inside the back; on one side only, left or right'],
     ['head','頭と回転軸の穴','Head and pivot hole','この穴を通る棒のまわりに振れる','The disc swings about the rod through this hole'],
-    ['spring','タンブラーバネ','Tumbler spring','頭から出て内筒の壁を押す針金。鍵がないとき端まで振る','A wire from the head that presses on the wall of the plug; with no key it swings the disc to its far end'],
+    ['spring','タンブラーバネ','Tumbler spring','内筒の壁を押す針金。鍵を抜くと、この板の背は右へ戻る','A wire that presses against the plug wall. It swings the back of this disc to the right when the key comes out.'],
     ['relief','バックアップピンの逃げ','Relief for the backup pin','下の腕の内側のえぐれ。ピンを避ける','The scoop inside the lower arm that clears the pin']
   ];
   const NUMBERS = ['❶','❷','❸','❹','❺','❻'];
@@ -49,7 +49,7 @@
     // The tab "How a disc works": how the solid disc and the four discs are
     // turned, the part whose name is pressed, the depth of the edge, and the
     // key through the four discs. Not saved.
-    disc: { q: [...DV.PRESETS.oblique], part: null, depth: 2, stackKey: 'fit', stackAngle: 0, stackQ: [...DV.STACK_START] },
+    disc: { q: [...DV.PRESETS.oblique], part: null, depth: 2, withdrawn: false, stackKey: 'fit', stackAngle: 0, stackQ: [...DV.STACK_START] },
     // No key is chosen at first: the three keys are there to try. Disc 5
     // (where keys A and C differ from B) is shown from the front at first.
     key: copy(presets.B), preset: null, insertion: 0, angle: 0, selected: 4,
@@ -828,12 +828,16 @@
           <p class="small">${U('図は左のディスクです。右のディスクは左右が逆で、口が左、鍵が押す面が右にあります。','The drawing shows a left disc. A right disc is its mirror image: its mouth opens to the left and the face the key pushes is on the right.')}</p>
         </div>
         <div class="card disc-card">
-          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">3</span>${U('左と右、<wbr>鍵の深さで<wbr>振れ方が<wbr>変わる','Left and right: the depth of the key sets the swing')}</h2>
-          <p class="guide">${U('鍵の縁が深く削られているほど、ディスクは静止位置の近くにとどまります。刻んでいない縁は15°、いちばん深い縁は3°押し戻します。左のディスクと右のディスクは逆に振れます。深さを選んでください。','The deeper the edge of the key is cut, the nearer its far end the disc stays. An uncut edge pushes it back 15°, the deepest cut 3°. A left disc and a right disc swing opposite ways. Choose a depth.')}</p>
+          <h2 class="disc-head"><span class="disc-step" aria-hidden="true">3</span>${U('左と右、<wbr>鍵の深さで<wbr>振れ方が<wbr>変わる','Left and right: how key depth affects the swing')}</h2>
+          <p class="guide">${U('鍵を差す側から見ます。C字の口と反対の側が「背」です。鍵を抜くと、タンブラーバネの働きで、左のディスクの背は右へ、右のディスクの背は左へ戻ります。どちらも頭の回転軸を中心に振れます。','Look in from the keyhole. The back of the C is opposite its opening. When you remove the key, the spring swings the back of the left disc to the right and the back of the right disc to the left. Each disc pivots at the top.')}</p>
+          <div class="swing-switch view-switch" role="radiogroup" aria-label="${U('比べる動き','Compare movements')}">
+            <button type="button" role="radio" id="swing-in" aria-checked="true">${U('鍵を差す','Insert key')}</button>
+            <button type="button" role="radio" id="swing-out" aria-checked="false" tabindex="-1">${U('鍵を抜く','Remove key')}</button>
+          </div>
           <div class="depth-row"><span id="depth-name" class="bar-name">${U('鍵の縁の深さ','Depth of the edge')}</span><div class="view-switch" role="radiogroup" aria-labelledby="depth-name">${[0,1,2,3,4].map(d=>`<button type="button" role="radio" id="depth-${d}" aria-checked="false" tabindex="-1">${d}</button>`).join('')}</div></div>
-          <div class="swing-pair">${['L','R'].map(side=>`<figure class="swing-one"><div class="figure">${svg('swing-'+side)}</div><figcaption><span class="swing-name ${side==='L'?'left':'right'}">${side==='L'?U('左のディスク（青）','Left disc (blue)'):U('右のディスク（橙）','Right disc (orange)')}</span><strong id="swing-text-${side}" class="swing-text"></strong></figcaption></figure>`).join('')}</div>
-          <p class="small">${U('点線の輪郭：鍵がないときの静止位置。矢印：切り欠きが動いた方向と量。','Dashed outline: where the disc rests with no key. Arrow: which way and how far the cut has moved.')}</p>
-          <p class="note">${U('深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。だから段0には左右の区別がありません。','Even at depth 0 the disc swings 15°. Depth 0 is an uncut edge, so a left disc and a right disc are pushed back to the same place. That is why step 0 is the same for a left and a right disc.')}</p>
+          <div class="swing-pair">${['L','R'].map(side=>`<figure class="swing-one"><div class="figure">${svg('swing-'+side)}</div><figcaption><span class="swing-name ${side==='L'?'left':'right'}">${side==='L'?U('左のディスク（青）','Left disc (blue)'):U('右のディスク（橙）','Right disc (orange)')}</span><strong class="swing-back" id="swing-back-${side}"></strong><strong id="swing-text-${side}" class="swing-text"></strong></figcaption></figure>`).join('')}</div>
+          <p class="small" id="swing-guide" aria-live="polite"></p>
+          <p class="note">${U('深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。だから段0には左右の区別がありません。深さが1増えるごとに振れは3°ずつ小さくなり、深さ4では3°です。','Each step deeper reduces the swing by 3°, from 15° at depth 0 to 3° at depth 4. Depth 0 is an uncut edge, so a left disc and a right disc are pushed back to the same place. That is why step 0 is the same for a left and a right disc.')}</p>
         </div>
         <div class="card disc-card">
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('4枚のディスクで<wbr>2本の鍵を試す','Try two keys with four discs')}</h2>
@@ -1171,8 +1175,8 @@
   // "Left: 9° clockwise": the swing from the far end (no key) to under an
   // edge of this depth. The angles of the core are counterclockwise, so a
   // negative one is clockwise on the screen.
-  function swingText(side, depth) {
-    const angle = C.swingAngle(side, depth), name = side === 'L' ? U('左', 'Left') : U('右', 'Right');
+  function swingText(side, angle) {
+    const name = side === 'L' ? U('左', 'Left') : U('右', 'Right');
     if (angle === 0) return U(`${name}：0°`, `${name}: 0°`);
     return U(`${name}：${angle < 0 ? '時計回り' : '反時計回り'}に${Math.abs(angle)}°`, `${name}: ${Math.abs(angle)}° ${angle < 0 ? 'clockwise' : 'counterclockwise'}`);
   }
@@ -1240,17 +1244,33 @@
     const d = state.disc;
     drawSolid('q'); drawSolid('stackQ');
     DV.renderParts($('disc-parts'), { highlight: d.part, lang: state.lang });
-    for (const side of ['L', 'R']) { DV.renderSwing($('swing-' + side), { side, depth: d.depth, lang: state.lang }); setText('swing-text-' + side, swingText(side, d.depth)); }
+    for (const id of ['swing-in', 'swing-out']) {
+      const active = (id === 'swing-out') === d.withdrawn;
+      $(id).setAttribute('aria-checked', String(active));
+      $(id).tabIndex = active ? 0 : -1;
+    }
+    const angles = {};
+    for (const side of C.SIDES) {
+      const angle = C.swingAngle(side, d.depth) * (d.withdrawn ? -1 : 1);
+      angles[side] = angle;
+      DV.renderSwing($('swing-' + side), { side, depth: d.depth, withdrawn: d.withdrawn, lang: state.lang });
+      setText('swing-back-' + side, angle > 0 ? U('背は右へ →', 'Back moves right →') : U('← 背は左へ', '← Back moves left'));
+      setText('swing-text-' + side, swingText(side, angle));
+    }
+    setText('swing-guide', d.withdrawn
+      ? U('点線は鍵を差していたときの位置です。バネで背が矢印の方向に戻ります。鍵の深さで出発点は変わりますが、戻る位置は同じです。','The dashed outline shows the starting position with the key in. The arrows show the spring return. The depth changes the starting position, but the disc always returns to the same place.')
+      : U('点線は鍵がないときの位置です。鍵の縁が背を外側へ押します。深さ0で「鍵を抜く」に切り替えると、戻る動きがよくわかります。','The dashed outline shows the position without the key. The edge pushes the back outward. Try depth 0 and select “Remove key” to see the largest return.'));
     PART_NAMES.forEach(([id]) => $('part-' + id).setAttribute('aria-pressed', String(d.part === id)));
     for (let depth = 0; depth <= C.MAX_DEPTH; depth += 1) { $('depth-' + depth).setAttribute('aria-checked', String(d.depth === depth)); $('depth-' + depth).tabIndex = d.depth === depth ? 0 : -1; }
     STACK_KEYS.forEach(([id]) => { $('stack-' + id).setAttribute('aria-checked', String(d.stackKey === id)); $('stack-' + id).tabIndex = d.stackKey === id ? 0 : -1; });
     updateStackControls();
-    Object.assign($('panel-disc').dataset, { part: d.part || '', depth: d.depth, stackKey: d.stackKey, swingL: C.swingAngle('L', d.depth), swingR: C.swingAngle('R', d.depth) });
+    Object.assign($('panel-disc').dataset, { part: d.part || '', depth: d.depth, stackKey: d.stackKey, withdrawn: d.withdrawn, swingL: angles.L, swingR: angles.R });
   }
   function bindDiscTab() {
     DISC_VIEWS.forEach(([id]) => on('disc-view-' + id, 'click', () => tweenTo('q', DV.PRESETS[id])));
     on('disc-view-reset', 'click', () => tweenTo('q', DV.PRESETS.oblique));
     PART_NAMES.forEach(([id]) => on('part-' + id, 'click', () => { state.disc.part = state.disc.part === id ? null : id; renderDiscTab(); }));
+    radioKeys(['swing-in', 'swing-out'], id => { state.disc.withdrawn = id === 'swing-out'; renderDiscTab(); });
     radioKeys([0, 1, 2, 3, 4].map(depth => 'depth-' + depth), id => { state.disc.depth = Number(id.slice(6)); renderDiscTab(); });
     radioKeys(STACK_KEYS.map(([id]) => 'stack-' + id), id => {
       const key = id.slice(6);

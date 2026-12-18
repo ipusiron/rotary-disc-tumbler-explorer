@@ -12,15 +12,15 @@ const pad = n => String(n).padStart(2, '0');
 const textOf = html => html.replace(/<wbr>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&');
 const cardsOf = html => [...html.matchAll(/<article class="card theory-card" id="theory-(\d\d)"[\s\S]*?<\/article>/g)];
 
-const figures = ['pins', 'parts', 'bar', 'steps', 'sides', 'cam', '', '', 'grooves', 'clicks', '', '', 'edges', '', '', '', 'detainer'];
+const figures = ['pins', 'parts', 'spring', 'bar', 'steps', 'sides', 'cam', '', '', 'grooves', 'clicks', '', '', 'edges', '', '', '', 'detainer'];
 for (const lang of ['ja', 'en']) {
   const html = T.learning(lang);
   const cards = cardsOf(html);
-  test('Learn has the same seventeen illustrated lessons in four sections: ' + lang, () => {
-    assert.equal(T.cardCount, 17);
+  test('Learn has the same eighteen illustrated lessons in four sections: ' + lang, () => {
+    assert.equal(T.cardCount, 18);
     assert.equal(cards.length, T.cardCount);
     const groups = [...html.matchAll(/<section class="theory-group" aria-labelledby="theory-group-\d"[\s\S]*?<\/section>/g)];
-    assert.deepEqual(groups.map(group => cardsOf(group[0]).length), [6, 6, 4, 1]);
+    assert.deepEqual(groups.map(group => cardsOf(group[0]).length), [7, 6, 4, 1]);
     cards.forEach(([body, number], i) => {
       assert.equal(number, pad(i + 1));
       assert.match(body, new RegExp('id="theory-back-' + number + '" href="#panel-quiz" hidden'));
@@ -32,7 +32,7 @@ for (const lang of ['ja', 'en']) {
         assert.match(body, /<th scope="row">/);
       }
     });
-    const comparison = cards[15][0];
+    const comparison = cards[16][0];
     assert.equal((comparison.match(/scope="rowgroup"/g) || []).length, 4);
     assert.equal((comparison.match(/scope="row"/g) || []).length, 16);
   });
@@ -45,9 +45,9 @@ for (const lang of ['ja', 'en']) {
       assert.match(attrs, /target="_blank" rel="noopener noreferrer"/);
     }
     assert.match(cards[0][0], /pin-tumbler-explorer\//);
-    assert.match(cards[16][0], /disc-detainer-explorer\//);
+    assert.match(cards[17][0], /disc-detainer-explorer\//);
     for (const id of ['pin-tumbler', 'disc-detainer', 'wafer-tumbler', 'master-keying']) {
-      assert.ok(cards[15][0].includes('https://ipusiron.github.io/' + id + '-explorer/'));
+      assert.ok(cards[16][0].includes('https://ipusiron.github.io/' + id + '-explorer/'));
     }
     for (const part of ['JP6282399B2/ja', 'b_b_1_main.html', 'tokkaihoubouhanseinouhyouji.pdf', 'pckokuji.pdf']) assert.ok(html.includes(part));
     assert.match(html, /IPUSIRON/);
@@ -56,7 +56,7 @@ for (const lang of ['ja', 'en']) {
 
   test('Learn reflects the groove pattern and the model counts: ' + lang, () => {
     const C = require('../core.js');
-    const rows = [...cards[6][0].matchAll(/<tr><th scope="row">[^<]+<\/th>(.*?)<\/tr>/g)];
+    const rows = [...cards[7][0].matchAll(/<tr><th scope="row">[^<]+<\/th>(.*?)<\/tr>/g)];
     assert.equal(rows.length, 3);
     for (const step of [0, 1, 2, 3, 4]) {
       const row = rows[step < 2 ? 0 : step < 4 ? 1 : 2];
@@ -64,9 +64,9 @@ for (const lang of ['ja', 'en']) {
       const values = C.grooves(step);
       assert.deepEqual(cells, ['A', 'B', 'C'].map(key => values[key] ? (lang === 'en' ? 'Yes' : 'あり') : (lang === 'en' ? 'No' : 'なし')));
     }
-    for (const k of [5, 9]) assert.ok(cards[13][0].includes((k ** C.COUNT).toLocaleString('en-US')));
-    assert.match(cards[13][0], lang === 'en' ? /about 150 million/ : /約1億5千万通り/);
-    assert.match(cards[13][0], lang === 'en' ? /unpublished/ : /公表されていません/);
+    for (const k of [5, 9]) assert.ok(cards[14][0].includes((k ** C.COUNT).toLocaleString('en-US')));
+    assert.match(cards[14][0], lang === 'en' ? /about 150 million/ : /約1億5千万通り/);
+    assert.match(cards[14][0], lang === 'en' ? /unpublished/ : /公表されていません/);
   });
 }
 
@@ -79,4 +79,16 @@ test('Learn explains the test ratings, ordinary terms and limits of the model', 
   assert.match(en, /three discs line up at B/);
   assert.doesNotMatch(en, /[ぁ-んァ-ヶ一-龠]|colour|centre|behaviour|organis|recognis|metre\b|grey\b/i);
   assert.doesNotMatch(ja, /[ぁ-んァ-ヶー一-龠々（）、。] [A-Za-z0-9]|[A-Za-z0-9] [ぁ-んァ-ヶー一-龠々（）、。]/);
+});
+
+test('the spring question reviews the return of both discs on card 03, and the bar location is on 02', () => {
+  for (const lang of ['ja','en']) {
+    const cards = cardsOf(T.learning(lang)), quiz = T.quiz(lang);
+    assert.equal(quiz[1].card, '03');
+    assert.equal(quiz[2].card, '02');
+    assert.match(cards[1][0], lang === 'ja' ? /内筒の下を手前から奥/ : /front to back under the plug/);
+    assert.match(cards[2][0], lang === 'ja'
+      ? /左のディスクは反時計回りに振れて背が右へ、右のディスクは時計回りに振れて背が左へ/
+      : /left disc swings counterclockwise.*to the right.*right disc swings clockwise.*to the left/);
+  }
 });

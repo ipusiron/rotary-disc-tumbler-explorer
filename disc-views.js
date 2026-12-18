@@ -547,42 +547,55 @@
     });
   }
 
-  // ---- 3. A disc of step 0 swung from its far end by the edge of the key.
+  // ---- 3. A step 0 disc, pushed by the key or returned by its spring.
   function renderSwing(svg, state) {
     const c = core(), en = state.lang === 'en', side = state.side === 'R' ? 'R' : 'L';
     const depth = Number.isInteger(state.depth) && state.depth >= 0 && state.depth <= c.MAX_DEPTH ? state.depth : 0;
-    const angle = c.swingAngle(side, depth);
+    const withdrawn = Boolean(state.withdrawn);
+    const angle = c.swingAngle(side, depth) * (withdrawn ? -1 : 1);
     const name = side === 'L' ? (en ? 'Left disc' : '左のディスク') : (en ? 'Right disc' : '右のディスク');
-    reset(svg, 300, 300, en ? name + ', edge of the key cut to depth ' + depth : name + '（鍵の縁の深さ' + depth + '）',
-      en ? 'The dashed outline is the disc at its far end, with no key. The arrow shows how far the edge of the key has pushed it back.' : '点線の輪郭は、鍵がないときの静止位置のディスクです。矢印は、鍵の縁が押し戻した量です。');
+    const action = withdrawn ? (en ? 'spring return' : 'バネで戻る') : (en ? 'key insertion' : '鍵が押す');
+    const direction = angle > 0 ? (en ? 'right' : '右') : (en ? 'left' : '左');
+    reset(svg, 300, 300, en ? name + ', ' + action + ', depth ' + depth : name + '（' + action + '、深さ' + depth + '）',
+      en ? 'From the dashed outline, the back swings ' + direction + ' around the pivot at the top.' : '点線の位置から、頭の回転軸を中心に背が' + direction + 'へ振れます。');
+    svg.setAttribute('data-withdrawn', String(withdrawn));
     svg.setAttribute('data-side', side);
     svg.setAttribute('data-depth', depth);
     svg.setAttribute('data-angle', angle);
     const cx = 150, cy = 158, s = 10;
     const P = p => [cx + p[0] * s, cy - p[1] * s];
-    const pivot = c.pivotOf(side), rest = c.discPose(side, 0, c.REST), now = c.discPose(side, 0, depth);
-    el(svg, 'path', { d: discPath(rest, P), 'fill-rule': 'evenodd', fill: 'none', stroke: COLOR.ghost, 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'data-part': 'swing-rest' });
+    const pivot = c.pivotOf(side), start = withdrawn ? depth : c.REST;
+    const before = c.discPose(side, 0, start), now = c.discPose(side, 0, withdrawn ? c.REST : depth);
+    el(svg, 'path', { d: discPath(before, P), 'fill-rule': 'evenodd', fill: 'none', stroke: COLOR.ghost, 'stroke-width': 1.6, 'stroke-dasharray': '5 4', 'data-part': withdrawn ? 'swing-inserted' : 'swing-rest' });
     // The key cut across, with the edge this disc reads at its depth.
     const edge = c.keyEdgeX(side, depth), xl = side === 'L' ? edge : -KEY.half, xr = side === 'L' ? KEY.half : edge;
-    el(svg, 'rect', { x: r3(P([xl, 0])[0]), y: r3(cy - KEY.thick * s), width: r3((xr - xl) * s), height: r3(2 * KEY.thick * s), fill: COLOR.keyPale, stroke: COLOR.keyEdge, 'stroke-width': 1, 'data-part': 'swing-key' });
+    if (!withdrawn) el(svg, 'rect', { x: r3(P([xl, 0])[0]), y: r3(cy - KEY.thick * s), width: r3((xr - xl) * s), height: r3(2 * KEY.thick * s), fill: COLOR.keyPale, stroke: COLOR.keyEdge, 'stroke-width': 1, 'data-part': 'swing-key' });
     const colors = side === 'L' ? [COLOR.left, COLOR.leftEdge] : [COLOR.right, COLOR.rightEdge];
     el(svg, 'path', { d: discPath(now, P), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'data-part': 'swing-disc', 'data-angle': angle, 'data-pose': now.angle });
     const dotAt = P([edge, 0]);
-    el(svg, 'circle', { cx: r3(dotAt[0]), cy: r3(dotAt[1]), r: 4.5, fill: colors[1], stroke: '#ffffff', 'stroke-width': 1.2, 'data-part': 'swing-contact' });
+    if (!withdrawn) el(svg, 'circle', { cx: r3(dotAt[0]), cy: r3(dotAt[1]), r: 4.5, fill: colors[1], stroke: '#ffffff', 'stroke-width': 1.2, 'data-part': 'swing-contact' });
     // The pivot.
     const axis = P(pivot);
     el(svg, 'circle', { cx: r3(axis[0]), cy: r3(axis[1]), r: 3, fill: COLOR.text, 'data-part': 'swing-pivot' });
-    // An arc about the pivot, from where the cut rests with no key to where it is now, with its head.
+    const spring = springWire({ side, holes: now.holes }).map(P);
+    const ink = withdrawn ? COLOR.mark : COLOR.text;
+    el(svg, 'polyline', { points: list(spring), fill: 'none', stroke: withdrawn ? ink : COLOR.wire, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'data-part': 'swing-wire' });
+    // Show the direction at the back even when the arc is only 3 degrees.
+    // Keep the insertion arrow outside the key so the contact remains visible.
+    const arrow = [[-74,-6],[-22,-6],[-22,-17],[0,0],[-22,17],[-22,6],[-74,6]];
+    const tipX = withdrawn ? cx : cx - c.sign(side) * 138;
+    el(svg, 'polygon', { points: list(arrow.map(([x,y]) => [tipX + Math.sign(angle)*x, cy + y])), fill: ink, stroke: COLOR.bg, 'stroke-width': 3, 'stroke-linejoin': 'round', 'data-part': withdrawn ? 'swing-return' : 'swing-push' });
+    // Arc of the cut, starting at the dashed outline in either direction.
     const r = DISC.reach + 1.0;
     const angleOf = p => Math.atan2(p[1] - pivot[1], p[0] - pivot[0]) / DEG;
-    const a0 = angleOf(c.cutCenter(side, 0, c.REST)), a1 = a0 + angle;
+    const a0 = angleOf(c.cutCenter(side, 0, start)), a1 = a0 + angle;
     const steps = Math.max(2, Math.round(Math.abs(angle) / 2)), arc = [];
     for (let i = 0; i <= steps; i += 1) arc.push(P([pivot[0] + r * Math.cos((a0 + angle * i / steps) * DEG), pivot[1] + r * Math.sin((a0 + angle * i / steps) * DEG)]));
-    el(svg, 'polyline', { points: list(arc.slice(0, -1)), fill: 'none', stroke: COLOR.text, 'stroke-width': 3, 'stroke-linecap': 'round', 'data-part': 'swing-arc' });
-    const dir = Math.sign(angle), back = a1 - dir * 3.2;
+    el(svg, 'polyline', { points: list(arc.slice(0, -1)), fill: 'none', stroke: ink, 'stroke-width': 3, 'stroke-linecap': 'round', 'data-part': 'swing-arc' });
+    const dir = Math.sign(angle), back = a1 - dir * Math.min(3.2, Math.abs(angle));
     const tip = P([pivot[0] + r * Math.cos(a1 * DEG), pivot[1] + r * Math.sin(a1 * DEG)]);
     const inner = P([pivot[0] + (r - .8) * Math.cos(back * DEG), pivot[1] + (r - .8) * Math.sin(back * DEG)]), outer = P([pivot[0] + (r + .8) * Math.cos(back * DEG), pivot[1] + (r + .8) * Math.sin(back * DEG)]);
-    el(svg, 'polygon', { points: list([tip, inner, outer]), fill: COLOR.text, 'data-part': 'swing-head' });
+    el(svg, 'polygon', { points: list([tip, inner, outer]), fill: ink, 'data-part': 'swing-head' });
   }
 
   root.RotaryDiscViews = Object.freeze({

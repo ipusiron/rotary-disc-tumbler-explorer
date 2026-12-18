@@ -896,7 +896,7 @@ test('a supplied model draws the tools and leaves ordinary key views alone', () 
 });
 
 test('each learning figure has its own drawing in both languages', () => {
-  assert.equal(D.LEARNING_FIGURES.length,10);
+  assert.equal(D.LEARNING_FIGURES.length,11);
   for (const kind of D.LEARNING_FIGURES) for (const lang of ['ja','en']) {
     const svg=new Node('svg');
     D.renderLearning(svg,kind,lang);
@@ -1008,4 +1008,12 @@ test('both projections show the selected attachment and the same damage state', 
       }
     }
   }
+});
+
+test('the lesson shows two wires and inward return arrows in the front view', () => {
+  const svg = new Node('svg');
+  D.renderLearning(svg,'spring','ja');
+  for (const part of ['spring-wire','spring-before','spring-after','spring-return']) assert.equal(svg.parts(part).length,2);
+  const tips = svg.parts('spring-return').map(e=>e.getAttribute('points').split(' ').map(p=>Number(p.split(',')[0])));
+  assert.ok(tips[0][3] > tips[0][0] && tips[1][3] < tips[1][0]);
 });

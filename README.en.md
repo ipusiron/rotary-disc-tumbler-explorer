@@ -17,7 +17,7 @@ When the right key slides in, nine discs swing until their cuts line up over a s
 As the key starts to turn, the bar moves into the cuts and frees the plug.
 
 Move the key in the drawing to find the disc that blocks the bar.
-You can also move the discs one at a time with tools, count distinct key patterns, read 17 lessons, and try a 20-question quiz.
+You can also move the discs one at a time with tools, count distinct key patterns, read 18 lessons, and try a 20-question quiz.
 
 ## 🌐 Demo
 
@@ -84,7 +84,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 ### Learn
 
-- Read 17 cards in four groups covering the parts of a lock, tools and damage, key differs and names, and further study.
+- Read 18 cards in four groups covering the parts of a lock, tools and damage, key differs and names, and further study.
 - Explore parts diagrams, a table of grooves by step, comparisons with other locks, references, and links to related tools.
 
 ### Quiz
@@ -100,7 +100,10 @@ Locally, open [index.html](index.html) in this folder in a browser.
 In “How a disc works,” drag the model to find the mouth of the C and the cut.
 Select “Cut” to highlight the same area in the front drawing and the 3D model.
 
-Under “Depth of the edge,” switch between 0 and 4. Watch how the left and right discs move.
+Switch between “Insert key” and “Remove key.” Watch the back of each C, opposite its opening.
+Looking in from the keyhole as you remove the key, the spring swings the back of the left disc to the right (counterclockwise) and the back of the right disc to the left (clockwise). Compare the two on card 03 in Learn.
+
+Under “Depth of the edge,” switch between 0 and 4. Compare the angles.
 Depth 0 is an uncut edge. It pushes a disc back 15° from rest. Depth 4 pushes it back just 3°.
 
 ### Try two keys with four discs
@@ -152,7 +155,7 @@ Choose a tool, then use the buttons under the model to compare examples. Choose 
 - Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
 - Drill shows two independent examples. One affects the groove in the housing. The other affects the end of the locking bar.
 
-A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 11 explains how a hard plate can help protect the mechanism.
+A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 
 ### Count distinct key shapes
 
@@ -203,7 +206,7 @@ With a 3D model in focus, rotate it with the arrow keys or press Home to restore
 - **Count combinations without duplicates.** Counting left 0 and right 0 once reduces ten choices to nine. Explain why two positions give 81 distinct patterns when a count with duplicates would give 100.
 
 Use the diagrams in a class or study group, or compare the parts of the 3D model with the reference book.
-Card 16 links to related tools so you can compare what the key moves and what stops the plug.
+Card 17 links to related tools so you can compare what the key moves and what stops the plug.
 
 - [Day133 Pin Tumbler Explorer](https://ipusiron.github.io/pin-tumbler-explorer/) shows where the gaps between the upper and lower pins line up.
 - [Day134 Disc Detainer Explorer](https://ipusiron.github.io/disc-detainer-explorer/) shows how a bar moves as round discs turn.
@@ -236,7 +239,7 @@ The teaching model uses just the lower bar to show how the sloping wall of the h
 The tool illustrations draw on the reference book and [photos published by the National Police Agency of Japan](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html).
 [Japanese patent application JP2008050804A, Cylinder lock](https://patents.google.com/patent/JP2008050804A/en), describes a design that helps resist damage to the locking bar. The simplified examples illustrate the role of each part.
 
-Card 12 uses these Japanese sources on security ratings.
+Card 13 uses these Japanese sources on security ratings.
 
 - [National Police Agency of Japan, Security ratings for locks](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_b_1_main.html)
 - [National Police Agency of Japan, Guidance on security ratings (PDF)](https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf)
