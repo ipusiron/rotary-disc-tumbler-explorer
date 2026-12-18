@@ -47,6 +47,22 @@ test('all five tool solids can turn past the end view and stay inside the canvas
   }
 });
 
+test('the hook has a slim, uniform shaft in the top and edge views',()=>{
+  const width=760, height=412;
+  for(const [pitch,thickness] of [[0,14],[90,9],[-90,9]]) {
+    const frame=render('pick',0,pitch,width,height);
+    function span(x) {
+      let pixels=0;
+      for(let y=0;y<height;y++) if(frame[4*(width*y+x)+3]) pixels++;
+      return pixels;
+    }
+    assert.ok(span(150)>3*thickness);
+    for(const x of [450,500,550,600,650]) {
+      assert.ok(Math.abs(span(x)-thickness)<=1, 'unexpected shaft width at '+x);
+    }
+  }
+});
+
 test('the turning blade has a short shoulder, clipped corners and offset channels',()=>{
   const width=760, height=412;
   for(const pitch of [90,-90]) {

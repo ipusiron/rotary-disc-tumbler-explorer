@@ -615,8 +615,9 @@
       const tip=el(svg,'g',{'data-part':'pick-contact','pointer-events':'none'});
       const {x,y}=contact;
       const dir=c.sign(m.sample.discs[selected].side)*(above?-1:1);
-      shine(tip,`M${n(x-18)} ${n(y-24*dir)}Q${n(x-6)} ${n(y-18*dir)} ${x} ${y}`,ink,8);
-      shine(tip,`M${n(x-18)} ${n(y-24*dir)}Q${n(x-6)} ${n(y-18*dir)} ${x} ${y}`,'#cedfe5',4);
+      const curve=`M${n(x-18)} ${n(y-24*dir)}Q${n(x-6)} ${n(y-18*dir)} ${x} ${y}`;
+      shine(tip,curve,ink,6);
+      shine(tip,curve,'#cedfe5',3);
       el(tip,'circle',{cx:x,cy:y,r:8,fill:C.key,stroke:ink,'stroke-width':2.5});
       el(tip,'circle',{cx:x,cy:y,r:3,fill:'#fff6cc'});
     }
@@ -808,10 +809,10 @@
       // The section includes only the head of the wrench. The two ends
       // straddle the pick, in the same places as in the separate face view.
       if (m.wrenchVisible) forkFront(moving, cx, cy, finishes(svg), false);
-      line(moving, cx, cy, FX(tip), cy, { stroke: C.keyEdge, 'stroke-width': 8, 'stroke-linecap': 'round', 'data-part': 'pick-front' });
-      line(moving, cx, cy, FX(tip), cy, { stroke: C.key, 'stroke-width': 5, 'stroke-linecap': 'round' });
-      line(moving, cx, cy - 1, FX(tip), cy - 1, { stroke: '#fff3c3', 'stroke-width': 1.4 });
-      oval(moving, FX(tip), cy, 4, 4, C.key, C.keyEdge);
+      line(moving, cx, cy, FX(tip), cy, { stroke: C.keyEdge, 'stroke-width': 6.4, 'stroke-linecap': 'round', 'data-part': 'pick-front' });
+      line(moving, cx, cy, FX(tip), cy, { stroke: C.key, 'stroke-width': 4, 'stroke-linecap': 'round' });
+      line(moving, cx, cy - .8, FX(tip), cy - .8, { stroke: '#fff3c3', 'stroke-width': 1.1 });
+      oval(moving, FX(tip), cy, 3.2, 3.2, C.key, C.keyEdge);
     }
     const along = disc.x - c.TIP * (m.insertion - 1);
     if (along >= 0 && along <= c.TIP) {
@@ -1127,8 +1128,8 @@
       // Edge on, the bend points into or out of the page. Only the reach
       // along the row of discs is visible here.
       const edge=el(set,'g',{'data-part':gesture?'pick-side':'pick',transform:`translate(${tip} ${level})`});
-      metalPath(edge,`M${neck-22} -5H${neck-6}L${neck} -3H-2Q3 -3 3 0Q3 3 -2 3H${neck}l-6 2h-16Z`,m.face);
-      shine(edge,`M${neck-12} -2L${neck} -1H-2`,'#fffbdd',1.4);
+      metalPath(edge,`M${neck-22} -4H${neck-6}L${neck} -2.4H-2Q3 -2.4 3 0Q3 2.4 -2 2.4H${neck}l-6 1.6h-16Z`,m.face,ink,1.2);
+      shine(edge,`M${neck-12} -1.6L${neck} -.8H-2`,'#fffbdd',1.1);
       metalPath(edge,`M${-length+6} -7H${neck-12}V7H${-length+6}q-10 -7 0 -14Z`,m.black).setAttribute('data-part','pick-side-grip');
       metalPath(edge,`M${neck-20} -7h9v14h-9Z`,m.brass);
       el(edge,'circle',{cx:0,cy:0,r:5,fill:C.key,stroke:ink,'stroke-width':2});
@@ -1146,9 +1147,9 @@
     const pick=el(facing,'g',{'data-part':'pick','data-depth':disc.depth,'data-side':disc.side,
       'data-tip-x':tip,'data-tip-y':y,transform:`translate(${tip} ${y})`});
     const shaft=el(pick,'g',{'data-part':'pick-shaft'});
-    metalPath(shaft,`M${neck-22} 22H${neck-6}l6 3H-29Q-13 25 -3 0Q1 -5 4 2Q-4 33 -29 33H${neck}l-6 3h-16Z`,m.face);
-    shine(shaft,`M${neck-9} 24l9 3H-29Q-12 27 -2 2`,'#fffbdd',1.6);
-    shine(shaft,`M${neck-7} 34l7 -3H-29Q-9 31 1 4`,'#445c6d',2.4);
+    metalPath(shaft,`M${neck-22} 23H${neck-6}l6 3H-29Q-12 26 -2.5 0Q1 -4 3 2Q-5 32 -29 32H${neck}l-6 3h-16Z`,m.face,ink,1.2);
+    shine(shaft,`M${neck-9} 24.5l9 3H-29Q-11 27.5 -1 2`,'#fffbdd',1.2);
+    shine(shaft,`M${neck-7} 33.5l7 -3H-29Q-9 30.5 1 4`,'#445c6d',1.8);
     toolGrip(pick,m,-length,29,80,30,true).setAttribute('data-part','pick-grip');
     const hit={fill:'transparent','aria-hidden':'true','data-tool-drag':'pick','data-plane':above?'above':'below'};
     el(pick,'rect',{...hit,x:-length-6,y:-1,width:96,height:60,'pointer-events':'all','data-handle':'true'});
