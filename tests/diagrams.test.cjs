@@ -1523,3 +1523,37 @@ test('short tip travels a third of the plug depth as a unit while the housing st
   assert.equal(front.parts('keyway')[0].parent,plug);
   assert.equal(front.parts('turning-tip-end')[0].parent.parent,plug);
 });
+
+test('the bar crosses into the housing groove before damage in both sections',()=>{
+  for(const kind of [0,2]){
+    const side=new Node('svg');
+    D.renderForceSide(side,kind,0,'ja','Title','Description');
+    const bar=side.parts('section-bar')[0], groove=side.parts('case-groove')[0];
+    assert.ok(groove && groove.parent!==bar.parent);
+    const [,top,bottom]=groove.getAttribute('d').match(/M\d+ (\d+)V(\d+)/).map(Number);
+    const end=num(bar,'y')+num(bar,'height');
+    assert.ok(num(bar,'y')<top && end>top && end<bottom);
+    if(kind===2){
+      const loss=side.parts('bar-loss')[0].childNodes[0];
+      assert.ok(num(loss,'y')<top,'the remaining bar stops short of the groove');
+    }
+  }
+});
+test('the two guide thumbnails have flat ends and the ring has two section marks',()=>{
+  for(const kind of [1,2]){
+    const thumb=new Node('svg');
+    D.renderForce(thumb,kind,'en');
+    const face=thumb.parts('guide-flat-end')[0];
+    assert.equal(face.parent,thumb.parts('guide-blade')[0]);
+    assert.match(face.childNodes[0].getAttribute('d'),/L7 -10V15/);
+  }
+  const side=new Node('svg'),front=new Node('svg');
+  D.renderForceSide(side,1,0,'ja','Title','Description');
+  D.renderDamage(front,1,0,'ja','Title','Description');
+  for(const part of ['retainer','cut-ring']){
+    assert.equal(side.parts(part)[0].childNodes.length,2);
+    assert.equal(front.parts(part)[0].childNodes[0].tag,'ellipse');
+    assert.equal(side.parts(part)[0].dataset.show,front.parts(part)[0].dataset.show);
+  }
+  assert.equal(side.parts('loose-label')[0].dataset.show,'2');
+});

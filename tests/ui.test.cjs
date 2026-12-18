@@ -1526,3 +1526,40 @@ test('a rapid drag stops at the bar, cancellation rolls back and a tap never adv
   at('front','down',347,177);at('front','up',190,20);
   assert.equal(position(),40);
 });
+
+for (const lang of ['ja','en']) {
+  test('a bent keyway opens deformed, independently of the motion and other views ('+lang+')',()=>{
+    const page=boot(lang,{reduce:true});
+    const activate=id=>click(page,id);
+    const el=id=>page.elements.get(id);
+    for(const id of ['tab-tool','tool-kind-force','force-kind-0','turn-next','turn-next'])activate(id);
+    const progress=el('turn-progress').value;
+    assert.equal(el('turn-demo').dataset.phase,'stop');
+    activate('turn-compare');
+    assert.equal(el('force-stage').dataset.view,'front');
+    assert.equal(el('force-phase-2').tabIndex,0);
+    assert.match(text(page,'force-title'),lang==='ja'?/変形/:/bent/);
+    assert.equal(el('turn-progress').value,progress);
+    activate('turn-reset');
+    assert.equal(el('turn-progress').value,'0');
+    assert.equal(el('force-phase-2').tabIndex,0);
+    activate('force-phase-0');
+    activate('turn-compare');
+    assert.ok(el('force-comparison').hidden);
+    activate('turn-compare');
+    assert.equal(el('force-phase-2').tabIndex,0);
+    activate('force-kind-1');
+    assert.equal(el('force-stage').dataset.view,'stack');
+    assert.equal(el('force-phase-0').tabIndex,0);
+    activate('tool-kind-pick');
+    assert.equal(el('tool-stage').dataset.view,'stack');
+  });
+}
+test('the slide cue ends when rotation begins and returns on rewind',()=>{
+  const page=boot('ja');
+  for(const id of ['tab-tool','tool-kind-force','force-kind-0'])click(page,id);
+  for(const value of [0,40,41,54,71,100,40,1]){
+    page.listeners.get('turn-progress:input')({target:{value}});
+    assert.equal(page.elements.get('turn-demo').dataset.slide,String(value<=40));
+  }
+});

@@ -665,6 +665,11 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(prefers-reduced-motion:no-preference){
   #force-stage [data-show]{transition:opacity .2s ease}
   #force-side [data-part=moving-plug]{transition:transform .58s ease-in-out}
+  /* Reveal the empty case and new label only as the plug clears it.
+     On the return, hide the detached label as soon as motion starts. */
+  #force-stage [data-scene^="1-"][data-phase="2"] :is([data-part=moving-plug][data-show],[data-part=loose-label]),
+  #force-side[data-scene^="1-"]:not([data-phase="2"]) [data-part=plug-label]{transition:opacity .1s linear .48s}
+  #force-stage [data-scene^="1-"] [data-part=loose-label]{transition-duration:.08s}
 }
 @media(min-width:1024px){
   #force-view{display:none}
@@ -793,8 +798,8 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .turn-views figcaption{font-weight:700;color:var(--text);background:var(--surface);padding:.45rem .75rem}
 .turn-views svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
 #turn-side{touch-action:pan-y pinch-zoom}
-#turn-demo:not([data-phase=insert]) #turn-front{touch-action:pinch-zoom}
-#turn-demo:is([data-phase=insert],[data-phase=turn]) [data-turn-drag=slide] rect,
+#turn-demo:not([data-phase=insert]) #turn-front{touch-action:pan-y pinch-zoom}
+#turn-demo[data-slide=true] [data-turn-drag=slide] rect,
 #turn-demo:not([data-phase=insert]) [data-turn-drag=turn]{cursor:grab;touch-action:none}
 .turn-views svg:active [data-turn-drag]{cursor:grabbing}
 .turn-status{background:var(--soft);border-left:4px solid var(--accent);padding:.6rem .85rem;border-radius:0 8px 8px 0}
@@ -803,7 +808,13 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #turn-demo[data-phase=stop] #turn-state{color:var(--warn)}
 .turn-actions{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.6rem;align-items:center}
 #turn-next{min-width:11em}
-#turn-compare{justify-self:start}
+#turn-compare{justify-self:start;scroll-margin-top:4.5rem}
+.turn-status{line-height:1.55;min-height:calc(3lh + 1.2rem)}
+@media(max-width:460px){
+  .turn-status{min-height:calc(4lh + 1.2rem)}
+  .turn-status:lang(en){min-height:calc(5lh + 1.2rem)}
+  .turn-actions button{padding-inline:.38rem}
+}
 #turn-demo p{margin:0}
 @media(max-width:680px){
   .turn-views{grid-template-columns:minmax(0,1fr)}

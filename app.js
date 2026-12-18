@@ -87,7 +87,7 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, progress: 0, compare: false, view: 'stack', revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   const forceKinds = [['0','強制回転具','Turning tool'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
@@ -323,13 +323,13 @@
               <figure><figcaption>${U('真横から（断面）','Side · insertion')}</figcaption>${svg('turn-side')}</figure>
               <figure><figcaption>${U('正面から','Front · rotation')}</figcaption>${svg('turn-front')}</figure>
             </div>
-            <div class="turn-status" role="status" aria-atomic="true">
-              <strong id="turn-state"></strong> <span id="turn-tip"></span>
-            </div>
             <div class="turn-actions">
               <input type="range" id="turn-progress" min="0" max="100" value="0" aria-label="${U('挿入から回転までの動きを追う','Review insertion and rotation')}" aria-describedby="turn-tip">
               ${button('turn-next','','','primary')}
-              ${button('turn-reset','最初に戻す','Reset')}
+              ${button('turn-reset','動きを戻す','Reset motion')}
+            </div>
+            <div class="turn-status" role="status" aria-atomic="true">
+              <strong id="turn-state"></strong> <span id="turn-tip"></span>
             </div>
             <p class="small">${U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.')}</p>
             <button type="button" id="turn-compare" aria-expanded="false" aria-controls="force-comparison"></button>
@@ -340,8 +340,8 @@
                 <strong id="force-caption"></strong>
                 ${toolGroup('force-view',U('見る方向','View'),forceViews)}
               </div>
-              <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
               ${toolGroup('force-phase',U('損傷の比較','Compare damage'),forcePhases)}
+              <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
             </div>
             <div class="status tool-status" aria-live="polite" aria-atomic="true">
               <strong id="force-title"></strong><p id="force-body"></p>
@@ -366,17 +366,18 @@
     const [title,tip,next]={
       insert:[U('先端を差し込む','Insert the tip'),
         U('断面図のオレンジ色の柄を右へドラッグします。','Drag the orange handle to the right in the side view.'),U('差し込む','Insert')],
-      turn:[U('約3分の1まで入りました','About one third of the way in'),
+      turn:[U('約3分の1まで入りました','One third of the way in'),
         U('正面図の赤紫の丸を弧に沿って右へドラッグします。','Drag the magenta dot clockwise along the arc.'),U('止まるまで回す','Turn to the stop')],
       stop:[U('バーが引っかかりました','The bar catches'),
-        U('内筒が止まりました。もう一度、丸を右下へドラッグしてみましょう。','The bar catches in the groove and stops the plug. Drag the dot down and right again.'),U('さらに回す','Continue')],
+        U('バーが外筒の溝に当たり、内筒が止まりました。もう一度、丸を右下へ動かします。','The bar catches in the groove and stops the plug. Drag the dot down and right again.'),U('さらに回す','Continue')],
       slip:[U('かみ合わせが壊れました','The joint gives way'),
-        U('この例ではバーの先が壊れ、切り欠きがそろわないまま内筒が回ります。','In this example the end of the bar breaks. The plug turns even though the disc cuts are still out of line.'),U('最後まで回す','Finish turning')],
+        U('この例ではバーの先が壊れ、切り欠きがそろわないまま内筒が回ります。','The tip of the bar breaks. The plug turns even with the cuts out of line.'),U('最後まで回す','Finish turning')],
       end:[U('内筒が回りました','The plug has turned'),
-        U('バーの先が壊れた例です。スライダーを戻すと、バーが引っかかった瞬間を見直せます。','Here the tip of the bar broke. Move the slider back to review the moment it caught.'),U('止まった瞬間へ','Review the stop')]
+        U('バーの先が壊れた例です。スライダーを戻すと、止まった瞬間を見直せます。','Here the tip of the bar broke. Move the slider back to review the stop.'),U('止まった瞬間へ','Review the stop')]
     }[scene.phase];
     const demo=$('turn-demo'),range=$('turn-progress');
     demo.dataset.phase=scene.phase;
+    demo.dataset.slide=String(p<=40);
     setText('turn-state',title);
     setText('turn-tip',tip);
     setText('turn-next',next);
@@ -420,9 +421,22 @@
     });
     on('turn-next','click',advanceTurn);
     on('turn-reset','click',()=>{cancelTurn();setTurn(0);});
-    on('turn-compare','click',()=>{tool.compare=!tool.compare;renderTool();});
+    on('turn-compare','click',()=>{
+      tool.compare=!tool.compare;
+      if(tool.compare) {
+        tool.phase=2;
+        tool.compareView='front';
+      }
+      renderTool();
+      if(tool.compare)$('turn-compare').scrollIntoView({block:'start'});
+    });
     for(const side of [true,false]) {
       const id=side?'turn-side':'turn-front',svg=$(id);
+      // Some touch browsers use the SVG viewport for gesture arbitration.
+      // Keep vertical scrolling outside the active arc and centre.
+      if(!side)svg.addEventListener('touchmove',e=>{
+        if(turnDrag?.svg===svg && e.touches.length===1 && e.cancelable)e.preventDefault();
+      },{passive:false});
       on(id,'pointerdown',e=>{
         if(turnDrag || e.isPrimary===false || e.button!==0 || !e.target.closest('[data-turn-drag]'))return;
         if(side?tool.progress>40:tool.progress<40)return;
@@ -465,9 +479,12 @@
     }
   }
 
+  // Opening the bent-keyway example should not change the view chosen
+  // in the other comparisons or the picking simulator.
+  const forceView=()=>tool.force===0?tool.compareView:tool.view;
   function renderForce() {
     const {force,phase}=tool;
-    $('force-stage').dataset.view=tool.view;
+    $('force-stage').dataset.view=forceView();
     for (let i=0;i<forceKinds.length;i++) {
       const thumbnail=$('force-thumb-'+i);
       if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
@@ -485,7 +502,7 @@
         concept:U('切り欠きがそろわないと、ロッキングバーが外筒の溝に引っかかります。鍵穴に入った工具が内筒をねじろうとすると、バーと溝の壁がその力を受け止めます。','When the cuts are out of line, the locking bar engages a groove in the housing. Twisting a tool in the keyway puts a load on that joint.'),
         note:U('かみ合わせが失われると、切り欠きがそろわなくても内筒が回ることがあります。ロッキングバーが必ず折れるわけではありません。','If the joint fails, the plug may turn even with the cuts out of line. This does not mean the locking bar always breaks.'),
         feature:U('先端は鍵の形に似ています。溝のある短い部分だけが鍵穴に入ります。','The tip resembles a short key. Only the short, grooved end enters the keyway.'),
-        caption:U('鍵穴の形に注目','Compare the keyway'),
+        caption:U('別の例　鍵穴の変形','Another outcome · bent keyway'),
         labels:[U('損傷前','Intact'),U('ねじる力','Torque'),U('変形の例','Deformation')],
         titles:[U('内筒は回らない状態です','The plug is locked'),U('軸を中心にねじる力がかかります','The tool applies torque'),U('鍵穴の縁が変形した例です','The edge of the keyway has bent')],
         bodies:[
@@ -505,9 +522,9 @@
         labels:[U('損傷前','Intact'),U('削れた輪','Ring cut'),U('内筒の分離','Plug out')],
         titles:[U('外筒の中に内筒が収まっています','The plug sits inside the housing'),U('内筒を留める部分が輪の形に削れました','A ring of metal has been cut away'),U('外筒を残して内筒が外れました','The plug has separated from the housing')],
         bodies:[
-          U('鍵穴があるのが内筒です。内筒は回転できますが、手前に抜けないように留めてあります。','The part with the keyway is the plug. It can turn with the right key, but a retaining feature keeps it from sliding out.'),
+          U('鍵穴があるのが内筒です。合う鍵を使うと回りますが、手前に抜けないように留めてあります。','The part with the keyway is the plug. It can turn with the right key, but a retaining feature keeps it from sliding out.'),
           U('横の断面で橙色の2か所を見つけてください。正面から見ると、2か所は1つの輪につながっています。中央の鍵穴は元の形のままです。','Find the two orange marks in the side view. The front view shows that they belong to a single ring of missing metal. The keyway is intact.'),
-          U('この例では、内筒を留めていた部分がなくなり、鍵穴のある内筒を取り出せるようになりました。','With the retaining material gone, the plug can come out. The outer housing stays in place.')
+          U('この例では内筒を留めていた部分がなくなりました。横の図では左に内筒、右に外筒が見えます。正面図の中央は空洞です。','The retaining material is gone. The side view shows the plug on the left and the housing on the right. The front view shows the empty housing.')
         ],
         why:U('内筒が外れても、ドアを留めるかんぬきが動いたとは限りません。','Removing the plug does not necessarily retract the bolt that holds the door shut.')
       },
@@ -515,9 +532,9 @@
         name:U('ガイド付きドリル','Guided drill'),
         point:U('丸い穴と輪の違いは？','How does a hole differ from a ring?'),
         concept:U('ドリルは円の内側も削ります。正面から見た橙色の円は刃が通った範囲です。同じ穴を横から切って見ると、帯の形に見えます。','The drill removes material across the circle. The orange circle marks the path of the bit from the front. A lengthwise section of the same hole looks like a strip.'),
-        note:U('バーが壊れた例と、バーを受ける外筒の壁が壊れた例を比べます。それぞれ別の錠前で起きたと考えてください。','Compare two separate examples. One shows damage to the bar. The other shows damage to the wall of the groove in the housing.'),
+        note:U('③の斜線は、金属が削れた範囲です。バーが壊れた場合と、バーを受ける外筒の溝の壁が壊れた場合を、別々の例として比べます。','Hatching in step 3 marks missing metal. Compare two separate examples of damage, one to the bar and one to the groove wall in the housing.'),
         feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
-        caption:U('バーと外筒の溝に注目','Check the bar and groove'),
+        caption:U('バーと溝のどちらが壊れた？','Which part is damaged, the bar or the groove?'),
         labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
         titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('バーの先が壊れています','The end of the bar is broken'),U('バーを受ける溝の壁が壊れています','The groove wall in the housing is broken')],
         bodies:[
@@ -540,8 +557,8 @@
       wall.insertBefore(document.createElement('wbr'),tail);
     }
     $('force-canvas').setAttribute('aria-label',data.name+U('を回す',' · Rotate'));
-    D.renderForceSide($('force-side'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
-    D.renderDamage($('force-model'),force,phase,state.lang,data.titles[phase],data.bodies[phase]);
+    D.renderForceSide($('force-side'),force,phase,state.lang,U('断面図　','Side section · ')+data.titles[phase],data.bodies[phase]);
+    D.renderDamage($('force-model'),force,phase,state.lang,U('正面図　','Front view · ')+data.titles[phase],data.bodies[phase]);
   }
 
 
@@ -684,7 +701,7 @@
     endToolDrag();
     const { mode, tension, tried } = tool.mech;
     const force = tool.kind === 'force', simple = mode === 'none', trap = mode === 'trap';
-    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,tool.view],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
+    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,forceView()],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
       for (const [id] of choices) {
         const b = $(name+'-'+id);
         b.tabIndex = id === (value==='-1' ? '0' : value) ? 0 : -1;
@@ -935,7 +952,11 @@
       renderTool();
     });
     on('tool-hints','click',()=>{tool.hints=!tool.hints; renderTool();});
-    radioKeys(forceViews.map(([id])=>'force-view-'+id),id=>{tool.view=id.slice(11); renderTool();});
+    radioKeys(forceViews.map(([id])=>'force-view-'+id),id=>{
+      if(tool.force===0) tool.compareView=id.slice(11);
+      else tool.view=id.slice(11);
+      renderTool();
+    });
     radioKeys(forceKinds.map(([id])=>'force-kind-'+id),id=>{
       const next=Number(id.slice(11));
       if(next!==tool.force) {

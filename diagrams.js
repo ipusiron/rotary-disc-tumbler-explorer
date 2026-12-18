@@ -987,15 +987,16 @@
   }
 
   // Only the oblique detail shows the broad face of the guide.
-  function blade(g,x,y,length,m,keyShaped=false) {
-    const b=el(g,'g',{'data-part':'guide-blade',transform:'translate('+x+' '+y+')'});
-    // The hole saw has a flat, key-shaped centering guide.
-    const tip=keyShaped ? 'h17l7 7 7 -7h13l8 8 8 -8h13l17 15 -17 15h-13l-8 -7 -8 7H0Z' :
-      'h67l23 15 -23 15H0Z';
-    metalPath(b,'M0 -15H'+(length-90)+tip,m.brass,'#574226');
-    metalPath(b,'M0 -7H'+(length-16)+'L'+(length-6)+' -1H0Z','#664625','#a27a41',1);
-    shine(b,'M0 4H'+(length-14),'#ffeeb7',2);
-    shine(b,'M0 -12H'+(keyShaped?length-76:length-23),'#ffefc3',1.5);
+  function blade(g,x,y,length,m) {
+    const b=el(g,'g',{'data-part':'guide-blade',transform:`translate(${x} ${y})`});
+    // Both guides have a flat end and a channel along the broad face.
+    const end=length-7;
+    metalPath(b,`M0 -15H${end}L${length} -10V15H7L0 10Z`,m.brass,'#574226');
+    metalPath(b,`M0 -7H${end}V0H0Z`,'#80531b','#704617',1);
+    shine(b,`M0 1H${end}M1 -12H${end}`,'#ffefc3',1.6);
+    const face=el(b,'g',{transform:`translate(${end} 0)`,'data-part':'guide-flat-end'});
+    metalPath(face,'M0 -15L7 -10V15L0 10V0L3 2V-5L0 -7Z','#f5c36e','#694315',1.2);
+    shine(b,`M8 11H${end-1}`,'#ffdb8b',1);
   }
   function turningTool(g,m,cutaway=false) {
     // The section enlarges the tip and shortens the exposed shank.
@@ -1044,7 +1045,7 @@
       el(rim,'polygon',{points:points(edge),fill:s<0?'#fffaf0':'#bcc7ca',stroke:ink,'stroke-width':1});
     }
     for(let i=-4;i<=4;i++)tooth(i*Math.PI/9);
-    blade(g,271,116,140,m,true);
+    blade(g,271,116,140,m);
     const near=el(g,'g',{'data-part':'near-rim'});
     metalPath(near,'M276 50C237 50 237 182 276 182L276 174C245 174 245 58 276 58Z',m.steel);
     rim=el(g,'g',{'data-part':'saw-teeth'});
@@ -1072,7 +1073,7 @@
     const en=lang==='en';
     const name=en?['Turning tool','Hole saw','Guided drill']:['破壊用シリンダー回し','ホールソー','ガイド付きドリル'];
     const desc=en?['A molded handle with a short, grooved tip shaped like a key.','A toothed cup with a key-shaped guide in the center.','A round guide holds a guide blade and a spiral bit.']:
-      ['金属の軸の先には、短い鍵のような溝があります。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
+      ['金属の軸の先は短い鍵の形で、表と裏に溝があります。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
     const m=plate(svg,name[kind],desc[kind]);
     castShadow(svg,215,194,179,13);
     const group=el(svg,'g',{'data-part':'force-'+kind,transform:'rotate(-10 220 116)'});
@@ -1104,9 +1105,13 @@
   }
   // The two examples are alternatives. A hole is circular in the end view
   // and a strip in the section. Only the affected metal is hatched.
+  // One section for the turning-tool demo and both damage comparisons.
+  // The lower part of the bar crosses the gap into the groove in the case.
+  const sectionBarShape={x:30,y:252,width:217,height:31};
+  const remainingBarHeight=15;
   const bores = [
-    {part:'bar-loss',phase:'1',cx:0,cy:101,y:255,height:12},
-    {part:'housing-loss',phase:'2',cx:34,cy:110,y:279,height:29}
+    {part:'bar-loss',phase:'1',cx:0,cy:101,y:sectionBarShape.y+remainingBarHeight,height:sectionBarShape.height-remainingBarHeight},
+    {part:'housing-loss',phase:'2',cx:34,cy:110,y:284,height:sectionBarShape.height}
   ];
   function boreEnds(g,m) {
     for(const {part,phase,cx,cy} of bores){
@@ -1152,6 +1157,8 @@
       const well=layer(g,'plug-window');
       oval(well,0,0,93,93,m.black);
       oval(well,0,0,71,71,m.hollow,'#7f929e',2);
+      const rim=onPhase(g,'retainer','0');
+      oval(rim,0,0,104,104,'none',m.steel,10);
       const cut=onPhase(g,'cut-ring','1 2');
       oval(cut,0,0,104,104,'none','#b64712',11);
       oval(cut,0,0,104,104,'none','#ffb267',5).setAttribute('stroke-dasharray','8 5');
@@ -1167,10 +1174,10 @@
       metalPath(bend,'M-61 -30L-39 -17L-9 -12L58 -12L63 29L40 15L10 13L-56 13Z',m.hollow,'#ba4510',5);
       shine(bend,'M-63 -35L-73 -50M-67 -24L-80 -27M67 34L79 46M65 21L80 24','#ba4510',4);
     }
-    if(kind===2) {
+    if(!saw) {
       metalPath(g,'M-28 99L0 128L28 99',m.hollow);
       metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
-      boreEnds(g,m);
+      if(kind===2)boreEnds(g,m);
     }
   }
 
@@ -1230,6 +1237,7 @@
       metalPath(g,`M0 ${y}h310v21H0Z`,m.steel);
       for(let i=0;i<6;i++)shine(g,`M${264+i*7} ${y}v21`,ink,1);
     }
+    if(!saw)metalPath(g,'M27 278V287H250V278Z',m.hollow).setAttribute('data-part','case-groove');
     const body=layer(g,'moving-plug');
     metalPath(body,'M0 124H255L262 131V268L255 275H0Z','#f3f7f8',ink,2);
     metalPath(body,'M0 124H25V275H0Z',m.face);
@@ -1239,22 +1247,22 @@
       const x=37+24*i;
       const [fill,edge]=sideColors(d.side);
       if(i>0)metalPath(body,`M${x-9} 136h4v124h-4Z`,C.spacer,C.spacerEdge);
-      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v26h-14Z`,fill,edge);
+      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v${saw?26:33}h-14Z`,fill,edge);
     });
     for(const y of [151,206])metalPath(body,`M27 ${y}H256v8H27Z`,m.steel);
     metalPath(body,'M-1 190H27V203H-1Z',m.hollow);
-    const bar={x:30,width:217};
-    if(cutaway)metalPath(body,'M27 278V289H250V278Z',m.hollow);
-    const sectionBar=el(body,'rect',{...bar,y:245,height:22,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
+    const bar={x:sectionBarShape.x,width:sectionBarShape.width};
+    const shape=saw?{...bar,y:245,height:22}:sectionBarShape;
+    const sectionBar=el(body,'rect',{...shape,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
     if(cutaway) return sectionBar;
     if(!saw) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
       if (kind===2) {
         heading(g,-127,260,en?'Bar':'バー');
-        shine(g,'M-62 251H45','#fff',6);
-        shine(g,'M-62 251H45',C.barEdge,3);
-        oval(g,45,251,4,4,'#fff',C.barEdge,2);
+        shine(g,'M-62 259H45','#fff',6);
+        shine(g,'M-62 259H45',C.barEdge,3);
+        oval(g,45,259,4,4,'#fff',C.barEdge,2);
       } else {
         heading(g,121,354,en?'Bar':'バー');
         shine(g,'M113 346H86V260',C.barEdge,3);
@@ -1270,6 +1278,8 @@
       metalPath(arc,'M7 122L31 150L-4 148L8 139Z','#bd4612','#fff',2);
       damage(onPhase(body,'distortion','2'),'M-3 173L26 188V215L-3 207Z');
     } else if(saw) {
+      const rim=onPhase(g,'retainer','0');
+      for(const y of [114,276])metalPath(rim,`M-1 ${y}h28v9h-28Z`,m.steel,ink,1);
       const ring=onPhase(g,'cut-ring','1 2');
       for(const y of [114,276])metalPath(ring,`M-1 ${y}h28v9h-28Z`,'#ffb267','#b64712',2);
       const label=onPhase(g,'plug-label','0 1');
@@ -1279,6 +1289,8 @@
       heading(g,65,353,en?'Housing':'外筒');
       const loose=onPhase(g,'loose-label','2');
       heading(loose,-213,353,en?'Plug':'内筒');
+      shine(loose,'M-180 325V278',ink,2);
+      oval(loose,-180,275,4,4,ink);
     } else {
       // The longitudinal cut through the bar leaves the upper edge visible.
       for(const {part,phase,y,height} of bores) {
@@ -1420,7 +1432,7 @@
       part.setAttribute('stroke',holding?'#be4500':C.barEdge);
       part.setAttribute('stroke-width',holding?5:2);
     }
-    v.bar.setAttribute('height',lost?26:40);
+    v.bar.setAttribute('height',lost?remainingBarHeight:sectionBarShape.height);
   }
   function attachmentEnd(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-end',transform:'translate(235 521)'});
