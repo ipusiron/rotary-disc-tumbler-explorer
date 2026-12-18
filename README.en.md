@@ -182,7 +182,11 @@ Switching to “Forced entry” resets the tension and the disc positions.
 - Hole saw. The gold key-shaped guide projects beyond the teeth. The teeth cut a ring.
 - Drill. The bit removes material across a circle. The orange area appears circular from the front and looks like a strip in a lengthwise section.
 
-③ Compare the lock above with the tool below. On narrow screens, switch between “Side” and “Front.” The drill illustrations show two separate examples of damage, one to the bar and the other to the wall of the groove in the housing. Choose “Intact” to restore the original view.
+③ For the turning tool, drag the orange handle to the right in the side view. Its short, key-shaped tip enters about a third of the way into the plug. Drag the magenta dot along the arc in the front view. The bar catches in the groove and stops the plug. Release the dot and drag it again to see one possible outcome. In this example the tip of the bar breaks and the plug turns.
+
+You can also step through the motion with the buttons. Move the slider back to review the moment the bar catches. Depth and angles are illustrative.
+
+Choose “Compare another outcome” to see a bent keyway. The hole saw and drill open directly in the comparison view. Compare the lock above with the tool below. On narrow screens, switch between “Side” and “Front.” The drill illustrations show two separate examples of damage, one to the bar and the other to the wall of the groove in the housing. Choose “Intact” to restore the original view.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 

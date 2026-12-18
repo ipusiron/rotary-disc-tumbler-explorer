@@ -896,7 +896,32 @@
       lathe([[141,27],[141,31],[164,31],[175,17]],grip);
       for(const x of [143,158]) lathe([[x,31],[x,31.5],[x+4,31.5],[x+4,31]],steel);
       lathe([[170,17],[195,17],[211,12],[326,12]],steel);
-      bar([[319,-12,12,12],[350,-20,20,5],[376,-20,20,4],[381,-18,18,2]],steel,true);
+      // Keep the side taper continuous through the short shoulder.
+      const taper=x=>12-(x-319)*7/31;
+      bar([[319,-12,12,12],[328,-12,12,taper(328)],
+        [331,-23,23,taper(331)],[339,-23,23,taper(339)]],steel,true);
+
+      // Each broad face has an offset channel. Close the end in strips
+      // down to the middle of the blade so the recesses stay open.
+      for(const side of [-1,1]) {
+        const row=(x,w,h)=>[[-w,h-1],[-w+1,h],[4,h],[5.5,h/4],
+          [9.5,h/4],[11,h],[w-1,h],[w,h-1]].map(([z,y])=>[x,side*y,side*z]);
+        const rows=[row(339,20,taper(339)),row(350,20,5),row(376,20,4),row(381,15,2)];
+        const mid=([x,y,z])=>[x,0,z];
+        const end=rows[rows.length-1];
+        for(let i=1;i<end.length;i++) {
+          const finish=i===4?dark:i===3||i===5?bright:steel;
+          for(let j=1;j<rows.length;j++) {
+            const a=rows[j-1], b=rows[j];
+            quad(a[i-1],a[i],b[i],b[i-1],finish);
+          }
+          quad(end[i-1],end[i],mid(end[i]),mid(end[i-1]),steel);
+        }
+        for(let j=1;j<rows.length;j++) {
+          const a=rows[j-1][0], b=rows[j][0];
+          quad(a,b,[b[0],-b[1],b[2]],[a[0],-a[1],a[2]],steel);
+        }
+      }
     }
     // Channels along the broad faces of a flat guide leave a stepped
     // outline at the end. The guide and its low seat have no round boss.

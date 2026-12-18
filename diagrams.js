@@ -997,16 +997,21 @@
     shine(b,'M0 4H'+(length-14),'#ffeeb7',2);
     shine(b,'M0 -12H'+(keyShaped?length-76:length-23),'#ffefc3',1.5);
   }
-  function turningTool(g,m) {
-    // The same edge as turning() in disc-views.js at 0° / 0°.
-    // The flat tip widens toward the viewer, not along the vertical axis.
-    metalPath(g,'M153 104H344V128H153Z',m.steel);
-    shine(g,'M175 110H343','#f7fcff',1.3);
-    const edge=[[344,104],[375,111],[401,112],[406,114],[406,118],[401,120],[375,121],[344,128]];
-    el(g,'polygon',{points:points(edge),fill:'#99adb6',stroke:ink,'stroke-width':1.4,
+  function turningTool(g,m,cutaway=false) {
+    // The section enlarges the tip and shortens the exposed shank.
+    // The tool moves as a unit, including the shoulder and both bevels.
+    const shoulder=cutaway?236:344;
+    metalPath(g,`M153 104H${shoulder}V128H153Z`,m.steel);
+    shine(g,`M175 110H${shoulder-1}`,'#f7fcff',1.3);
+    const blade=el(g,'g',{transform:`translate(${shoulder} 0) scale(${(406-shoulder)/62} 1) translate(-344 0)`});
+    const taper=cutaway?358:375;
+    const edge=[[344,104],[taper,111],[401,112],[406,114],[406,118],[401,120],[taper,121],[344,128]];
+    el(blade,'polygon',{points:points(edge),fill:m.steel,stroke:ink,'stroke-width':1.2,
       'stroke-linejoin':'round','data-part':'turning-tip-side'});
-    shine(g,'M345 106L375 112.5L401 113.5L404 115','#deeff5',1.5);
-    shine(g,'M345 126L375 119.5L401 118.5L404 117','#536874',1.5);
+    const collar=metalPath(blade,cutaway?'M346 104L350 103H354V129H350L346 128Z':'M350 104L357 103H362V129H357L350 128Z',m.face);
+    collar.setAttribute('data-part','turning-shoulder');
+    shine(blade,'M363 112H400L404 115','#f1fbff',1.5);
+    shine(blade,'M364 119H400L404 117','#536874',1.5);
     metalPath(g,'M29 86Q36 73 52 73H130Q142 74 154 84L174 90V142L154 148Q142 158 130 159H52Q36 158 29 146Q20 118 29 86Z',m.grip,'#584324',2);
     for(const [y,h] of [[78,6],[98,10],[124,10],[148,6]]){
       metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<116?'#db8827':'#955610','#7c500c',1);
@@ -1066,8 +1071,8 @@
   function renderForce(svg,kind,lang) {
     const en=lang==='en';
     const name=en?['Turning tool','Hole saw','Guided drill']:['破壊用シリンダー回し','ホールソー','ガイド付きドリル'];
-    const desc=en?['A molded handle, a metal shaft and a flat tip.','A toothed cup with a key-shaped guide in the center.','A round guide holds a guide blade and a spiral bit.']:
-      ['握りやすい柄と金属の軸。先端は平たい形です。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
+    const desc=en?['A molded handle with a short, grooved tip shaped like a key.','A toothed cup with a key-shaped guide in the center.','A round guide holds a guide blade and a spiral bit.']:
+      ['金属の軸の先には、短い鍵のような溝があります。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
     const m=plate(svg,name[kind],desc[kind]);
     castShadow(svg,215,194,179,13);
     const group=el(svg,'g',{'data-part':'force-'+kind,transform:'rotate(-10 220 116)'});
@@ -1215,7 +1220,7 @@
     if(visible) forkFront(plug,0,0,m,true);
   }
 
-  function sideLock(svg,m,kind,en) {
+  function sideLock(svg,m,kind,en,cutaway=false) {
     const saw=kind===1;
     const g=el(svg,'g',{transform:saw?'translate(290 0)':'translate(150 0)'});
     // The housing stays still when the plug separates.
@@ -1239,7 +1244,9 @@
     for(const y of [151,206])metalPath(body,`M27 ${y}H256v8H27Z`,m.steel);
     metalPath(body,'M-1 190H27V203H-1Z',m.hollow);
     const bar={x:30,width:217};
-    el(body,'rect',{...bar,y:245,height:22,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
+    if(cutaway)metalPath(body,'M27 278V289H250V278Z',m.hollow);
+    const sectionBar=el(body,'rect',{...bar,y:245,height:22,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
+    if(cutaway) return sectionBar;
     if(!saw) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
@@ -1334,20 +1341,101 @@
     shine(guide,'M-51 9H20V3H36V9H52V-8','#b66c13',2);
     shine(guide,'M-15 -3H36','#ffdc85',2.5);
   }
+  // Cross section of the short blade, shared by the end and motion views.
+  function turningEnd(g,m) {
+    const tip=metalPath(g,'M-28 -4H-22L-19 -1H-11L-8 -4H28L30 -2V2L28 4H22L19 1H11L8 4H-28L-30 2V-2Z',m.face,ink,1.2);
+    tip.setAttribute('data-part','turning-tip-end');
+  }
+  // The section shows depth only. The end view shows rotation, with the
+  // progress handle on a separate track outside the housing.
+  const turnDrawings=new WeakMap();
+  const TURN_TRAVEL=310+262/3-285;
+  function turnDrawing(side,front,en) {
+    reset(side,640,354,en?'Tool travel in section':'断面で見る先端の位置',' ');
+    const sm=finishes(side);
+    const section=el(side,'g',{transform:'translate(160 -27)'});
+    const bar=sideLock(section,sm,0,en,true);
+    const label={'font-size':26,'font-weight':700,'text-anchor':'middle'};
+    const guide=el(side,'g',{});
+    shine(guide,'M85 102H228M210 85L228 102L210 119','#b50e5d',8);
+    text(guide,156,73,en?'Drag':'右にドラッグ',label);
+    const depth=el(side,'g',{});
+    shine(depth,'M310 49V28M310 39H397M397 49V28','#0a6864',4);
+    text(depth,412,46,en?'About ⅓':'約1/3',{...label,'text-anchor':'start'});
+    const slide=el(side,'g',{'data-turn-drag':'slide'});
+    turningTool(slide,sm,true);
+    el(slide,'rect',{x:3,y:34,width:410,height:164,fill:'transparent'});
+    shine(side,'M454 245V312H430',C.text,3);
+    text(side,418,322,en?'Locking bar':'ロッキングバー',{...label,'text-anchor':'end'});
+
+    reset(front,380,354,en?'The plug and locking bar':'正面から見た内筒とバー',' ');
+    const fm=finishes(front);
+    const face=el(front,'g',{transform:'translate(190 177)'});
+    faceHousing(face,fm);
+    metalPath(face,'M-31 97L0 128L31 97Z',fm.hollow);
+    const plug=layer(face,'demo-plug');
+    oval(plug,0,0,98,98,fm.face,ink,2);
+    shine(plug,'M-6 -89H6L0 -76Z',ink,4);
+    keySlot(plug,0,0,fm);
+    const tip=el(plug,'g',{transform:'scale(1.66)'});
+    turningEnd(tip,fm);
+    const stem=metalPath(plug,'M-17 71H17V91H-17Z',fm.green,C.barEdge,2);
+    const contact=metalPath(plug,'M-17 91H17V101L0 118L-17 101Z',fm.green,C.barEdge,2);
+    const breakLine=shine(plug,'M-17 91L-8 87L0 92L8 87L17 91','#bf4904',5);
+    const track=el(face,'g',{});
+    shine(track,'M0 -158A158 158 0 0 1 158 0','#fff',12);
+    shine(track,'M0 -158A158 158 0 0 1 158 0',ink,4);
+    metalPath(track,'M145 -10L158 6L171 -10Z',ink);
+    const handle=layer(track,'turn-handle');
+    const dot=oval(handle,0,-157,18,18,'#b50e5d','#fff',3);
+    shine(handle,'M-6 -163V-151M0 -163V-151M6 -163V-151','#fff',2);
+    // Only the arc and the centre accept input. Leave room to scroll.
+    shine(face,'M-16 -147A148 148 0 0 1 147 16','transparent',66).setAttribute('data-turn-drag','turn');
+    oval(face,0,0,58,58,'transparent','none').setAttribute('data-turn-drag','turn');
+    const view={front,bar,slide,guide,depth,plug,tip,stem,contact,breakLine,track,handle,dot};
+    turnDrawings.set(side,view);
+    return view;
+  }
+  function renderTurnDemo(side,front,scene,lang,description) {
+    let v=turnDrawings.get(side);
+    if(!v || v.front!==front) v=turnDrawing(side,front,lang==='en');
+    const {insertion,angle,cursor,phase}=scene;
+    const holding=phase==='stop',lost=phase==='slip'||phase==='end';
+    for(const svg of [side,front]) {
+      const desc=svg.childNodes[1];
+      if(desc.textContent!==description)desc.textContent=description;
+    }
+    const visible=(node,on)=>node.setAttribute('opacity',on?1:0);
+    v.slide.setAttribute('transform',`translate(${n(285+TURN_TRAVEL*insertion-406*.69)} ${n(169.5-116*.69)}) scale(.69)`);
+    visible(v.guide,insertion===0);
+    visible(v.depth,insertion===1);
+    visible(v.tip,insertion>25/TURN_TRAVEL);
+    v.plug.setAttribute('transform',`rotate(${n(angle)})`);
+    v.handle.setAttribute('transform',`rotate(${n(cursor)})`);
+    v.track.setAttribute('opacity',insertion<1 ? .38 : 1);
+    v.dot.setAttribute('fill',insertion<1?'#56666d':'#b50e5d');
+    visible(v.contact,!lost);
+    visible(v.breakLine,lost);
+    for(const part of [v.contact,v.bar,v.stem]) {
+      part.setAttribute('stroke',holding?'#be4500':C.barEdge);
+      part.setAttribute('stroke-width',holding?5:2);
+    }
+    v.bar.setAttribute('height',lost?26:40);
+  }
   function attachmentEnd(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-end',transform:'translate(235 521)'});
     if(kind===0){
       // The ten shallow ridges surround the round handle. In this view
-      // the flat tip lies across the shaft, with its bevel facing us.
+      // the short blade shows both channels in front of its shoulder.
       for(let i=0;i<10;i++){
         const grip=el(g,'g',{transform:'rotate('+i*36+')','data-part':'turning-ridge'});
         metalPath(grip,'M-14 -81L-10 -88H10L14 -81Z',m.grip,'#684322',1.5);
       }
       for(const [r,finish] of [[86,m.grip],[62,m.black],[34,m.steel]])oval(g,0,0,r,r,finish);
-      metalPath(g,'M-40 -6L-22 -24H22L40 -6V6L22 24H-22L-40 6Z',m.steel);
-      metalPath(g,'M-40 -6L-36 -10H36L40 -6V6L36 10H-36L-40 6Z',m.face);
-      metalPath(g,'M-36 -4H36V4H-36Z','#99adb6').setAttribute('data-part','turning-tip-end');
-      shine(g,'M-35 -7H35','#fff',1.6);
+      metalPath(g,'M-46 -9L-38 -19H38L46 -9V9L38 19H-38L-46 9Z',m.steel);
+      metalPath(g,'M-40 -10H-31L-24 -3H-15L-8 -10H40V10H31L24 3H15L8 10H-40Z',m.hollow);
+      shine(g,'M-39 -11H-31L-24 -4H-15L-8 -11H39','#fff',1.5);
+      turningEnd(g,m);
     } else {
       for(const [r,finish] of [[99,m.face],[93,m.black],[80,m.hollow]])oval(g,0,0,r,r,finish);
       if(kind===1){
@@ -1991,5 +2079,5 @@
     else if (kind === 'detainer') lessonDetainer(g,m,label);
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

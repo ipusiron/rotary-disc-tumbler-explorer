@@ -1470,9 +1470,12 @@ test('the turning tool tapers as in the 3D side view and has ten grip ridges at 
   });
   assert.deepEqual(heights,[24,10,8,4]);
   // The end drawing uses twice the scale of the side drawing.
-  const face=end.parts('turning-tip-end')[0].getAttribute('d').match(/-?[\d.]+/g).map(Number);
-  assert.equal(face[3]-face[1],2*heights.at(-1));
-  assert.ok(face[2]-face[0]>face[3]-face[1]);
+  const path=end.parts('turning-tip-end')[0].getAttribute('d');
+  const ys=[...path.matchAll(/(?:[ML]-?\d+ |V)(-?\d+)/g)].map(m=>Number(m[1]));
+  assert.equal(Math.max(...ys)-Math.min(...ys),2*heights.at(-1));
+  const xs=[...path.matchAll(/[MLH](-?\d+)/g)].map(m=>Number(m[1]));
+  assert.ok(Math.max(...xs)-Math.min(...xs)>2*heights.at(-1));
+  assert.ok(ys.includes(-1) && ys.includes(1),'channels on opposite faces');
 });
 
 test('lesson 04 marks the same entry in the door plan and side section in both languages',()=>{
@@ -1491,4 +1494,32 @@ test('lesson 04 marks the same entry in the door plan and side section in both l
       assert.ok(num(ring,'rx')>9 && num(ring,'ry')>9);
     }
   }
+});
+
+test('short tip travels a third of the plug depth as a unit while the housing stays fixed',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  const update=(insertion,angle,cursor,phase)=>D.renderTurnDemo(side,front,{insertion,angle,cursor,phase},'ja',phase);
+  update(0,0,0,'insert');
+  const slide=side.querySelector('[data-turn-drag="slide"]');
+  const plug=front.parts('demo-plug')[0],casePart=front.parts('housing')[0];
+  const pos=()=>Number(slide.getAttribute('transform').match(/translate\(([-.0-9]+)/)[1]);
+  const tip=()=>pos()+406*.69;
+  assert.ok(tip()<310);
+  const first=pos();
+  const blade=side.parts('turning-tip-side')[0];
+  update(.5,0,0,'insert');
+  assert.ok(Math.abs((pos()-first)-D.TURN_TRAVEL/2)<.01);
+  update(1,6,30,'stop');
+  assert.ok(Math.abs((tip()-310)/262-1/3)<.001);
+  assert.ok(pos()+(236+10*170/62)*.69<310,'the shoulder remains outside');
+  assert.equal(side.parts('turning-tip-side')[0],blade);
+  assert.equal(plug.getAttribute('transform'),'rotate(6)');
+  const depth=tip();
+  update(1,90,90,'end');
+  assert.equal(tip(),depth);
+  assert.equal(front.parts('housing')[0],casePart);
+  assert.equal(casePart.getAttribute('transform'),null);
+  assert.equal(plug.getAttribute('transform'),'rotate(90)');
+  assert.equal(front.parts('keyway')[0].parent,plug);
+  assert.equal(front.parts('turning-tip-end')[0].parent.parent,plug);
 });

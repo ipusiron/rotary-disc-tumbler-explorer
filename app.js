@@ -87,7 +87,7 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, view: 'stack', revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, progress: 0, compare: false, view: 'stack', revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   const forceKinds = [['0','強制回転具','Turning tool'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
@@ -104,7 +104,7 @@
     <span class="specimen-angle" id="${id}-angle" aria-hidden="true"></span>
   </div>`;
   const specimenGuide = id => `<p id="${id}-guide" class="small model-guide">${U('3Dの図はドラッグか矢印キーで回せます。クリックやタップで角度を切り替え、Homeキーで元に戻せます。','Drag a 3D view or use the arrow keys to rotate it. Click or tap to cycle views. Home resets the view.')}</p>`;
-  const specimenAngles = {pick:[24,18],wrench:[-14,53],twist:[32,21],saw:[46,23],drill:[46,23]};
+  const specimenAngles = {pick:[24,18],wrench:[-14,53],twist:[32,45],saw:[46,23],drill:[46,23]};
   function specimenLabel(kind,yaw,pitch) {
     if(kind==='wrench') {
       if(yaw===0 && pitch===90)return U('板の薄い側','Edge of the plate');
@@ -317,8 +317,24 @@
           <p id="force-note" class="kit-result"></p>
         </section>
         <section class="kit-lesson" aria-labelledby="damage-heading">
-          <h2 id="damage-heading"><span>3</span>${U('損傷前と見比べよう','Compare the damage with the intact lock')}</h2>
-          <div class="tool-work">
+          <h2 id="damage-heading"><span>3</span><b id="damage-action"></b></h2>
+          <div id="turn-demo" hidden>
+            <div class="turn-views">
+              <figure><figcaption>${U('真横から（断面）','Side · insertion')}</figcaption>${svg('turn-side')}</figure>
+              <figure><figcaption>${U('正面から','Front · rotation')}</figcaption>${svg('turn-front')}</figure>
+            </div>
+            <div class="turn-status" role="status" aria-atomic="true">
+              <strong id="turn-state"></strong> <span id="turn-tip"></span>
+            </div>
+            <div class="turn-actions">
+              <input type="range" id="turn-progress" min="0" max="100" value="0" aria-label="${U('挿入から回転までの動きを追う','Review insertion and rotation')}" aria-describedby="turn-tip">
+              ${button('turn-next','','','primary')}
+              ${button('turn-reset','最初に戻す','Reset')}
+            </div>
+            <p class="small">${U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.')}</p>
+            <button type="button" id="turn-compare" aria-expanded="false" aria-controls="force-comparison"></button>
+          </div>
+          <div id="force-comparison" class="tool-work">
             <div class="tool-machine">
               <div class="tool-row" id="force-controls">
                 <strong id="force-caption"></strong>
@@ -336,6 +352,119 @@
       </div>
     </div>`;
   }
+  // This is a reversible timeline, not a force or dimensional scale.
+  // While the marker travels from 55 to 70 the plug rests against the bar.
+  function turnScene(p) {
+    const insertion=Math.min(p/40,1);
+    const cursor=Math.max(0,p-40)*1.5;
+    const angle=clamp((p-40)/15,0,1)*6 + Math.max(0,p-70)*84/30;
+    const phase=p<40?'insert':p<55?'turn':p<=70?'stop':p<100?'slip':'end';
+    return {insertion,cursor,angle,phase};
+  }
+  function renderTurn() {
+    const p=tool.progress, scene=turnScene(p);
+    const [title,tip,next]={
+      insert:[U('先端を差し込む','Insert the tip'),
+        U('断面図のオレンジ色の柄を右へドラッグします。','Drag the orange handle to the right in the side view.'),U('差し込む','Insert')],
+      turn:[U('約3分の1まで入りました','About one third of the way in'),
+        U('正面図の赤紫の丸を弧に沿って右へドラッグします。','Drag the magenta dot clockwise along the arc.'),U('止まるまで回す','Turn to the stop')],
+      stop:[U('バーが引っかかりました','The bar catches'),
+        U('内筒が止まりました。もう一度、丸を右下へドラッグしてみましょう。','The bar catches in the groove and stops the plug. Drag the dot down and right again.'),U('さらに回す','Continue')],
+      slip:[U('かみ合わせが壊れました','The joint gives way'),
+        U('この例ではバーの先が壊れ、切り欠きがそろわないまま内筒が回ります。','In this example the end of the bar breaks. The plug turns even though the disc cuts are still out of line.'),U('最後まで回す','Finish turning')],
+      end:[U('内筒が回りました','The plug has turned'),
+        U('バーの先が壊れた例です。スライダーを戻すと、バーが引っかかった瞬間を見直せます。','Here the tip of the bar broke. Move the slider back to review the moment it caught.'),U('止まった瞬間へ','Review the stop')]
+    }[scene.phase];
+    const demo=$('turn-demo'),range=$('turn-progress');
+    demo.dataset.phase=scene.phase;
+    setText('turn-state',title);
+    setText('turn-tip',tip);
+    setText('turn-next',next);
+    range.value=String(p);
+    range.setAttribute('aria-valuetext',title+' ('+p+'%)');
+    $('turn-compare').setAttribute('aria-expanded',String(tool.compare));
+    setText('turn-compare',tool.compare?U('比較図を閉じる','Hide comparison'):U('別の例を見る（鍵穴の変形）','Compare another outcome · bent keyway'));
+    D.renderTurnDemo($('turn-side'),$('turn-front'),scene,state.lang,title+' '+tip);
+  }
+  let turnDrag=null,turnFrame=0;
+  function setTurn(value) {
+    const p=clamp(Math.round(value),0,100);
+    if(p!==tool.progress){ tool.progress=p; renderTurn(); }
+  }
+  function cancelTurn() {
+    if(turnFrame){cancelAnimationFrame(turnFrame);turnFrame=0;}
+    const d=turnDrag;
+    if(!d)return;
+    turnDrag=null;
+    if(d.svg.hasPointerCapture(d.id))d.svg.releasePointerCapture(d.id);
+    setTurn(d.start);
+  }
+  function advanceTurn() {
+    cancelTurn();
+    const start=tool.progress;
+    const end=start<40?40:start<55||start===100?60:100;
+    if(reducedMotion.matches)return setTurn(end);
+    let first;
+    function step(t) {
+      if(first===undefined)first=t;
+      const u=Math.min(1,(t-first)/650);
+      setTurn(start+(end-start)*(1-Math.cos(Math.PI*u))/2);
+      turnFrame=u<1?requestAnimationFrame(step):0;
+    }
+    turnFrame=requestAnimationFrame(step);
+  }
+  function bindTurnDemo() {
+    on('turn-progress','input',e=>{
+      const p=Number(e.target.value);
+      cancelTurn(); setTurn(p);
+    });
+    on('turn-next','click',advanceTurn);
+    on('turn-reset','click',()=>{cancelTurn();setTurn(0);});
+    on('turn-compare','click',()=>{tool.compare=!tool.compare;renderTool();});
+    for(const side of [true,false]) {
+      const id=side?'turn-side':'turn-front',svg=$(id);
+      on(id,'pointerdown',e=>{
+        if(turnDrag || e.isPrimary===false || e.button!==0 || !e.target.closest('[data-turn-drag]'))return;
+        if(side?tool.progress>40:tool.progress<40)return;
+        e.preventDefault();
+        cancelTurn();
+        const r=svg.getBoundingClientRect();
+        const x=r.left+r.width/2, y=r.top+r.height/2;
+        turnDrag={svg,id:e.pointerId,start:tool.progress,origin:e.clientX,width:r.width,x,y,
+          central:Math.hypot(e.clientY-y,e.clientX-x)<r.width*.16,
+          angle:Math.atan2(e.clientY-y,e.clientX-x)};
+        svg.setPointerCapture(e.pointerId);
+      });
+      function move(e) {
+        const d=turnDrag;
+        if(!d || d.svg!==svg || e.pointerId!==d.id)return;
+        const dx=e.clientX-d.origin;
+        if(side){
+          const p=d.start+dx*40*640/(d.width*D.TURN_TRAVEL);
+          setTurn(dx>0 && p>=38?40:clamp(p,0,40));
+        } else {
+          if(!d.central && Math.hypot(e.clientY-d.y,e.clientX-d.x)<d.width*.16)return;
+          const a=Math.atan2(e.clientY-d.y,e.clientX-d.x)-d.angle;
+          const delta=d.central ? dx*150/d.width : Math.atan2(Math.sin(a),Math.cos(a))*120/Math.PI;
+          const p=d.start+delta;
+          // A quick sweep must not skip the catch. A fresh gesture can
+          // cross it. The slider can scrub the entire sequence directly.
+          const limit=d.start<55?60:100;
+          setTurn(clamp(delta>0 && p>=98?100:p,40,limit));
+        }
+      }
+      on(id,'pointermove',move);
+      on(id,'pointerup',e=>{
+        if(turnDrag?.svg!==svg || e.pointerId!==turnDrag.id)return;
+        move(e); turnDrag=null;
+        if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
+      });
+      for(const name of ['pointercancel','lostpointercapture'])on(id,name,e=>{
+        if(turnDrag?.svg===svg && e.pointerId===turnDrag.id)cancelTurn();
+      });
+    }
+  }
+
   function renderForce() {
     const {force,phase}=tool;
     $('force-stage').dataset.view=tool.view;
@@ -344,6 +473,10 @@
       if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
     }
     if (force<0) return;
+    setText('damage-action',force===0 ? U('道具を動かして内筒を見よう','Move the tool and watch the plug') : U('損傷前と見比べよう','Compare the damage with the intact lock'));
+    $('turn-demo').hidden=force!==0;
+    $('force-comparison').hidden=force===0 && !tool.compare;
+    if(force===0) renderTurn();
     showSpecimen('force-canvas',specimenKeys[force]);
     const examples=[
       {
@@ -351,7 +484,7 @@
         point:U('何が内筒の回転を止めている？','What keeps the plug from turning?'),
         concept:U('切り欠きがそろわないと、ロッキングバーが外筒の溝に引っかかります。鍵穴に入った工具が内筒をねじろうとすると、バーと溝の壁がその力を受け止めます。','When the cuts are out of line, the locking bar engages a groove in the housing. Twisting a tool in the keyway puts a load on that joint.'),
         note:U('かみ合わせが失われると、切り欠きがそろわなくても内筒が回ることがあります。ロッキングバーが必ず折れるわけではありません。','If the joint fails, the plug may turn even with the cuts out of line. This does not mean the locking bar always breaks.'),
-        feature:U('柄と金属の軸が一直線に並び、先端は平たい形です。','A straight metal shaft ends in a flat tip.'),
+        feature:U('先端は鍵の形に似ています。溝のある短い部分だけが鍵穴に入ります。','The tip resembles a short key. Only the short, grooved end enters the keyway.'),
         caption:U('鍵穴の形に注目','Compare the keyway'),
         labels:[U('損傷前','Intact'),U('ねじる力','Torque'),U('変形の例','Deformation')],
         titles:[U('内筒は回らない状態です','The plug is locked'),U('軸を中心にねじる力がかかります','The tool applies torque'),U('鍵穴の縁が変形した例です','The edge of the keyway has bent')],
@@ -547,6 +680,7 @@
     D.renderToolFace($('tool-face'),{lang:state.lang,angle:0,wrenchVisible:tool.wrenchVisible});
   }
   function renderTool() {
+    cancelTurn();
     endToolDrag();
     const { mode, tension, tried } = tool.mech;
     const force = tool.kind === 'force', simple = mode === 'none', trap = mode === 'trap';
@@ -764,6 +898,7 @@
   }
 
   function bindTool() {
+    bindTurnDemo();
     on('tool-settings','toggle',e=>{state.open.toolSettings=e.target.open;});
     function reset(mode) {
       finishToolTurn();
@@ -803,7 +938,11 @@
     radioKeys(forceViews.map(([id])=>'force-view-'+id),id=>{tool.view=id.slice(11); renderTool();});
     radioKeys(forceKinds.map(([id])=>'force-kind-'+id),id=>{
       const next=Number(id.slice(11));
-      if(next!==tool.force) { tool.force=next; tool.phase=0; renderTool(); }
+      if(next!==tool.force) {
+        cancelTurn();
+        tool.force=next; tool.phase=0; tool.progress=0; tool.compare=false;
+        renderTool();
+      }
     });
     radioKeys(forcePhases.map(([id])=>'force-phase-'+id),id=>{tool.phase=Number(id.slice(12)); renderTool();});
     radioKeys(grooveKinds.map(([id])=>'tool-groove-'+id),id=>{
@@ -1558,6 +1697,7 @@
   }
 
   function pause() {
+    cancelTurn();
     cancelToolDrag();
     finishToolTurn();
     finishStackTurn();
@@ -2182,11 +2322,14 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();render();}});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&keyDrag){event.preventDefault();finishKeyDrag();render();}});
   document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && (turnDrag || turnFrame)) { event.preventDefault(); cancelTurn(); }
     if(event.key==='Escape' && toolDrag) { event.preventDefault(); cancelToolDrag(); }
   });
   window.addEventListener('resize',cancelToolDrag);
+  window.addEventListener('resize',cancelTurn);
+  window.addEventListener('blur',cancelTurn);
   window.addEventListener('blur',()=>{cancelToolDrag();if(keyDrag){finishKeyDrag();render();}});
-  reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion || toolMotion){pause();render();}});
+  reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion || toolMotion || turnFrame){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
   for(const media of [wide,narrow])media.addEventListener('change',()=>{finishKeyDrag();render();});
   shell();

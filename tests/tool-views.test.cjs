@@ -47,6 +47,27 @@ test('all five tool solids can turn past the end view and stay inside the canvas
   }
 });
 
+test('the turning blade has a short shoulder, clipped corners and offset channels',()=>{
+  const width=760, height=412;
+  for(const pitch of [90,-90]) {
+    const image=render('twist',0,pitch,width,height);
+    const span=x=>{
+      let n=0;
+      for(let y=0;y<height;y++) if(image[4*(y*width+x)+3]) n++;
+      return n;
+    };
+    const shaft=span(610), shoulder=span(640), blade=span(660), tip=span(720);
+    assert.ok(shoulder>blade && blade>tip && tip>shaft);
+    assert.equal(span(700),blade);
+    // Flipping the blade puts the opposite channel on the same side.
+    const light=(x,y)=>image[4*(y*width+x)+1];
+    for(let x=655;x<=715;x+=5) {
+      assert.ok(light(x,219)<light(x,193)*.7);
+      assert.ok(light(x,219)<light(x,231)*.7);
+    }
+  }
+});
+
 test('the saw has a flat gold guide in front of the cup, with two stepped edges',()=>{
   const width=320, image=render('saw',90,0,width,200);
   const gold=(x,y)=>{

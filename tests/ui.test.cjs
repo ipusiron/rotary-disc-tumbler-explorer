@@ -76,7 +76,8 @@ function boot(lang, options = {}) {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
     renderToolFace() {}, renderKit() {}, renderCountEdge() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
-    renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
+    renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
+    renderTurnDemo(side,front,scene) { drawn.push(scene); }
   };
   // The drawings of the disc tab: the real geometry, with the drawing
   // functions only recording what they are given.
@@ -1455,4 +1456,73 @@ test('the last outstanding answer goes straight to results even in the middle of
     assert.equal(page.elements.get('quiz-resume').hidden,correctLast);
     assert.equal(page.elements.get('quiz-q-10').hidden,true);
   }
+});
+
+for(const lang of ['ja','en']) {
+  test('short tool insertion, stop, separate outcome and reset ('+lang+')',()=>{
+    const page=boot(lang,{reduce:true});
+    const activate=id=>click(page,id);
+    for(const id of ['tab-tool','tool-kind-force','force-kind-0']) activate(id);
+    const phase=name=>assert.equal(page.elements.get('turn-demo').dataset.phase,name);
+    const progress=value=>page.listeners.get('turn-progress:input')({target:{value}});
+    phase('insert');
+    progress(20);
+    assert.equal(page.drawn.at(-1).insertion,.5);
+    assert.equal(page.drawn.at(-1).angle,0);
+    activate('turn-next'); phase('turn');
+    assert.equal(page.drawn.at(-1).insertion,1);
+    activate('turn-next'); phase('stop');
+    const held=page.drawn.at(-1);
+    progress(69);
+    assert.ok(page.drawn.at(-1).cursor>held.cursor);
+    assert.equal(page.drawn.at(-1).angle,held.angle);
+    progress(80); phase('slip');
+    assert.ok(page.drawn.at(-1).angle>held.angle && page.drawn.at(-1).angle<90);
+    activate('turn-next'); phase('end');
+    assert.equal(page.drawn.at(-1).angle,90);
+    assert.ok(page.elements.get('force-comparison').hidden);
+    activate('turn-compare');activate('force-phase-2');
+    assert.equal(page.elements.get('force-comparison').hidden,false);
+    phase('end');
+    activate('turn-next');phase('stop');
+    activate('turn-reset');phase('insert');
+    progress(90);
+    activate('force-kind-1');
+    assert.ok(page.elements.get('turn-demo').hidden);
+    activate('force-kind-0');phase('insert');
+    assert.ok(page.elements.get('force-comparison').hidden);
+    assert.equal(page.elements.get('turn-progress').value,'0');
+  });
+}
+test('a rapid drag stops at the bar, cancellation rolls back and a tap never advances',()=>{
+  const page=boot('ja',{rect:id=>({left:0,top:0,width:id==='turn-side'?640:380,height:354})});
+  for(const id of ['tab-tool','tool-kind-force','force-kind-0'])click(page,id);
+  const at=(id,type,clientX,clientY,pointerId=1)=>page.listeners.get('turn-'+id+':pointer'+type)({
+    clientX,clientY,pointerId,button:0,preventDefault(){},target:{closest(){return true;}}
+  });
+  const position=()=>Number(page.elements.get('turn-progress').value);
+  for(const [id,value] of [['side',39],['front',99]]) {
+    page.listeners.get('turn-progress:input')({target:{value}});
+    at(id,'down',170,30);at(id,'up',170,30);
+    assert.equal(position(),value);
+  }
+  click(page,'turn-reset');
+  at('front','down',190,20);at('front','up',347,177);
+  assert.equal(position(),0);
+  at('side','down',50,170);at('side','move',110,170,2);
+  assert.equal(position(),0);
+  at('side','move',110,170);
+  assert.ok(position()>0 && position()<40);
+  at('side','cancel',110,170);
+  assert.equal(position(),0);
+  at('side','down',50,170);at('side','up',200,170);
+  assert.equal(position(),40);
+  at('front','down',190,20);at('front','up',347,177);
+  assert.equal(position(),60);
+  at('front','down',268,41);at('front','move',313,82);
+  assert.ok(position()>60 && position()<100);
+  at('front','up',347,177);
+  assert.equal(position(),100);
+  at('front','down',347,177);at('front','up',190,20);
+  assert.equal(position(),40);
 });
