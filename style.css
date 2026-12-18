@@ -263,7 +263,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-guide ol{display:grid;gap:.5rem;font-size:.9rem;padding:0;margin:0;list-style-position:inside}
 .tool-guide li{border:1px solid var(--border);border-radius:10px;padding:.65rem}
 .tool-guide li::marker{font-weight:700;color:var(--accent)}
-.tool-guide [aria-current=step]{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.tool-guide li[aria-current=step]{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .tool-status{padding:.55rem .75rem;font-size:.9rem;line-height:1.45;min-height:9em}
 .tool-status strong{font-size:1rem}
 #tool-stack [data-tool-drag],#tool-stack [data-part=disc-number]{cursor:grab;touch-action:none}
@@ -626,7 +626,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-status{align-content:start;gap:.35rem;min-width:0}
 .tool-progress{justify-content:start}
 .tool-progress:has(#tool-ready:not([hidden])) #tool-title{font-size:.825rem;font-weight:400}
-#tool-ready{font-size:1.08rem;line-height:1.3;display:block;flex-basis:100%}
+#tool-ready{font-size:1rem;line-height:1.3}
 #cut-example{width:100%;max-width:310px;border:1px solid var(--border);border-radius:.5rem;margin:auto}
 #tool-disc.compare-disc{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
 @media(min-width:1024px){
@@ -647,7 +647,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 }
 #tool-hints{font-weight:700;min-width:7em}
 #tool-hints[aria-pressed=true]{border-color:#a01b60;color:#951157;background:#fff2f8}
-#tool-steps{display:grid;gap:.5rem}
 #tool-steps p,#force-feature{margin:0;line-height:1.55}
 #force-feature{font-size:.9rem}
 #force-panel .status strong{color:var(--accent)}
@@ -742,7 +741,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-controls{
   display:grid;grid-template-columns:10.5rem minmax(0,1fr);align-items:center;gap:.4rem .6rem;
   padding:.65rem .75rem .4rem;background:var(--soft);border:1px solid var(--border);
-  border-radius:10px 10px 0 0;font-size:.9rem
+  border-radius:0;font-size:.9rem
 }
 #tool-tension{font-weight:700;border:2px solid var(--accent);padding:.2rem;line-height:1.15}
 #tool-tension[aria-pressed=false]{color:var(--accent)}
@@ -753,7 +752,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-disc{width:4rem}
 #tool-drag-note{grid-column:1/-1;text-align:center;color:var(--accent);font-weight:700;line-height:1.45;padding:.12rem;border-radius:6px}
 #tool-drag-note.ready{background:var(--accent);color:var(--on-accent)}
-#pick-panel #tool-stage{margin:-1px 0 0;border-radius:0 0 10px 10px}
+#pick-panel #tool-stage{border-top:0;border-radius:0 0 10px 10px}
 @media(max-width:1023px){
   #pick-panel .tool-work{width:min(100%,800px);justify-self:center}
   .tool-actions{grid-column:1/-1}
@@ -795,19 +794,86 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
   #tool-drag-note{min-height:calc(3lh + .24rem);text-wrap:balance}
   .tool-actions{grid-auto-rows:1fr}
 }
-#pick-panel .tool-guide:has(#tool-steps[hidden]){display:none}
+/* Keep the current step and feedback in view above the controls. */
+#pick-panel .tool-guide{min-width:0}
+/* Anchor the viewport to the controls, not to a changing line of feedback. */
+#pick-panel .tool-guide,#tool-status{overflow-anchor:none}
+#tool-steps{display:block;border:0;padding:0}
+#tool-steps summary,#tool-solo{
+  display:flex;align-items:center;gap:.45rem;min-height:max(44px,3.1em);
+  padding:.35rem .6rem;font-size:.875rem;line-height:1.35;background:var(--surface);
+  border:1px solid var(--border);border-radius:10px 10px 0 0
+}
+#tool-steps summary{list-style:none;color:var(--accent)}
+#tool-steps summary::-webkit-details-marker{display:none}
+#tool-steps summary::before{content:"";border:.33em solid transparent;border-left-color:currentColor;transform-origin:25% 50%}
+#tool-steps[open] summary::before{transform:rotate(90deg)}
+#tool-steps summary:hover>span:first-child{text-decoration:underline;text-underline-offset:.2em}
+.tool-path{display:flex;align-items:center;gap:1rem;margin-inline-start:auto;font-weight:400;color:var(--muted)}
+.tool-path span{position:relative;padding:.2rem .5rem;border-radius:5px}
+.tool-path span+span::before{position:absolute;right:calc(100% + .3rem);content:"›";font-weight:400;color:var(--muted)}
+.tool-path [aria-current=step]{font-weight:700;color:var(--on-accent);background:var(--accent)}
+#tool-steps[open] ol,#tool-steps[open] p{margin:.55rem 0}
+#tool-steps[open] summary{border-radius:10px}
+#tool-steps li{padding:.45rem .6rem}
+#tool-solo{margin:0}
+@container(max-width:43rem){
+  .tool-path span:not([aria-current=step]),.tool-path span+span::before{display:none}
+  .tool-path{font-size:.8125rem}
+  #tool-steps summary,#tool-solo{padding-inline:.4rem;gap:.25rem}
+}
+@container(max-width:20rem){
+  #tool-steps summary,#tool-solo{font-size:.8125rem}
+}
+@container(max-width:16rem){
+  #tool-steps summary,#tool-solo{min-height:3.25rem}
+  .tool-path{display:none}
+}
 #tool-steps ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr))}
 #tool-steps li{line-height:1.55}
-#tool-status{min-height:7.25rem}
+#tool-status{
+  grid-template-columns:minmax(0,1fr);align-content:center;align-items:center;
+  border-radius:0;padding:.45rem .75rem;min-height:5.75rem;line-height:1.4
+}
+#tool-status:has(#compare-cuts:not([hidden])){grid-template-columns:minmax(0,1fr) min(33%,14rem)}
+#tool-status.warn{background:var(--surface)}
+.tool-message{display:grid;gap:.15rem;min-width:0}
+.tool-progress{line-height:1.35}
+#tool-body{font-weight:600}
+#tool-why{font-size:.85rem}
+/* The progress, explanation and reference image share the same space.
+   Use a minimum, so larger fonts and translations can still wrap. */
+@container(max-width:45rem){
+  #tool-status{min-height:6rem;font-size:.875rem;padding:.4rem .55rem}
+  #tool-ready,#tool-title{font-size:.925rem}
+}
+@container(max-width:34rem){
+  #tool-status{min-height:7.5rem}
+  #tool-status:has(#compare-cuts:not([hidden])){grid-template-columns:minmax(0,1fr) 12.25rem}
+}
+@container(max-width:27rem){
+  #tool-status{min-height:9.25rem;font-size:.85rem}
+  #tool-status:has(#compare-cuts:not([hidden])){grid-template-columns:minmax(0,1fr)}
+  #cut-example{max-width:12.25rem}
+  #tool-why{font-size:.8125rem}
+}
+@container(max-width:17rem){
+  #tool-status{min-height:10.75rem}
+}
+@container(max-width:14rem){
+  #tool-status{min-height:12rem}
+}
+@container(max-width:11rem){
+  #tool-status{min-height:15.5rem}
+}
+@container(max-width:9rem){
+  #tool-status{min-height:19.5rem}
+}
 @media(max-width:899px){
   #tool-intro{min-height:2.9em}
-  #tool-status{min-height:8.75rem}
 }
 @media(max-width:599px){
   :lang(en) #tool-intro{min-height:4.35em}
-}
-@media(max-width:419px){
-  #tool-status{min-height:10.125rem}
 }
 #tool-turn[aria-disabled=true]:not(:disabled){background:var(--soft);color:var(--accent);border-color:var(--accent);cursor:progress;font-variant-numeric:tabular-nums}
 #tool-stage[aria-busy=true]{pointer-events:none}

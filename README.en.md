@@ -154,7 +154,7 @@ The close-up below the front view shows the grooves and bar tip at 4× magnifica
 
 Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.
 
-Hints start on. The directions and magenta marks show which disc to select and when to push.
+Hints start on. Look above the controls for the current step, your progress and what to do next. The magenta marks show where to act in the drawing. Expand “Line up all nine discs” to see all the steps.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 
 In the side view, you see the end of the wrench handle. The two tips overlap to form a single L shape. Each number lines up with the same disc above and below it.

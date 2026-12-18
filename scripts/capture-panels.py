@@ -135,7 +135,7 @@ def capture_example(page, panel, name, path):
 def tool_positions(page):
     """Include viewport coordinates to catch forced scrolling as well as reflow."""
     return page.evaluate("""() => {
-      const elements = document.querySelectorAll('#tool-controls, #tool-controls button, #tool-disc, #tool-stage');
+      const elements = document.querySelectorAll('#tool-steps, #tool-status, #tool-controls, #tool-controls button, #tool-disc, #tool-stage');
       return Object.fromEntries(Array.from(elements, el => {
         const {x, y, width, height} = el.getBoundingClientRect();
         return [el.id, [x, y, width, height]];
@@ -197,9 +197,14 @@ def capture(browser, engine, args, width, lang, theme):
                 tension.click()
                 expect(tension).to_have_attribute('aria-pressed', pressed)
                 fixed = tabs.bounding_box()
-                if controls.bounding_box()['y'] < fixed['y'] + fixed['height']:
-                    result['overlaps'].append('Tabs cover tool controls after changing tension')
-                for key, box in tool_positions(page).items():
+                current = tool_positions(page)
+                bottom = fixed['y'] + fixed['height']
+                for key in ('tool-steps', 'tool-status', 'tool-controls', 'tool-stage'):
+                    _, y, _, height = current[key]
+                    if y < bottom - 1 or height <= 0:
+                        result['overlaps'].append(f'{key} missing or covered after changing tension')
+                    bottom = y + height
+                for key, box in current.items():
                     if any(abs(value - start_value) >= 1 for value, start_value in zip(box, before[key])):
                         result['overlaps'].append(f'{key} moved after changing tension to {pressed}')
             page.evaluate('window.scrollTo(0, 0)')

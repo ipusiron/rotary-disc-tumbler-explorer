@@ -153,7 +153,9 @@ for (const lang of ['ja', 'en']) {
     assert.ok(lesson.indexOf('kit-heading') >= 0 && lesson.indexOf('kit-heading') < lesson.indexOf('approach-heading'));
     assert.match(lesson,/id="wrench-toggle" aria-pressed="true" aria-controls="tool-face tool-front"/);
     assert.equal(shownControls(lesson),1); // standalone illustration before the exercise
-    assert.ok(pick.indexOf('id="tool-stage"') < pick.indexOf('id="tool-steps"'));
+    const positions=['tool-steps','tool-status','tool-body','tool-why','tool-controls','tool-stage']
+      .map(id=>pick.indexOf(`id="${id}"`));
+    assert.ok(positions.every((pos,i)=>pos>=0 && (!i || pos>positions[i-1])));
     assert.match(pick, /tool-tension/);
     assert.match(panel, /force-kind/);
     const options=panel.slice(0,panel.indexOf('<div id="pick-panel"'));
@@ -747,12 +749,14 @@ test('switching hints changes both guides without resetting a disc', () => {
     click(page,'tool-hints');
     assert.equal(last().cue,null);
     assert.ok(page.elements.get('tool-steps').hidden);
+    assert.equal(page.elements.get('tool-solo').hidden,false);
     assert.ok(page.elements.get('tool-why').hidden);
     assert.equal(last().model.discs[0].depth,before);
     assert.doesNotMatch(text(page,'tool-body'),/もう1段|Push once/);
     click(page,'tool-hints');
     assert.equal(last().model.discs[0].depth,before);
     assert.equal(last().cue.action,'push');
+    assert.equal(page.elements.get('tool-solo').hidden,true);
     click(page,'tool-push');
     assert.equal(last().cue.action,'next');
     assert.equal(last().cue.index,1);
@@ -1679,6 +1683,7 @@ for(const lang of ['ja','en']) {
 test('only the lower pick pushes, down on a left disc and up on a right disc',()=>{
   for(const lang of ['ja','en'])for(let i=0;i<9;i++){
     const {page,emit,draw}=toolGesturePage(lang,'below');
+    click(page,'tool-groove-none');
     const sign=page.viewport.RotaryCore.LOCK.sides[i]==='L'?1:-1;
     const depth=()=>draw().model.discs[i].depth;
     click(page,'tool-tension');
@@ -1700,5 +1705,49 @@ test('only the lower pick pushes, down on a left disc and up on a right disc',()
     emit('pointerup',0,sign*20);
     assert.equal(depth(),4);
     assert.equal(draw().selected,i);
+  }
+});
+
+test('the guide above the controls follows the active setting and the drawing',()=>{
+  for (const lang of ['ja','en']) {
+    const page=boot(lang,{reduce:true});
+    click(page,'tab-tool');
+    const el=id=>page.elements.get(id);
+    const note=()=>text(page,'tool-drag-note');
+    for (const mode of ['none','all','trap']) {
+      click(page,'tool-groove-'+mode);
+      for (const id of ['path-a','step-a']) assert.equal(el(id).hidden,mode==='none');
+      for (const id of ['path-trap','step-trap']) assert.equal(el(id).hidden,mode!=='trap');
+    }
+    click(page,'tool-tension');
+    for (let i=0;i<60;i++) {
+      const {action,index}=page.drawn.at(-1).cue;
+      if (action==='turn') break;
+      assert.ok(action==='push'||action==='next');
+      if (action==='next') assert.ok(note().includes(String(index+1)));
+      click(page,'tool-'+action);
+    }
+    assert.equal(el('compare-cuts').hidden,true);
+    click(page,'tool-turn');
+    assert.equal(el('compare-cuts').hidden,false);
+    for (let i=0;i<9;i++) {
+      page.listeners.get('tool-disc:change')({target:{value:String(i)}});
+      const compare=page.drawn.at(-1).cue.action==='compare';
+      assert.equal(/別の番号|another disc/.test(text(page,'tool-body')),compare);
+      if(compare) assert.match(note(),/溝を比較|compare cuts/);
+    }
+    click(page,'tool-hints');
+    assert.ok(el('compare-cuts').hidden && el('tool-steps').hidden);
+    assert.doesNotMatch(note(),/溝を比較|compare cuts/);
+  }
+});
+
+test('the upper hint switches to restart when the drawing shows an overshoot',()=>{
+  for (const lang of ['ja','en']) {
+    const page=boot(lang);
+    click(page,'tab-tool'); click(page,'tool-tension');
+    for (let i=0;i<4;i++) click(page,'tool-push');
+    assert.equal(page.drawn.at(-1).cue.action,'restart');
+    assert.ok(text(page,'tool-drag-note').includes(text(page,'tool-next')));
   }
 });
