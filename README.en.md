@@ -150,6 +150,8 @@ Switch “Show wrench” on and off to compare front views of the horizontal key
 ④ In the simulator, a pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
 
+The close-up below the front view shows the grooves and bar tip at 4× magnification. Both views in step 4 draw the grooves and bar tip narrower to keep adjacent grooves separate. Groove centers and depths follow the model.
+
 Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.
 
 Hints start on. The directions and magenta marks show which disc to select and when to push.

@@ -906,6 +906,60 @@ test('each learning figure has its own drawing in both languages', () => {
   }
 });
 
+test('picking grooves are distinct recesses in the disc outline at every step',()=>{
+  const {cx,cy,s}=D.FACE;
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.002,`${a} vs ${b}`);
+  for(const mode of ['none','all','trap']) for(let selected=0;selected<C.COUNT;selected++) {
+    const model=C.sampleTool(C.createToolState(mode)), disc=model.discs[selected];
+    const svg=draw('renderFront',{model,selected});
+    const shape=svg.parts('disc-front')[0].getAttribute('d').split('Z')[0];
+    const rim=Array.from(shape.matchAll(/([\d.]+) ([\d.]+)/g),m=>[+m[1],+m[2]]);
+    const floors=svg.parts('dummy-groove-front').concat(svg.parts('full-groove-front'));
+    assert.deepEqual(floors.map(e=>e.dataset.groove).sort(),
+      Object.keys(disc.grooves).filter(k=>disc.grooves[k]).sort());
+    const cuts=floors.map(line=>{
+      assert.equal(line.tag,'line');
+      const name=line.dataset.groove;
+      const index=rim.findIndex(([x,y])=>x===num(line,'x1') && y===num(line,'y1'));
+      assert.ok(index>0 && index+2<rim.length);
+      assert.deepEqual(rim[index+1],[num(line,'x2'),num(line,'y2')]);
+      const step=disc.step+({A:1,B:0,C:-1,half:1})[name];
+      const project=([x,y])=>C.rotateAbout([(x-cx)/s,(cy-y)/s],C.pivotOf(disc.side),C.poseAngle(disc.side,step));
+      const pts=rim.slice(index-1,index+3);
+      const [left,a,b,right]=pts.map(project);
+      near(left[0],a[0]); near(right[0],b[0]); near(a[0]+b[0],0);
+      assert.ok(a[0]<-0.2 && b[0]>0.2 && left[1]<a[1] && right[1]<b[1]);
+      const depth=name==='B'?C.CUT_DEPTH:name==='half'?C.CUT_DEPTH/2:C.DUMMY_DEPTH;
+      near(a[1]+C.DISC_BOTTOM,depth); near(b[1],a[1]);
+      return pts.map(p=>p[0]);
+    }).sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<cuts.length;i++) assert.ok(Math.max(...cuts[i-1])<Math.min(...cuts[i]));
+    assert.match(svg.parts('inset-use')[0].getAttribute('transform'),/scale\(4\)/);
+  }
+});
+
+test('the picking bar stays centered under each groove without crossing its sides',()=>{
+  const {cx,cy,s}=D.FACE;
+  for(const mode of ['none','all','trap']) for(let selected=0;selected<C.COUNT;selected++){
+    for(let depth=0;depth<=C.REST;depth++){
+      const depths=[...C.LOCK.steps]; depths[selected]=depth;
+      const model=C.sampleTool({...C.createToolState(mode),tension:true,tried:true,depths});
+      const disc=model.discs[selected], svg=draw('renderFront',{model,selected,angle:model.angle});
+      const points=polygon(svg.parts('bar-front')[0]);
+      const top=Math.min(...points.map(p=>p[1]));
+      const tip=points.filter(p=>p[1]===top).map(p=>p[0]);
+      assert.equal(tip.length,2);
+      if(!disc.under) continue;
+      const line=svg.all().find(node=>node.dataset.groove===disc.under);
+      const floor=[1,2].map(i=>C.rotateAbout([(num(line,'x'+i)-cx)/s,(cy-num(line,'y'+i))/s],
+        C.pivotOf(disc.side),disc.pose));
+      assert.ok(cx+s*floor[0][0]<Math.min(...tip) && cx+s*floor[1][0]>Math.max(...tip));
+      assert.ok(Math.abs(floor[0][0]+floor[1][0])<.002);
+      assert.ok(top>=cy-s*floor[0][1]-.01);
+    }
+  }
+});
+
 test('the depth comparison keeps the reference fixed and draws the second cut to scale', () => {
   const svg = new Node('svg');
   D.renderCuts(svg,{ index:4, room:C.CUT_DEPTH/2 },'ja');

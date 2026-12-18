@@ -855,7 +855,7 @@
     const m = C.sampleTool(tool.mech);
     setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + (tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
       trap ? U('2枚のディスクに半切り欠きがあります。手応えとバーの動きを見比べてください。','Two discs have half cuts. Compare the feedback with how far the bar moves.') :
-      U('B溝の手前にあるのがA溝、通り過ぎた先にあるのがC溝です。','A comes before the full cut B, and C comes after it.')));
+      U('「全部」では、段差に応じてB溝の手前にA溝、先にC溝、またはその両方が付きます。','With “All” selected, the step determines whether a disc has A before B, C after B, or both.')));
     $('step-a').hidden = simple;
     $('step-trap').hidden = !trap;
     setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));

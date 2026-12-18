@@ -610,18 +610,64 @@
     return {cx,cy,s,FX,FY,at};
   }
 
+  // In the picking illustration, adjacent centers can be closer together
+  // than the full width of a cut. Narrow only the drawn mouths and the
+  // matching neck. Keep every center, depth, pivot and angle in model space.
+  const FULL_MOUTH = .64, SHALLOW_MOUTH = .48, NECK_WIDTH = .4;
+  function toolRim(disc) {
+    const c=core(), side=disc.side, pivot=c.pivotOf(side);
+    const slots=[];
+    const rim=side==='L' ? c.DISC.points : c.DISC.points.map(([x,y])=>[-x,y]).reverse();
+    for(const [name,delta] of [['B',0],['A',1],['half',1],['C',-1]]) {
+      if(!disc.grooves[name])continue;
+      const turn=c.poseAngle(side,disc.step+delta);
+      const back=p=>c.rotateAbout(p,pivot,-turn);
+      const posed=rim.map(p=>c.rotateAbout(p,pivot,turn));
+      // Meet the actual outer edge on both sides of each recess. A slot
+      // can straddle two facets, so intersect its two walls separately.
+      const edge=x=>{
+        let hit;
+        posed.forEach(([ax,ay],i)=>{
+          const [bx,by]=posed[(i+1)%posed.length];
+          if(ax<=x && x<bx) {
+            const y=ay+(by-ay)*(x-ax)/(bx-ax);
+            if(!hit || y<hit.y)hit={i,y};
+          }
+        });
+        return hit;
+      };
+      const full=name==='B', trap=name==='half';
+      const r=(full||trap?FULL_MOUTH:SHALLOW_MOUTH)/2;
+      const y=-c.DISC_BOTTOM+(full?c.CUT_DEPTH:trap?c.CUT_DEPTH/2:c.DUMMY_DEPTH);
+      const lo=edge(-r), hi=edge(r);
+      slots.push({name,start:lo.i,end:hi.i,points:[[-r,lo.y],[-r,y],[r,y],[r,hi.y]].map(back)});
+    }
+    // Both outlines run from left to right along the lower arm.
+    slots.sort((a,b)=>a.points[0][0]-b.points[0][0]);
+    const outline=[];
+    let cursor=0;
+    for(const slot of slots) {
+      outline.push(...rim.slice(cursor,slot.start+1),...slot.points);
+      cursor=slot.end+1;
+    }
+    outline.push(...rim.slice(cursor));
+    return {outline,slots};
+  }
+
   // The key, picking and damage views show the same bar at different scales.
-  function drawBarFront(parent,at,drop=0) {
+  function drawBarFront(parent,at,drop=0,narrow=false) {
     const c=core();
-    return el(parent,'polygon',{points:points(c.barSection(drop).map(at)),fill:C.bar,stroke:C.barEdge,
-      'stroke-width':1.4,'stroke-linejoin':'round','data-part':'bar-front','data-drop':n(drop*c.BAR_TRAVEL)});
+    const profile=c.barSection(drop).map(([x,y])=>
+      at([narrow && Math.abs(x)===c.BAR_NECK_HALF?Math.sign(x)*NECK_WIDTH/2:x,y]));
+    return el(parent,'polygon',{points:points(profile),fill:C.bar,stroke:C.barEdge,
+      'stroke-width':narrow?1:1.4,'stroke-linejoin':'round','data-part':'bar-front','data-drop':n(drop*c.BAR_TRAVEL)});
   }
   function drawBarGroove(svg,parent,at) {
     return el(parent,'polygon',{points:points(grooveOutline().map(at)),fill:hatch(svg,'groove-hatch-front-'+titleSequence),
       stroke:C.hatch,'stroke-width':1.2,'data-part':'bar-groove-front'});
   }
   // Shared by the live front view, its magnifier and the lesson cards.
-  function drawFrontSection(svg,m,disc,angle) {
+  function drawFrontSection(svg,m,disc,angle,showGrooves=false) {
     const c=core(), F=FACE;
     const {cx,cy,s,FX,FY,at}=frontCoordinates();
     // Everything that the close-up shows again, in one group.
@@ -649,22 +695,25 @@
     const swing = swingOf(disc);
     const discGroup = el(moving, 'g', { transform: 'rotate(' + n(-disc.pose) + ' ' + FX(pivot[0]) + ' ' + FY(pivot[1]) + ')', 'data-part': 'disc-turning', 'data-angle': n(disc.pose), 'data-swing': n(swing) });
     const path = function (pts) { return 'M ' + pts.map(function (p) { return at(p).join(' '); }).join(' L ') + ' Z'; };
-    el(discGroup, 'path', { d: path(shape.points) + ' ' + shape.holes.map(function (h) { return path(ring(h.at, h.r)); }).join(' '), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'data-part': 'disc-front', 'data-offset': n(disc.offset) });
-    // Dummy grooves (only when the discs have them): a step either side of the cut.
-    [['A', 1], ['C', -1], ['half', 1]].forEach(function (g) {
-      if (!disc.grooves[g[0]]) return;
-      const p = c.cutCenter(disc.side, disc.step + g[1], 0);
-      if (m.tool) {
-        const w = g[0] === 'half' ? c.CUT_WIDTH : DUMMY_WIDTH;
-        const h = g[0] === 'half' ? c.CUT_DEPTH / 2 : c.DUMMY_DEPTH;
-        const depth = disc.step + g[1];
-        const slot = [[-w/2,-.14],[-w/2,h],[w/2,h],[w/2,-.14]].map(([x,y]) =>
-          at(c.rotateAbout([x,y-c.DISC_BOTTOM],pivot,-c.poseAngle(disc.side,depth))));
-        el(discGroup,'polyline',{points:points(slot),fill:C.chamber,stroke:C.keyEdge,'stroke-width':.7,'data-part':'dummy-groove-front','data-groove':g[0]});
-        return;
+    const profile=m.tool ? toolRim(disc) : null;
+    const outline=profile ? profile.outline : shape.points;
+    el(discGroup, 'path', { d: path(outline) + ' ' + shape.holes.map(function (h) { return path(ring(h.at, h.r)); }).join(' '), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': profile ? 1 : 1.6, 'stroke-linejoin': 'round', 'data-part': 'disc-front', 'data-offset': n(disc.offset) });
+    if(profile) {
+      // Keep the full and half cuts neutral during the trap exercise.
+      const highlight=showGrooves && !m.sample.discs.some(d=>d.grooves.half);
+      for(const {name,points:slot} of profile.slots) {
+        const [a,b]=slot.slice(1,3).map(at);
+        const stroke=highlight ? (name==='B'?C.good:C.blocked) : colors[1];
+        line(discGroup,...a,...b,{stroke,'stroke-width':1.1,
+          'data-part':name==='B'?'full-groove-front':'dummy-groove-front','data-groove':name});
       }
-      el(discGroup, 'circle', { cx: FX(p[0]), cy: FY(p[1]), r: 1.6, fill: colors[1], opacity: .6, 'data-part': 'dummy-groove-front', 'data-groove': g[0] });
-    });
+    } else {
+      for(const [name,offset] of [['A',1],['C',-1]]) {
+        if(!disc.grooves[name]) continue;
+        const p=c.cutCenter(disc.side,disc.step+offset,0);
+        el(discGroup, 'circle', { cx: FX(p[0]), cy: FY(p[1]), r: 1.6, fill: colors[1], opacity: .6, 'data-part': 'dummy-groove-front', 'data-groove': name });
+      }
+    }
     // The pivot rod (of this side) and the backup pin under the key.
     el(moving, 'circle', { cx: FX(pivot[0]), cy: FY(pivot[1]), r: n(c.DISC.rod * s), fill: C.rod, 'data-part': 'axis-rod' });
     el(moving, 'circle', { cx: FX(c.DISC.pin.at[0]), cy: FY(c.DISC.pin.at[1]), r: n(c.DISC.pin.r * s), fill: C.rod, 'data-part': 'backup-pin' });
@@ -702,7 +751,7 @@
     // the plug starts to turn.
     let barPoint = null;
     if (m.bar) {
-      drawBarFront(moving,at,drop);
+      drawBarFront(moving,at,drop,m.tool);
       barPoint = [-c.BAR_HALF, -(c.DISC_BOTTOM + c.BAR_GAP + c.BAR_NECK + (c.BAR_BODY - c.BAR_NECK) / 2) + drop * c.BAR_TRAVEL];
     }
     el(scene, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: 'none', stroke: C.shear, 'stroke-width': 2.4, 'stroke-dasharray': '4 4', 'pointer-events': 'none', 'data-part': 'shear-line-front' });
@@ -725,7 +774,7 @@
     const labelSize = tight ? 24 : 22;
     const labelWidth = function (content) { return content.length * labelSize * (en ? .56 : 1); };
     if (tight) svg.setAttribute('viewBox', '0 4 500 ' + (INSET.height - 8));
-    const {sceneId, from, pivot, colors, barPoint, along, swing, drop} = drawFrontSection(svg,m,disc,angle);
+    const {sceneId, from, pivot, colors, barPoint, along, swing, drop} = drawFrontSection(svg,m,disc,angle,Boolean(state.cue));
     text(svg, 20, 32, en ? 'Disc ' + (selected + 1) + ' (' + sideName + ')' : (selected + 1) + '番のディスク（' + sideName + '）', { 'font-size': labelSize, 'font-weight': 700, 'data-part': 'front-heading' });
     // How far the plug has turned: only while it is turned.
     if (angle > 0) text(svg, 484, 32, (en ? 'Plug: ' : '内筒：') + (state.displayAngle ?? Math.round(angle)) + '°', { 'font-size': labelSize, 'font-weight': 700, 'text-anchor': 'end', 'data-part': 'plug-angle' });
@@ -797,8 +846,8 @@
     // (whose English words reach far across); then the caption.
     text(svg, 16, tight ? 412 : 408, swingWords(swing, en), { 'font-size': labelSize, fill: C.muted, 'data-part': 'swing-angle' });
     if (!tight) text(svg, 250, 436, en ? 'Disc ' + (selected + 1) + ', seen from the key side' : (selected + 1) + '番のディスクを鍵の入口から見た図', { 'font-size': 20, 'text-anchor': 'middle', fill: C.muted, 'data-part': 'front-caption' });
-    // The close-up: the same drawing (the group above, used again), INSET.zoom
-    // times larger, centered on the bar at the bottom and turned back with the
+    // Reuse the front view at 4x for the small picking grooves and 3x
+    // elsewhere, centered on the bar at the bottom and turned back with the
     // plug, so the bar stays in the middle and the housing and its groove
     // move away as the plug turns.
     const middle = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL;
@@ -806,6 +855,7 @@
     // bar, so the lower edge of the disc and the bottom of its cut are in the
     // close-up as well as the groove under the bar.
     const P = [cx, FY(-middle + INSET.below)], I = INSET, icx = I.x + I.width / 2, icy = I.y + I.height2 / 2;
+    const zoom=m.tool?4:I.zoom;
     const clipId = 'inset-clip-' + titleSequence;
     const clip = el(el(svg, 'defs', {}), 'clipPath', { id: clipId });
     el(clip, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8 });
@@ -815,7 +865,7 @@
     text(inset, I.x, I.y - 8, caption, { 'font-size': tight ? 24 : 20, 'font-weight': 700, fill: C.text, 'data-part': 'inset-title' });
     const view = el(inset, 'g', { 'clip-path': 'url(#' + clipId + ')' });
     el(view, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, fill: C.bg });
-    el(view, 'use', { href: '#' + sceneId, transform: 'translate(' + n(icx) + ' ' + n(icy) + ') scale(' + I.zoom + ') translate(' + n(-P[0]) + ' ' + n(-P[1]) + ') rotate(' + n(-angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'inset-use' });
+    el(view, 'use', { href: '#' + sceneId, transform: 'translate(' + n(icx) + ' ' + n(icy) + ') scale(' + zoom + ') translate(' + n(-P[0]) + ' ' + n(-P[1]) + ') rotate(' + n(-angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'inset-use' });
     el(inset, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8, fill: 'none', stroke: C.stroke, 'stroke-width': 1.5, 'data-part': 'inset-frame' });
     if (m.tool && state.cue) drawCue(svg,state.cue,en);
   }
