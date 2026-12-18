@@ -1799,3 +1799,169 @@ test('the gold tip moves across the keyway, with matching front and lower projec
     }
   }
 });
+
+test('the two key depths tilt one plate over a fixed bar with one or two deep cuts',()=>{
+  for(const lang of ['ja','en']) for(const [kind,last,number] of [['wide',2,1],['double',3,2]]){
+    const svg=new Node('svg');
+    D.renderGatePair(svg,kind,lang);
+    const panels=svg.parts('gate-view');
+    assert.deepEqual(panels.map(p=>num(p,'data-key-depth')),[1,last]);
+    for(const [i,panel] of panels.entries()){
+      assert.equal(num(panel,'data-angle'),C.poseAngle('L',i?last:1));
+      const [lens]=panel.parts('gate-lens');
+      const floors=lens.parts('gate-floor');
+      assert.equal(floors.length,number);
+      const bars=panel.parts('bar-front');
+      assert.equal(bars.length,2);
+      const [bar]=lens.parts('bar-front');
+      assert.equal(num(bar,'data-drop'),C.BAR_TRAVEL);
+      const top=bar.getAttribute('points').split(' ').map(v=>v.split(',').map(Number)).slice(5,7);
+      assert.equal((top[0][0]+top[1][0])/2,90+180*i);
+      const [frame]=lens.childNodes;
+      for(const f of floors) for(const end of [1,2]) {
+        assert.ok(num(f,'x'+end)>num(frame,'x') && num(f,'x'+end)<num(frame,'x')+num(frame,'width'));
+        assert.ok(num(f,'y'+end)>num(frame,'y') && num(f,'y'+end)<num(frame,'y')+num(frame,'height'));
+      }
+      const [fit]=floors.filter(f=>num(f,'x1')<=top[0][0] && num(f,'x2')>=top[1][0]);
+      assert.ok(fit && Math.max(num(fit,'y1'),num(fit,'y2'))<top[0][1]);
+      if(number===2)assert.equal(fit,floors[1-i]);
+    }
+  }
+});
+
+test('the full cut, dummy and half cut use one scale and the correct reference line',()=>{
+  for(const lang of ['ja','en']){
+    const svg=new Node('svg');
+    D.renderGateDepths(svg,lang);
+    const samples=svg.parts('depth-sample');
+    assert.deepEqual(samples.map(s=>num(s,'data-depth')),[C.CUT_DEPTH,C.DUMMY_DEPTH,C.CUT_DEPTH/2]);
+    assert.equal(num(samples[0],'data-width'),num(samples[2],'data-width'));
+    const [ref]=svg.parts('depth-reference');
+    for(const [i,s] of samples.entries()){
+      const floor=s.all().find(c=>c.tag==='line');
+      assert.equal(num(floor,'y1')===num(ref,'y1'),i===0);
+      assert.equal(num(s,'data-depth')>=C.BAR_TRAVEL-C.BAR_GAP,i===0);
+    }
+  }
+});
+
+test('the saw and drill use the same slide and dial with synchronized, reversible views',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  for(const [kind,wall] of [[1,false],[2,false],[2,true],[1,false]]){
+    const update=p=>D.renderTurnDemo(side,front,{
+      kind,wall,progress:p,insertion:Math.min(1,p/40),cursor:Math.max(0,p-40)*1.5,
+      cut:Math.min(1,Math.max(0,p-40)/(kind===1?20:60)),
+      out:kind===1?Math.max(0,p-70)/30:0
+    },'ja',String(p));
+    update(0);
+    const slide=side.querySelector('[data-turn-drag="slide"]');
+    const handle=front.parts('turn-handle')[0];
+    const pos=()=>parseFloat(slide.getAttribute('transform').split('(')[1]);
+    const initial=pos();
+    assert.ok(front.querySelector('[data-turn-drag="turn"]'));
+    assert.equal(side.parts('attachment-side').length,1);
+    assert.equal(side.parts('section-bar').length,1);
+    assert.equal(front.parts('guide-in-slot')[0].getAttribute('opacity'),'0');
+    update(40);
+    assert.ok(pos()>initial);
+    assert.equal(front.parts('guide-in-slot')[0].getAttribute('opacity'),'1');
+    assert.equal(side.dataset.phase,'0');
+    assert.equal(front.dataset.phase,'0');
+    update(60);
+    assert.equal(side.dataset.phase,wall?'2':'1');
+    assert.equal(front.dataset.phase,side.dataset.phase);
+    assert.equal(handle.getAttribute('transform'),'rotate(30)');
+    if(kind===1){
+      assert.equal(side.parts('moving-plug')[0].getAttribute('transform'),'translate(0 0)');
+      update(85);
+      assert.equal(front.getAttribute('data-separating'),'true');
+    }else{
+      assert.equal(front.parts('bore-detail')[0].getAttribute('opacity'),wall?'0':'1');
+      const id=wall?'housing-loss':'bar-loss';
+      assert.match(side.parts(id)[0].getAttribute('transform'),/scale\(0\.33/);
+      assert.match(front.parts(id)[0].getAttribute('transform'),/scale\(0\.33/);
+    }
+    update(100);
+    assert.equal(front.getAttribute('data-separating'),null);
+    assert.equal(handle.getAttribute('transform'),'rotate(90)');
+    assert.equal(slide.getAttribute('opacity'),'0');
+    update(0);
+    assert.equal(pos(),initial);
+    assert.equal(side.dataset.phase,'0');
+    assert.equal(front.dataset.phase,'0');
+    assert.equal(slide.getAttribute('opacity'),'1');
+    assert.equal(handle.getAttribute('transform'),'rotate(0)');
+  }
+});
+
+// Exercise all fifteen contiguous groups and all thirty-five key positions.
+function visitGroupDiscs(check) {
+  const svg=new Node('svg');
+  for(const lang of ['ja','en']) for(let low=0;low<=C.MAX_DEPTH;low++){
+    for(let high=low;high<=C.MAX_DEPTH;high++){
+      const group=Array.from({length:high-low+1},(_,i)=>low+i);
+      for(const depth of group){
+        D.renderGroupDisc(svg,group,depth,lang);
+        const id=lang+' ['+group+'] depth '+depth;
+        const panels=svg.parts('gate-view');
+        assert.equal(panels.length,1,id);
+        const [panel]=panels;
+        assert.equal(num(panel,'data-key-depth'),depth,id);
+        assert.equal(num(panel,'data-angle'),C.poseAngle('L',depth),id);
+        assert.equal(panel.parts('gate-floor').length,2,id);
+        const [lens]=panel.parts('gate-lens');
+        assert.equal(lens.parts('gate-floor').length,1,id);
+        for(const view of [panel,lens]){
+          const frame=view.querySelector(':scope > rect');
+          const [bar]=view.parts('bar-front'), [floor]=view.parts('gate-floor');
+          const ends=[1,2].map(i=>[num(floor,'x'+i),num(floor,'y'+i)]);
+          check({low,high,depth,frame,bar,floor,ends,view,zoom:view===lens,id:id+(view===lens?' detail':' overview')});
+        }
+      }
+    }
+  }
+}
+
+test('every grouped cut fits both frames and clears the full top edge of the bar',()=>{
+  visitGroupDiscs(({frame,bar,floor,ends,zoom,id})=>{
+    const radius=num(floor,'stroke-width')/2;
+    for(const [x,y] of ends){
+      assert.ok(x-radius>=num(frame,'x') && x+radius<=num(frame,'x')+num(frame,'width'),id+' x='+x);
+      assert.ok(y-radius>=num(frame,'y') && y+radius<=num(frame,'y')+num(frame,'height'),id+' y='+y);
+    }
+    const [[x1,y1],[x2,y2]]=ends;
+    const top=polygon(bar).slice(5,7);
+    assert.equal((top[0][0]+top[1][0])/2,90,id);
+    // A sloping floor need only clear the bar where they overlap.
+    // At full size check the outlines, and in the lens include both strokes.
+    const margin=zoom?radius+num(bar,'stroke-width')/2:0;
+    for(const [x,y] of top){
+      assert.ok(x1<x && x<x2,id);
+      const floorY=y1+(x-x1)*(y2-y1)/(x2-x1);
+      assert.ok(y-floorY>margin,id+' gap='+(y-floorY));
+    }
+  });
+});
+
+test('the two walls of a grouped cut rotate with the same left disc at every depth',()=>{
+  visitGroupDiscs(({low,high,depth,bar,ends,view,zoom,id})=>{
+    const scale=zoom?18:6;
+    const yOrigin=polygon(bar)[5][1]+C.barSection(1)[5][1]*scale;
+    const [plate]=view.parts(zoom?'gate-detail':'gate-disc');
+    const rim=plate.getAttribute('d').slice(1,-1).split(' ').map(p=>p.split(',').map(Number));
+    // The left wall belongs to the highest depth, the right to the lowest.
+    // Undo the rotation and compare both ends of each wall in disc space.
+    const k=rim.findIndex(([x,y])=>x===ends[0][0] && y===ends[0][1]);
+    assert.ok(k>0,id);
+    assert.deepEqual(rim.slice(k,k+2),ends,id);
+    for(const [step,offset,at] of [[high,0,k-1],[low,2,k+1]]){
+      const ref=C.discShape('L',step);
+      for(let j=0;j<2;j++){
+        const [x,y]=rim[at+j];
+        const point=C.rotateAbout([(x-90)/scale,(yOrigin-y)/scale],C.DISC.pivot,-C.poseAngle('L',depth));
+        const [a,b]=ref.points[ref.parts.indexOf('cut')+offset+j];
+        assert.ok(Math.hypot(point[0]-a,point[1]-b)<.0002,id+' wall '+step);
+      }
+    }
+  });
+});

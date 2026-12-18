@@ -78,7 +78,8 @@ function boot(lang, options = {}) {
   const drawn = [];
   context.RotaryDiagrams = {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
-    renderToolFace() {}, renderKit() {}, renderCountEdge() {},
+    renderToolFace() {}, renderKit() {}, renderCountEdge() {}, renderGatePair() {}, renderGateDepths() {},
+    renderGroupDisc(svg,group,depth,lang) { svg.dataset.example={group:Array.from(group),depth,lang}; },
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderGrooveProfile() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
     damageTravel:context.RotaryDiagrams.damageTravel,
@@ -1941,3 +1942,178 @@ test('compact guide counts only the stages present for the selected setting',()=
     }
   }
 });
+
+test('the fixed disc examples precede the adjacent-depth calculator in both languages',()=>{
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-count');
+    const panel=page.markup().split('<details id="count-advanced">')[1].split('</details>')[0];
+    const ids=['gate-wide','gate-double','gate-depths','group-example','group-experiment'];
+    const pos=ids.map(id=>panel.indexOf('id="'+id+'"'));
+    assert.ok(pos.every((n,i)=>n>=0 && (i===0 || n>pos[i-1])));
+    assert.match(panel,lang==='ja'?/段差1と3/:/Depths 1 and 3/);
+    assert.match(panel,lang==='ja'?/同じ幅でも深さは半分/:/as wide as B but only half as deep/);
+    assert.match(panel,lang==='ja'?/隣り合う段差/:/adjacent depths/);
+    assert.equal(text(page,'group-total'),'301,327,047');
+  }
+});
+
+for(const lang of ['ja','en']){
+  for(const [kind,name] of [[1,'hole saw'],[2,'drill']]){
+    test(lang+' · '+name+' uses the main motion controls independently of the comparison',()=>{
+      const page=boot(lang,{reduce:true});
+      const el=id=>page.elements.get(id);
+      const press=id=>click(page,id);
+      const progress=()=>Number(el('turn-progress').value);
+      for(const id of ['tab-tool','tool-kind-force','force-kind-'+kind])press(id);
+      assert.equal(el('turn-demo').hidden,true);
+      assert.equal(el('cut-demo').hidden,false);
+      assert.equal(el('force-comparison').hidden,true);
+      assert.equal(el('turn-progress').value,'0');
+      for(const expected of [40,60,100,60]){
+        const before=page.drawn.length;
+        press('turn-next');
+        assert.equal(progress(),expected);
+        assert.ok(page.drawn.length>before);
+        assert.ok(text(page,'turn-state').trim());
+        assert.ok(text(page,'turn-next').trim());
+        assert.equal(el('force-comparison').hidden,true);
+      }
+      press('turn-compare');
+      assert.equal(el('force-comparison').hidden,false);
+      assert.equal(progress(),60);
+      press('force-phase-2');
+      assert.equal(progress(),60);
+      const comparison=el('force-progress').value;
+      page.listeners.get('turn-progress:input')({target:{value:'83'}});
+      assert.equal(progress(),83);
+      assert.equal(el('force-progress').value,comparison);
+      press('turn-reset');
+      assert.equal(progress(),0);
+      assert.equal(el('force-progress').value,comparison);
+      press('turn-compare');
+      assert.equal(el('force-comparison').hidden,true);
+      press('turn-next');
+      press('force-kind-0');
+      assert.equal(el('turn-demo').hidden,false);
+      assert.equal(el('cut-demo').hidden,true);
+      assert.equal(progress(),0);
+    });
+
+    test(lang+' · '+name+' side and front drags respect the pause and restore cancelled moves',()=>{
+      const page=boot(lang,{reduce:true,rect:id=>({left:0,top:0,width:id==='cut-side'?640:380,height:354})});
+      for(const id of ['tab-tool','tool-kind-force','force-kind-'+kind])click(page,id);
+      const at=(view,event,clientX,clientY,pointerId=1)=>page.listeners.get('cut-'+view+':pointer'+event)({
+        clientX,clientY,pointerId,button:0,isPrimary:true,preventDefault(){},target:{closest(){return true;}}
+      });
+      const progress=()=>Number(page.elements.get('turn-progress').value);
+      at('front','down',190,20);at('front','up',347,177);
+      assert.equal(progress(),0);
+      at('side','down',50,170);at('side','move',110,170,2);
+      assert.equal(progress(),0);
+      at('side','move',110,170);
+      assert.ok(progress()>0 && progress()<40);
+      at('side','cancel',110,170);
+      assert.equal(progress(),0);
+      at('side','down',50,170);at('side','up',200,170);
+      assert.equal(progress(),40);
+      at('front','down',190,20);at('front','up',347,177);
+      assert.equal(progress(),60);
+      at('front','down',268,41);at('front','move',313,82);
+      assert.ok(progress()>60 && progress()<100);
+      at('front','cancel',313,82);
+      assert.equal(progress(),60);
+      at('front','down',268,41);at('front','up',347,177);
+      assert.equal(progress(),100);
+      at('front','down',347,177);at('front','up',190,20);
+      assert.equal(progress(),40);
+    });
+  }
+  test(lang+' · changing the drill example restarts the main motion in both directions',()=>{
+    const page=boot(lang,{reduce:true});
+    for(const id of ['tab-tool','tool-kind-force','force-kind-2','drill-case-bar'])click(page,id);
+    for(const target of ['wall','bar']){
+      click(page,'turn-next');
+      click(page,'turn-next');
+      assert.equal(page.elements.get('turn-progress').value,'60');
+      click(page,'drill-case-'+target);
+      assert.equal(page.elements.get('turn-progress').value,'0');
+      assert.equal(page.elements.get('cut-demo').hidden,false);
+      assert.equal(page.elements.get('force-comparison').hidden,true);
+    }
+  });
+}
+
+for (const lang of ['ja','en']) {
+  test(lang+' · each group has a different candidate and changing keys only tilts that candidate',()=>{
+    const page=boot(lang),el=id=>page.elements.get(id);
+    click(page,'tab-count');
+    const join=(i,v)=>page.listeners.get('join-'+i+':change')({target:{checked:v}});
+    const model=i=>el('candidate-disc-'+i).dataset.example;
+    const candidates=()=>Array.from({length:5},(_,i)=>i).filter(i=>!el('candidate-'+i).hidden).map(model);
+    join(4,true);
+    assert.deepEqual(candidates(),[
+      {group:[0],depth:0,lang},{group:[1,2],depth:1,lang},{group:[3,4],depth:3,lang}
+    ]);
+    assert.equal(text(page,'group-total'),'215,233,605');
+    assert.equal(el('group-shape-0').tabIndex,-1);
+    const fixed=model(0),last=model(2);
+    click(page,'group-shape-2');
+    assert.equal(model(0),fixed);
+    assert.equal(model(2),last);
+    assert.equal(model(1).depth,2);
+    assert.equal(el('group-shape-2').tabIndex,0);
+    assert.equal(el('group-shape-1').tabIndex,-1);
+    const keyboard=(d,key)=>page.listeners.get('group-shape-'+d+':keydown')({key,preventDefault(){}});
+    keyboard(3,'End');
+    assert.equal(model(2).depth,4);
+    keyboard(2,'ArrowRight');
+    assert.deepEqual(candidates().map(v=>v.depth),[0,2,4]);
+    assert.equal(text(page,'group-total'),'215,233,605');
+    click(page,'group-disc-2');
+    assert.equal(candidates().length,5);
+    click(page,'group-disc-1');
+    assert.deepEqual(candidates().map(v=>v.depth),[0,2,4]);
+    click(page,'count-one');
+    assert.equal(text(page,'group-total'),'1,171,875');
+    click(page,'group-reset');
+    assert.deepEqual(candidates().map(v=>v.group),[[0],[1],[2],[3],[4]]);
+    join(2,true);join(4,true);
+    assert.deepEqual(candidates().map(v=>v.depth),[0,1,3]);
+  });
+
+  test(lang+' · the list of candidates follows every split, depth limit and empty slot',()=>{
+    const page=boot(lang),el=id=>page.elements.get(id);
+    click(page,'tab-count');
+    const set=(id,value)=>page.listeners.get(id+':change')({target:{value:String(value)}});
+    for(let mask=0;mask<16;mask++){
+      for(let i=1;i<5;i++)page.listeners.get('join-'+i+':change')({target:{checked:Boolean(mask & (1<<(i-1)))}});
+      for(let n=2;n<=5;n++){
+        set('count-steps',n);
+        const keys=[[0]];
+        for(let i=1;i<n;i++){
+          if(mask & (1<<(i-1)))keys.at(-1).push(i);
+          else keys.push([i]);
+        }
+        for(let i=0;i<5;i++){
+          assert.equal(el('candidate-'+i).hidden,i>=keys.length);
+          assert.equal(el('group-shape-'+i).hidden,i>=n);
+          if(i>=keys.length)continue;
+          const data=el('candidate-disc-'+i).dataset.example;
+          assert.deepEqual(data.group,keys[i]);
+          assert.ok(keys[i].includes(data.depth));
+          assert.equal(keys[i].filter(d=>el('group-shape-'+d).tabIndex===0).length,keys[i].length>1?1:0);
+        }
+      }
+    }
+    click(page,'group-shape-4');
+    set('count-steps',3);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,0);
+    set('count-steps',5);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,4);
+    set('count-discs',0);
+    assert.equal(el('group-experiment').hidden,true);
+    set('count-discs',9);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,4);
+  });
+}

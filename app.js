@@ -44,6 +44,7 @@
     quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, quizMode:'all', beforeReset:null,
     count: {
       steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,empty:Array(C.COUNT).fill(false),
+      trials:Array.from({length:C.COUNT},()=>Array.from({length:C.MAX_DEPTH+1},(_,d)=>d)),
       joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
     },
     // The tab "How a disc works": how the solid disc and the four discs are
@@ -88,7 +89,7 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', topView: false, viewChosen: false, confirmed: false, revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, wall: false, compare: false, compareView: 'front', view: 'stack', topView: false, viewChosen: false, confirmed: false, revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   function grooveExamples() {
@@ -300,7 +301,7 @@
           <p>${U('④の「ダミーの溝」で選べる3つのパターンを比べます。図は段差2の右のディスクを正面から見たものです。下端の溝の間隔を広げ、破線で本物の切り欠き（B溝）の深さを示しています。④で「全部」を選び、6番の正面図と見比べてください。','Compare the three dummy groove settings in step 4. Each diagram shows the lower edge of a right disc at step 2, seen from the front. The grooves are spaced farther apart for clarity. The dashed line marks the depth of the full cut B. In step 4, choose “All” and compare the front view of disc 6.')}</p>
           <div class="groove-examples">${grooveExamples()}</div>
           <p class="small">${U('「全部」でも、ダミーの溝は段差によって違います。段差0・1ではA溝だけ、2・3ではA溝とC溝、4ではC溝だけです。','With “All” selected, the dummy grooves depend on the step. Steps 0 and 1 have A only, steps 2 and 3 have A and C, and step 4 has C only.')}</p>
-          <p class="kit-result">${U('半切り欠きのあるディスクを<strong>トラップタンブラー</strong>と呼びます。半切り欠きにバーが入ると、手応えはB溝に入ったときと似ています。ところが、バーの先は外筒の溝に残り、内筒は途中で止まります。','A disc with a half cut is called a <strong>trap tumbler</strong>. The half cut can feel like B, but the tip of the bar stays in the housing groove and stops the plug from turning farther.')}</p>
+          <p class="kit-result">${U('半切り欠きのあるディスクを<strong>トラップタンブラー</strong>と呼びます。半切り欠きにバーが入ると、手応えはB溝に入ったときと似ています。ところが、バーの先は外筒の溝に残り、内筒は途中で止まります。「鍵違いを数える」の発展では、2つの切り欠きがどちらも深い例と比べられます。','A disc with a half cut is called a <strong>trap tumbler</strong>. The half cut can feel like B, but the tip of the bar stays in the housing groove and stops the plug from turning farther. Compare this with the two deep cuts under “Explore further” on the “How many keys?” tab.')}</p>
         </section>
       </div>
       <div id="pick-panel">
@@ -367,11 +368,15 @@
         </section>
         <section class="kit-lesson" aria-labelledby="damage-heading">
           <h2 id="damage-heading"><span>3</span><b id="damage-action"></b></h2>
-          <div id="turn-demo" hidden>
-            <div class="turn-views">
-              <figure><figcaption>${U('真横から（断面）','Side · insertion')}</figcaption>${svg('turn-side')}</figure>
-              <figure><figcaption>${U('正面から','Front · rotation')}</figcaption>${svg('turn-front')}</figure>
+          <div id="motion-demo">
+            <div id="drill-options" hidden>
+              <strong>${U('損傷の例','Damage example')}</strong>
+              ${toolGroup('drill-case',U('損傷の例','Damage example'),[['bar','バー','Bar'],['wall','外筒の溝の壁','Groove wall']])}
             </div>
+            ${['turn','cut'].map(prefix=>`<div class="turn-views" id="${prefix}-demo" hidden>
+              <figure><figcaption>${U('真横から（断面）','Side · section')}</figcaption>${svg(prefix+'-side')}</figure>
+              <figure><figcaption>${U('正面から','Front')}</figcaption>${svg(prefix+'-front')}</figure>
+            </div>`).join('')}
             <div class="turn-actions">
               <input type="range" id="turn-progress" min="0" max="100" value="0" aria-label="${U('挿入から回転までの動きを追う','Review insertion and rotation')}" aria-describedby="turn-tip">
               ${button('turn-next','','','primary')}
@@ -380,7 +385,7 @@
             <div class="turn-status" role="status" aria-atomic="true">
               <strong id="turn-state"></strong> <span id="turn-tip"></span>
             </div>
-            <p class="small">${U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.')}</p>
+            <p class="small" id="motion-note"></p>
             <button type="button" id="turn-compare" aria-expanded="false" aria-controls="force-comparison"></button>
           </div>
           <div id="force-comparison" class="tool-work">
@@ -414,9 +419,49 @@
     const phase=p<40?'insert':p<55?'turn':p<=70?'stop':p<100?'slip':'end';
     return {insertion,cursor,angle,phase};
   }
+  // In all three demonstrations the first gesture positions the object.
+  // The dot then scrubs an illustration. Its travel is not a tool angle.
+  function cuttingScene(p) {
+    const saw=tool.force===1;
+    const phase=p<40?'insert':p===40?'ready':p<60?'cut':p===60?'pause':p<100?'finish':'end';
+    return {kind:tool.force,wall:tool.wall,phase,insertion:Math.min(p/40,1),
+      cursor:Math.max(0,p-40)*1.5,cut:clamp((p-40)/(saw?20:60),0,1),
+      out:saw?clamp((p-70)/30,0,1):0,progress:p};
+  }
+  function cuttingInstructions(scene) {
+    const {phase,kind,wall}=scene, saw=kind===1;
+    const part=wall?U('外筒の溝の壁','the groove wall'):U('バーの先','the bar tip');
+    const start=saw?U('ホールソー','hole saw'):U('ドリル','drill');
+    const arc=U('正面図の赤紫の丸を弧に沿って右へドラッグします。','Drag the magenta dot clockwise along the arc in the front view.');
+    const more=U('いったん離し、丸を右下へ動かします。','Release the dot, then drag it down and right.');
+    if(phase==='insert')return [
+      U('道具を動かそう','Move the tool'),
+      U(`断面図の${start}を右へドラッグします。`,`Drag the ${start} to the right in the side view.`),U('道具を合わせる','Position tool')];
+    if(phase==='ready')return [
+      U('道具が錠前に届きました','The tool is in place'),arc,
+      saw?U('輪の変化を見る','Watch the ring'):U('途中まで見る','Show first change')];
+    if(phase==='cut')return [
+      saw?U('輪ができる途中です','A ring is forming'):U(`${part}が削れています`,`Watch ${part}`),
+      arc,U('変化を確かめる','Pause and check')];
+    if(phase==='pause')return [
+      saw?U('輪ができました','The ring is complete'):U(`${part}に斜線が現れました`,`Hatching appears on ${part}`),
+      saw?U('正面の輪が、断面では上下2か所に見えます。','The ring appears as two marks in the side view. ')+more:
+        U('斜線は削れた部分です。','Hatching marks missing metal. ')+more,
+      saw?U('内筒の分離を見る','See plug separate'):U('最後まで見る','Finish')];
+    if(phase==='finish')return [
+      saw?U('内筒が外れる途中です','The plug is sliding out'):U(`${part}の斜線が広がります`,`More of ${part} is hatched`),
+      U('正面図の丸を弧の端まで動かします。','Drag the dot to the end of the arc.'),U('最後まで見る','Finish')];
+    return [
+      saw?U('内筒が外れました','The plug has separated'):U(`${part}が壊れた例です`,`Damage to ${part}`),
+      saw?U('外筒の中が空になりました。正面図と断面図を見比べましょう。','The housing is empty. Compare the front and side views.'):
+        U('上の「損傷の例」で、もう一方の変化も見てみましょう。','Switch examples above to see what changes in the other case.'),
+      saw?U('輪ができた場面へ','Review the ring'):U('途中に戻る','Review midpoint')];
+  }
+
   function renderTurn() {
-    const p=tool.progress, scene=turnScene(p);
-    const [title,tip,next]={
+    const p=tool.progress, cutting=tool.force>0, prefix=cutting?'cut':'turn';
+    const scene=cutting?cuttingScene(p):turnScene(p);
+    const [title,tip,next]=cutting?cuttingInstructions(scene):{
       insert:[U('先端を差し込む','Insert the tip'),
         U('断面図のオレンジ色の柄を右へドラッグします。','Drag the orange handle to the right in the side view.'),U('差し込む','Insert')],
       turn:[U('約3分の1まで入りました','One third of the way in'),
@@ -428,7 +473,7 @@
       end:[U('内筒が回りました','The plug has turned'),
         U('バーの先が壊れた例です（拡大図の斜線）。扉が開くかどうかは判定しません（座学04）。','The hatched tip of the bar broke off. This model does not test whether the door opens (lesson 04).'),U('止まった瞬間へ','Review the stop')]
     }[scene.phase];
-    const demo=$('turn-demo'),range=$('turn-progress');
+    const demo=$(prefix+'-demo'),range=$('turn-progress');
     demo.dataset.phase=scene.phase;
     demo.dataset.slide=String(p<=40);
     setText('turn-state',title);
@@ -437,8 +482,9 @@
     range.value=String(p);
     range.setAttribute('aria-valuetext',title+' ('+p+'%)');
     $('turn-compare').setAttribute('aria-expanded',String(tool.compare));
-    setText('turn-compare',tool.compare?U('比較図を閉じる','Hide comparison'):U('別の例を見る（鍵穴の変形）','Compare another outcome · bent keyway'));
-    D.renderTurnDemo($('turn-side'),$('turn-front'),scene,state.lang,title+' '+tip);
+    setText('turn-compare',tool.compare?U('比較図を閉じる','Hide comparison'):
+      cutting?U('損傷前後の比較図を見る','Compare before and after'):U('別の例を見る（鍵穴の変形）','Compare another outcome · bent keyway'));
+    D.renderTurnDemo($(prefix+'-side'),$(prefix+'-front'),scene,state.lang,title+' '+tip);
   }
   let turnDrag=null,turnFrame=0;
   function setTurn(value) {
@@ -456,7 +502,8 @@
   function advanceTurn() {
     cancelTurn();
     const start=tool.progress;
-    const end=start<40?40:start<55||start===100?60:100;
+    const pauseAt=tool.force===0?55:60;
+    const end=start<40?40:(start<pauseAt || start===100)?60:100;
     if(reducedMotion.matches)return setTurn(end);
     let first;
     function step(t) {
@@ -467,7 +514,17 @@
     }
     turnFrame=requestAnimationFrame(step);
   }
+  const drillIds=['drill-case-bar','drill-case-wall'];
   function bindTurnDemo() {
+    radioKeys(drillIds,id=>{
+      const wall=id===drillIds[1];
+      if(tool.force!==2 || wall===tool.wall)return;
+      cancelTurn();
+      endDamageDrag();
+      tool.wall=wall;
+      tool.progress=0;
+      renderForce();
+    });
     on('turn-progress','input',e=>{
       const p=Number(e.target.value);
       cancelTurn(); setTurn(p);
@@ -476,21 +533,22 @@
     on('turn-reset','click',()=>{cancelTurn();setTurn(0);});
     on('turn-compare','click',()=>{
       tool.compare=!tool.compare;
-      if(tool.compare) {
+      if(tool.compare && tool.force===0) {
         tool.phase=2;
         tool.compareView='front';
       }
       renderTool();
       if(tool.compare)$('turn-compare').scrollIntoView({block:'start'});
     });
-    for(const side of [true,false]) {
-      const id=side?'turn-side':'turn-front',svg=$(id);
+    for(const prefix of ['turn','cut']) for(const side of [true,false]) {
+      const id=prefix+(side?'-side':'-front'),svg=$(id);
       // Some touch browsers use the SVG viewport for gesture arbitration.
       // Keep vertical scrolling outside the active arc and centre.
       if(!side)svg.addEventListener('touchmove',e=>{
         if(turnDrag?.svg===svg && e.touches.length===1 && e.cancelable)e.preventDefault();
       },{passive:false});
       on(id,'pointerdown',e=>{
+        if((tool.force>0)!==(prefix==='cut') || tool.force<0)return;
         if(turnDrag || e.isPrimary===false || e.button!==0 || !e.target.closest('[data-turn-drag]'))return;
         if(side?tool.progress>40:tool.progress<40)return;
         e.preventDefault();
@@ -514,9 +572,9 @@
           const a=Math.atan2(e.clientY-d.y,e.clientX-d.x)-d.angle;
           const delta=d.central ? dx*150/d.width : Math.atan2(Math.sin(a),Math.cos(a))*120/Math.PI;
           const p=d.start+delta;
-          // A quick sweep must not skip the catch. A fresh gesture can
+          // A quick sweep must not skip the checkpoint. A fresh gesture can
           // cross it. The slider can scrub the entire sequence directly.
-          const limit=d.start<55?60:100;
+          const limit=d.start<(tool.force===0?55:60)?60:100;
           setTurn(clamp(delta>0 && p>=98?100:p,40,limit));
         }
       }
@@ -629,11 +687,23 @@
       if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
     }
     if (force<0) return;
-    setText('damage-action',force===0 ? U('道具を動かして内筒を見よう','Move the tool and watch the plug') : U('道具をドラッグして変化を見よう','Drag the tool to see what changes'));
+    setText('damage-action',U('道具を動かして変化を見よう','Move the tool and see what changes'));
     $('turn-demo').hidden=force!==0;
-    $('force-comparison').hidden=force===0 && !tool.compare;
+    $('cut-demo').hidden=force===0;
+    $('drill-options').hidden=force!==2;
+    for(const [i,id] of drillIds.entries()){
+      const current=tool.wall===(i===1);
+      $(id).setAttribute('aria-checked',String(current));
+      $(id).tabIndex=current?0:-1;
+    }
+    $('force-comparison').hidden=!tool.compare;
     $('force-playback').hidden=force===0;
-    if(force===0) { $('force-phase').dataset.partial='false'; renderTurn(); }
+    if(force===0)$('force-phase').dataset.partial='false';
+    $('turn-progress').setAttribute('aria-label',force===0?U('挿入から回転までの動きを追う','Review insertion and rotation'):U('道具の動きと損傷の変化を追う','Review movement and damage'));
+    setText('motion-note',force===0?
+      U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.'):
+      U('弧の丸は再生位置を示します。変化が見えるように道具を透かしています。扉が開くかどうかは判定しません。','The dot controls playback. The tool fades to reveal the changes underneath. This model does not test whether the door opens.'));
+    renderTurn();
     showSpecimen('force-canvas',specimenKeys[force]);
     const examples=[
       {
@@ -1289,7 +1359,7 @@
       if(next!==tool.force) {
         cancelTurn();
         endDamageDrag();
-        tool.force=next; tool.phase=0; tool.progress=0; tool.compare=false;
+        tool.force=next; tool.phase=0; tool.progress=0; tool.wall=false; tool.compare=false;
         tool.damage=damageMarks(next)[0];
         $('force-stage').dataset.scrub='false';
         renderTool();
@@ -1380,14 +1450,40 @@
     const pairs=Array.from({length:C.MAX_DEPTH},(_,i)=>`<label id="join-label-${i+1}">
       <input id="join-${i+1}" type="checkbox">${U(i+'と'+(i+1),i+' &amp; '+(i+1))}
     </label>`).join('');
-    const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
-      id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i,'group')}<b>${i}</b></span>`).join('');
+    const candidates=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<figure class="group-candidate" id="candidate-${i}" hidden>
+      <figcaption id="candidate-label-${i}"></figcaption>
+      ${svg('candidate-disc-'+i)}
+      <span id="candidate-key-${i}" class="candidate-key"></span>
+      <div id="candidate-choices-${i}" class="group-pieces">
+        <span class="group-shape" id="group-shape-${i}" tabindex="-1">${cutPicture('L',i,'group')}<b>${i}</b></span>
+      </div>
+    </figure>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
       <summary>${U('形の違う2本の鍵で、同じ錠が開く？','Can two different keys open the same lock?')}</summary>
       <div class="group-lab">
-        <p>${U('元の鍵と、刻みを1か所だけ深くした鍵を比べます。この模型では、ディスクがその差を見分けられないと、どちらでも開きます。','Start with a key that opens the lock. Make a second key with just one cut a little deeper. If the disc at that position accepts both depths, both keys open the same lock in this model.')}</p>
-        <p><strong>${U('作れる鍵の種類は減りません。','You can still make just as many key shapes.')}</strong>${U('それでも、錠が区別できる鍵の種類は減ります。',' Yet the lock can tell fewer of them apart.')}</p>
-        <p id="group-example" class="note">${U('下の図では、1番のディスクだけが段差1と2を区別しません。たった1枚で、錠が区別できる鍵は何通り減るでしょうか。','In the diagram, only disc 1 treats depths 1 and 2 alike. How many fewer keys can the lock tell apart when just one disc changes?')}</p>
+        <p>${U('刻みが1か所だけ違う2本の鍵を比べます。各図の左右は、同じディスクにそれぞれの鍵を差した様子です。段差が違うと、ディスクの傾きも変わります。','Compare two keys that differ at just one position. Each pair of pictures shows the same disc at two angles, one for each key.')}</p>
+        <p>${U('下の枠は、青いディスクの下端を5倍に拡大した図です。青緑のロッキングバーが外筒の溝から抜けるまで入れば十分です。切り欠きの底に触れる必要はありません。','The 5× close-ups show the lower edge of the blue disc. The teal locking bar only needs to move far enough to clear the housing groove. It can leave a gap at the bottom of the cut.')}</p>
+        <div class="gate-pairs">
+          <figure>
+            <figcaption>${U('幅の広い切り欠きが1つ','One wide cut')}</figcaption>
+            ${svg('gate-wide')}
+            <p>${U('段差1と2では、同じ切り欠きの中でバーが入る位置が変わります。','At depths 1 and 2, the bar fits into different parts of the same opening.')}</p>
+          </figure>
+          <figure>
+            <figcaption>${U('深い切り欠きが2つ','Two separate deep cuts')}</figcaption>
+            ${svg('gate-double')}
+            <p>${U('角度がもっと離れた例です。段差1と3で別々の切り欠きにバーが入ります。','Here the angles are farther apart. Depths 1 and 3 bring different openings over the bar.')}</p>
+          </figure>
+        </div>
+        <p><strong>${U('どちらの例も、ほかの8枚がそろえば、2本の鍵で同じ錠が開きます。','In both examples, either key opens the same lock if the other eight discs line up.')}</strong></p>
+        <figure class="gate-depths">
+          <figcaption>${U('ダミーの溝とは何が違う？','How do dummy grooves differ?')}</figcaption>
+          ${svg('gate-depths')}
+          <p>${U('破線は本物の切り欠き（B溝）の深さです。「道具で開ける」のダミーの溝（A溝・C溝）やトラップの半切り欠きは浅く、バーが途中で止まります。この模型の半切り欠きは、B溝と同じ幅でも深さは半分です。','The dashed line marks the depth of the full cut B. In “Open with tools,” dummy grooves A and C and the half cut on a trap tumbler stop the bar partway in. In this model the half cut is as wide as B but only half as deep.')}</p>
+        </figure>
+        <p class="small">${U('図は仕組みを示す例です。下の計算では隣り合う段差だけをまとめます。1と3を同じ組にすると、間の2も含まれます。ほかのタブの錠前は変わりません。','The pictures illustrate the principle. The calculator below groups adjacent depths only, so grouping 1 and 3 also includes 2. The lock on the other tabs stays the same.')}</p>
+        <p><strong>${U('作れる鍵の種類が変わらなくても、錠が区別できる組み合わせは減ります。','The number of key shapes stays the same, but the lock can distinguish fewer patterns.')}</strong></p>
+        <p id="group-example" class="note">${U('最初の設定では、1番の部屋だけ段差1と2を1組にします。これだけで、全体の組み合わせは何通り減るでしょうか。','In the starting example, only slot 1 groups depths 1 and 2. How many patterns does this one change eliminate in total?')}</p>
         <p id="group-no-disc" class="note" hidden>${U('今は9部屋とも空です。④でディスクを1枚以上入れると、段差を選べます。','All slots are empty. Fit at least one disc in step 4 to explore depth groups.')}</p>
         <div id="group-experiment">
           <div class="group-heading">
@@ -1398,12 +1494,15 @@
           <div class="group-editor">
             <fieldset>
               <legend id="group-label"></legend>
-              <div class="group-pairs" id="group-pairs">${pairs}</div>
+              <div class="group-pairs" role="toolbar" aria-labelledby="group-label" id="group-pairs">${pairs}</div>
               <p class="small" id="group-chain"></p>
+              <p id="group-names"></p>
             </fieldset>
             <div class="group-demo">
-              <div class="group-pieces">${shapes}</div>
-              <p id="group-names"></p>
+              <h3 id="candidate-title"></h3>
+              <p id="candidate-action"></p>
+              <div class="group-candidates" id="group-candidates">${candidates}</div>
+              <p id="candidate-note" class="small"></p>
             </div>
             <div class="group-results" role="status" aria-atomic="true">
               <p id="group-rule"></p>
@@ -1516,6 +1615,59 @@
     </div>`;
   }
 
+  function renderCandidates(groups) {
+    const {selected,steps,both,trials}=state.count;
+    const trial=trials[selected];
+    $('group-candidates').dataset.size=String(groups.length);
+    setText('candidate-title',U(`${selected+1}番の候補（左のディスク）`,`Left discs for slot ${selected+1}`));
+    const multiple=groups.length!==steps;
+    setText('candidate-action',multiple?
+      U('図の下で鍵を切り替えてみましょう。同じ組なら、ディスクの傾きが変わっても同じ切り欠きにバーが入ります。','Switch keys within a group. The disc tilts, but the bar still fits the same cut.'):
+      U('今は段差ごとに別のディスクです。上で段差をまとめると、切り欠きが広がります。','Each depth has its own disc. Group two depths above to see a wider cut.'));
+    setText('candidate-note',U('下の枠は切り欠きとバーの3倍拡大図です。','The lower panels show the cut and bar at 3× magnification.')+
+      (both?U('右の縁を読む場合も同じ組に分けます。',' The same groups apply to the right edge.'):''));
+    for(let i=0;i<=C.MAX_DEPTH;i++){
+      $('candidate-'+i).hidden=i>=groups.length;
+      $('group-shape-'+i).hidden=i>=steps;
+    }
+    for(const [index,group] of groups.entries()){
+      const first=group[0], selectable=group.length>1;
+      const depth=group.includes(trial[first])?trial[first]:first;
+      const label='['+group.join(U('・',', '))+']';
+      const box=$('candidate-choices-'+index);
+      setText('candidate-label-'+index,label);
+      setText('candidate-key-'+index,U('段差'+depth,'Depth '+depth));
+      box.setAttribute('role',selectable?'listbox':'group');
+      box.setAttribute('aria-label',U(label+'の鍵', 'Keys for '+label));
+      if(selectable)box.setAttribute('aria-orientation','horizontal');
+      else box.removeAttribute('aria-orientation');
+      // Keep each key and its listeners when boundaries change. Put the
+      // choices in depth order even after joining and splitting a group.
+      if(group.some(d=>$('group-shape-'+d).parentElement!==box)){
+        for(const d of group)box.append($('group-shape-'+d));
+      }
+      for(const d of group){
+        const key=$('group-shape-'+d);
+        key.tabIndex=selectable && d===depth?0:-1;
+        if(selectable){
+          key.setAttribute('role','option');
+          key.setAttribute('aria-selected',String(d===depth));
+          key.setAttribute('aria-label',U('段差'+d,'Depth '+d));
+        }else{
+          key.removeAttribute('role');
+          key.removeAttribute('aria-selected');
+          key.removeAttribute('aria-label');
+        }
+      }
+      const plate=$('candidate-disc-'+index);
+      const frame=group.join(',')+':'+depth+':'+state.lang;
+      if(plate.dataset.frame!==frame){
+        D.renderGroupDisc(plate,group,depth,state.lang);
+        plate.dataset.frame=frame;
+      }
+    }
+  }
+
   function renderGroups() {
     const {discs,steps,both,joins,empty}=state.count;
     if(empty[state.count.selected] || state.count.selected<0)state.count.selected=empty.indexOf(false);
@@ -1541,28 +1693,25 @@
     setText('group-original',fmt(original));
     setText('group-total',fmt(total));
     if(!discs)return;
-    setText('group-label',U(`${n}番で区別しない段差にチェック`,`Select depths to group in slot ${n}`));
+    setText('group-label',U(`${n}番で同じ組にする段差を選ぶ`,`Select depths to group in slot ${n}`));
     $('group-example').hidden=selected!==0 || empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
-    for(let i=0;i<=C.MAX_DEPTH;i++){
-      if(i>0){
-        $('join-label-'+i).hidden=i>=steps;
-        $('join-'+i).checked=row[i-1];
-      }
-      const shape=$('group-shape-'+i);
-      shape.hidden=i>=steps;
-      shape.classList.toggle('join-left',i>0 && row[i-1]);
-      shape.classList.toggle('join-right',i+1<steps && row[i]);
+    const stop=Math.min(Number($('group-pairs').dataset.stop)||1,steps-1);
+    for(let i=1;i<=C.MAX_DEPTH;i++){
+      $('join-label-'+i).hidden=i>=steps;
+      $('join-'+i).checked=row[i-1];
+      $('join-'+i).tabIndex=i===stop?0:-1;
     }
+    renderCandidates(current);
     setText('group-chain',steps>2 ?
-      U('「0と1」と「1と2」を選ぶと、0・1・2が1組になります。','Group 0 with 1 and 1 with 2 to count all three together.') :
+      U('隣り合う項目を続けて選ぶと、3つ以上の段差を1組にできます。','Select consecutive pairs to put three or more depths in one group.') :
       U('選ぶと、段差0と1を区別しません。','Select the pair to count both depths as one.'));
     const names=current.map(group=>'['+group.join(U('・',', '))+']').join(' ');
     setText('group-names',names+U(`　${size}組`,size===1?' · 1 group':` · ${size} groups`));
     const rule=both ? U(`左右にそれぞれ${size}組で、合わせて${2*size}通り。段差0を含む組は左右共通なので、1つ引きます。`,`Each edge has ${size} ${size===1?'group':'groups'}, giving ${2*size} in total. Subtract one because both edges share the group containing 0.`):
       U('片側だけなので、組の数がそのまま通り数になります。','With one edge, each group counts once.');
     const expression=both ? `2 × ${size} − 1 = ${factors[selected]}` : String(size);
-    setText('group-rule',rule+U(`${n}番は${expression}通りです。`,` Disc ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
+    setText('group-rule',rule+U(`${n}番の部屋では${expression}通りです。`,` Slot ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
     $('group-product').hidden=discs===1;
     setText('group-product',factors.join(' × '));
     const changedSlots=factors.flatMap((factor,i)=>!empty[i] && factor<perPlace ? [i] : []);
@@ -1573,7 +1722,7 @@
       const i=changedSlots[0], fewer=perPlace-factors[i], rest=fmt(original/perPlace);
       setText('group-change',U(
         `${i+1}番では${perPlace}通りが${factors[i]}通りに減りました。残り${discs-1}枚の組み合わせは${rest}通りあります。どの組み合わせでも、${i+1}番で${fewer}通りずつ減ります。`,
-        `Disc ${i+1} can now tell ${factors[i]} patterns apart instead of ${perPlace}. That costs ${fewer} ${fewer===1?'pattern':'patterns'} for each of the ${rest} combinations on the other ${discs===2?'disc':'discs'}.`));
+        `Disc ${i+1} now contributes ${factors[i]} ${factors[i]===1?'choice':'choices'} instead of ${perPlace}. That costs ${fewer} ${fewer===1?'pattern':'patterns'} for each of the ${rest} combinations on the other ${discs===2?'disc':'discs'}.`));
       const loss=`${fewer} × ${rest} = ${fmt(original-total)}`;
       setText('group-loss',U(loss+'通り減少',loss+' fewer patterns'));
       return;
@@ -1602,12 +1751,22 @@
   }
 
   function bindGroups() {
+    for(const kind of ['wide','double']) D.renderGatePair($('gate-'+kind),kind,state.lang);
+    D.renderGateDepths($('gate-depths'),state.lang);
     const count=state.count;
     on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
     const ids=count.joins.map((_,i)=>'group-disc-'+(i+1));
     // Empty slots can be anywhere, so keyboard navigation must skip gaps.
+    // The introductory example above the editor may appear or disappear.
+    // Keep the control in place while the diagrams and totals change.
+    function refreshAt(id){
+      const target=$(id), top=target.getBoundingClientRect().top;
+      renderGroups();
+      const shift=target.getBoundingClientRect().top-top;
+      if(Math.abs(shift)>=1)window.scrollBy(0,shift);
+    }
     function choose(i){
-      if(!count.empty[i]){count.selected=i;renderGroups();}
+      if(!count.empty[i]){count.selected=i;refreshAt(ids[i]);}
     }
     ids.forEach((id,i)=>{
       on(id,'click',()=>choose(i));
@@ -1623,23 +1782,48 @@
         $(available[dest]).focus();
       });
     });
+    function tryDepth(d,event){
+      const {steps,selected,joins,trials}=count;
+      if(d>=steps || selected<0)return;
+      const row=joins[selected];
+      let first=d,last=d;
+      while(first>0 && row[first-1])first--;
+      while(last+1<steps && row[last])last++;
+      if(first===last)return;
+      const next=event?{Home:first,End:last,ArrowLeft:Math.max(d-1,first),ArrowRight:Math.min(d+1,last),
+        ArrowUp:Math.max(d-1,first),ArrowDown:Math.min(d+1,last),' ':d,Enter:d}[event.key]:d;
+      if(!Number.isInteger(next))return;
+      if(event)event.preventDefault();
+      trials[selected][first]=next;
+      renderGroups();
+      $('group-shape-'+next).focus({preventScroll:true});
+    }
+    for(let i=0;i<=C.MAX_DEPTH;i++){
+      on('group-shape-'+i,'click',()=>tryDepth(i));
+      on('group-shape-'+i,'keydown',e=>tryDepth(i,e));
+    }
     for(let i=1;i<=C.MAX_DEPTH;i++){
+      on('join-'+i,'focus',()=>{
+        $('group-pairs').dataset.stop=String(i);
+        for(let j=1;j<count.steps;j++)$('join-'+j).tabIndex=i===j?0:-1;
+      });
+      on('join-'+i,'keydown',e=>{
+        const last=count.steps-1;
+        const next={Home:1,End:last,ArrowLeft:i===1?last:i-1,ArrowRight:i===last?1:i+1,
+          ArrowUp:i===1?last:i-1,ArrowDown:i===last?1:i+1}[e.key];
+        if(!Number.isInteger(next))return;
+        e.preventDefault();
+        $('join-'+next).focus();
+      });
       on('join-'+i,'change',e=>{
         if(count.selected>=0 && i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
-        // The introductory example can disappear or return above the editor.
-        // Keep the same pair under the user's finger for a second tap.
-        const pair = $('join-label-'+i);
-        const top = compact.matches ? pair.getBoundingClientRect().top : null;
-        renderGroups();
-        if (top !== null) {
-          const shift = pair.getBoundingClientRect().top - top;
-          if (Math.abs(shift) >= 1) window.scrollBy(0,shift);
-        }
+        refreshAt('join-label-'+i);
       });
     }
     on('group-reset','click',()=>{
       count.joins.forEach(row=>row.fill(false));
-      renderGroups();
+      count.trials.forEach(row=>row.forEach((_,d)=>{row[d]=d;}));
+      refreshAt('group-reset');
     });
   }
 

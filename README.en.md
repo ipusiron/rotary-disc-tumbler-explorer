@@ -198,18 +198,29 @@ Switching to “Forced entry” resets the tension and the disc positions.
 - Hole saw. The gold key-shaped guide projects beyond the teeth. The teeth cut a ring.
 - Drill. The bit removes material across a circle. The orange area appears circular from the front and looks like a strip in a lengthwise section.
 
-③ For the turning tool, drag the orange handle to the right in the side view. Its short, key-shaped tip enters about a third of the way into the plug. Drag the magenta dot along the arc in the front view. The bar catches in the groove and stops the plug. Release the dot and drag it again to see one possible outcome. In this example the tip of the bar breaks and the plug turns.
+③ All three tools use the same controls.
+For the drill, first choose “Bar” or “Groove wall” under “Damage example.”
 
-You can also step through the motion with the buttons. Move the slider back to review the moment the bar catches. Depth and angles are illustrative.
+1. Drag the tool to the right in the side view.
+2. Drag the magenta dot along the arc in the front view.
+3. When the motion pauses, release the dot. Compare the side and front views, then drag the dot again.
 
-Choose “Compare another outcome” to see a bent keyway. Switch to “Intact” to compare the shape of the opening. “Reset motion” resets only the simulation above.
+You can also use the button below the drawings to advance one stage at a time.
+Move the slider back to review a scene. “Reset motion” resets only the simulation.
 
-For the hole saw and drill, drag the tool in the lower half of either drawing. Release it to pause and inspect the lock above.
+#### Compare the intact and damaged lock
 
-- Drag the saw right to the middle to complete the orange ring. Continue to the right to see the plug separate and the opening appear in the front view. Drag left to rewind.
-- The drill starts in the center with the lock intact. Drag left to see damage to the bar or right to see damage to the groove wall in the housing. These are separate examples. Return to the center and compare the hatched areas.
+For the turning tool, choose “Compare another outcome · bent keyway” to see a deformed keyway.
+Switch to “Intact” to compare the shape of the opening.
 
-Use the buttons above the drawing to jump to a scene, or focus the slider below and use the arrow keys to step through it. On narrow screens, switching between “Side” and “Front” preserves your place. The position of the tool controls playback.
+For the hole saw and drill, choose “Compare before and after.”
+Drag the tool left or right in the lower half of the comparison to see the lock change above it.
+
+- In the hole saw comparison, drag right to the center to complete the orange ring. Continue to the right to see the plug separate.
+- In the drill comparison, the center shows the intact lock. Drag left to see damage to the bar or right to see damage to the groove wall in the housing. Compare the hatched areas in these two examples.
+
+The buttons above the comparison let you jump to a scene.
+On narrow screens, switching between “Side” and “Front” preserves your place.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 
@@ -239,11 +250,29 @@ With no disc to check that position, both pass it equally well.
 We keep the empty slot fixed at position 9. Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
 There are still 387,420,489 possible key shapes. Choose a slot number to add or remove just that disc.
 
-#### What if a disc treats different depths alike?
+#### Can two different keys open the same lock?
 
-Choose 9 discs again and open “Explore further.” Initially, only disc 1 groups depths 1 and 2 together.
-This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
-The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
+Choose 9 discs again and open “Explore further.” Two keys that differ at one position tilt that disc to different angles.
+Compare where the teal locking bar enters the lower edge of the disc in the close-ups.
+
+- **One wide cut** accepts the bar at two nearby angles, shown here with key depths 1 and 2.
+- **Two separate deep cuts** each accept the bar at a different angle, shown here with depths 1 and 3.
+
+In both examples, the bar fits far enough into the disc. If the other eight discs line up, either key opens the lock.
+In “Open with tools,” the dummy grooves and the half cut on a trap tumbler stop the bar partway in. The half cut in this model is as wide as the full cut B but only half as deep.
+
+The diagrams illustrate the principle. The calculator below groups adjacent depths in each slot. Grouping 1 and 3 also includes 2. The lock on the other tabs stays the same.
+Initially, only slot 1 groups depths 1 and 2 together. This gives four groups per edge. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
+Each of the other eight slots still has nine choices. The total is 7 × 9⁸ = 301,327,047 patterns.
+
+In slot 1, keep “1 & 2” selected and also select “3 & 4.”
+Below the settings, the model shows three possible left discs for that slot, one for each group [0], [1, 2], and [3, 4].
+Each drawing shows a different disc. In the [1, 2] drawing, switch between depths 1 and 2.
+The depth of the cut on the key and the angle of the disc change. The bar fits into the same opening at either depth.
+
+The drawings show only left discs. With “Either side” selected, the right edge also has three groups.
+Both edges share [0], so slot 1 has 3 + 3 − 1 = 5 choices.
+The other eight slots still have nine choices each, giving 5 × 9⁸ = 215,233,605 patterns.
 
 For a smaller example, select “Clear all groups,” set both Depths and Discs to 2 and choose “Either side.”
 

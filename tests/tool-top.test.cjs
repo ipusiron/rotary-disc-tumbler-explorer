@@ -75,6 +75,23 @@ test('the upper disc, slot, cut, hint and drag target share a column in both lay
   }
 });
 
+test('both faces of the slim hook keep a generous drag target centered on the shaft',()=>{
+  for (const topView of [true,false]) for (const selected of [0,1,8]) {
+    const svg=drawTool(selected,{topView});
+    const pick=svg.parts('pick')[0];
+    const hits=pick.all().filter(node=>node.dataset.toolDrag==='pick');
+    const grip=hits.find(node=>node.tag==='rect'), hit=hits.find(node=>node.tag==='path');
+    const face=svg.parts('pick-shaft')[0].childNodes[0];
+    const shape=face.getAttribute('d').match(/H-29Q-12 (\d+) .* -29 (\d+)H/);
+    const top=Number(shape[1]), bottom=Number(shape[2]);
+    assert.equal(bottom-top,6);
+    assert.equal((top+bottom)/2,center(grip,'y'));
+    assert.ok(hit.getAttribute('d').includes(' '+center(grip,'y')+'H-29'));
+    assert.equal(num(hit,'stroke-width'),40);
+    assert.equal(hit.dataset.plane,topView?'above':'below');
+  }
+});
+
 test('opposite projections mirror a moving hook while the lower cuts remain fixed',()=>{
   for (const i of [0,1,8]) {
     for (const gesture of [{kind:'pick',lift:.65},{kind:'pick',position:2.35}]) {
