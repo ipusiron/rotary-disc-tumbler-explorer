@@ -456,20 +456,25 @@
         (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1], en ? 'Open in a new tab' : '新しいタブで開く') + '</li>').join('') + '</ul>' : '') +
         '</article>';
     });
+    const menu = [];
     let first = 0;
     const groupHTML = groups[language].map(function (group, i) {
-      const part = cardHTML.slice(first, first + group[2]).join('');
-      first += group[2];
+      const part = cardHTML.slice(first, first + group[2]);
+      const start = pad(first + 1);
+      first += part.length;
+      const range = part.length === 1 ? start : start + (en ? '–' : '〜') + pad(first);
+      const label = range + (en ? ' ' : '　') + group[0];
+      menu.push('<option value="' + (i + 1) + '">' + escape(label) + '</option>');
       return '<section class="theory-group" aria-labelledby="theory-group-' + (i + 1) + '">' +
         '<h2 tabindex="-1" id="theory-group-' + (i + 1) + '">' + escape(group[0]) + '</h2>' +
         '<p class="small">' + escape(group[1]) + '</p>' +
-        '<div class="cards-grid">' + part + '</div></section>';
+        '<div class="cards-grid">' + part.join('') + '</div></section>';
     }).join('');
     return '<p class="guide">' + (en ? 'Explore the lock in 18 short lessons.' : '18枚のカードで錠前の仕組みを読み解きます。') +
       '<a class="quiz-jump" href="#panel-quiz">' + (en ? 'Take the 20-question quiz' : '確認問題20問へ') + '</a></p>' +
       '<select id="lesson-menu" aria-label="' + (en ? 'Jump to a section' : '目次から選ぶ') + '">' +
       '<option disabled selected>' + (en ? 'Jump to a section' : '目次から選ぶ') + '</option>' +
-      groups[language].map((group,i)=>'<option value="' + (i+1) + '">' + escape(group[0]) + '</option>').join('') + '</select>' +
+      menu.join('') + '</select>' +
       groupHTML +
       '<section class="card" aria-labelledby="sources-title"><h2 id="sources-title">' + (en ? 'This model and its sources' : 'この模型と参考資料') + '</h2>' +
       '<p>' + (en ? 'This fictional model uses nine discs and one bar. The patent shows an example with two bars. Card 07 uses the same principle of a sloping groove pressing a bar inward.' : 'この架空の模型ではディスク9枚とバー1本を使います。特許にはバーが上下に2本ある例が載っています。カード07では、溝の斜面がバーを押す仕組みを参考にしました。') + '</p>' +

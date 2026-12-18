@@ -132,3 +132,21 @@ for (const lang of ['ja','en']) {
     }
   });
 }
+
+for (const lang of ['ja','en']) {
+  test('lesson menu shows the first and last card in each section, or one number for a single card: ' + lang, () => {
+    const html = T.learning(lang);
+    const menu = html.match(/<select id="lesson-menu"[^>]*>(.*?)<\/select>/)[1];
+    const options = [...menu.matchAll(/<option value="(\d+)">([^<]+)<\/option>/g)];
+    const sections = [...html.matchAll(/<section class="theory-group"[^>]*>(.*?)<\/section>/g)];
+    assert.equal(options.length,sections.length);
+    sections.forEach(([,body],i)=>{
+      const [,id,label] = options[i];
+      const title = body.match(/<h2 [^>]*id="theory-group-(\d+)">([^<]+)<\/h2>/);
+      assert.equal(id,title[1]);
+      const numbers = cardsOf(body).map(([,number])=>number);
+      const ends = numbers.length===1 ? numbers : [numbers[0],numbers.at(-1)];
+      assert.equal(label,ends.join(lang==='ja'?'〜':'–')+(lang==='ja'?'　':' ')+title[2]);
+    });
+  });
+}
