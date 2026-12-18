@@ -1186,6 +1186,48 @@ test('one rigid pick moves between all nine stops without shrinking the numbered
   }
 });
 
+test('each tool column stays aligned across views, numbers, hit areas and hints after projection',()=>{
+  const model=C.sampleTool(C.createToolState());
+  // Compare displayed centres, including any scale on a parent group.
+  const centre=node=>{
+    let x=num(node,'x')+num(node,'width')/2;
+    for(let g=node;g;g=g.parent){
+      const transform=g.getAttribute('transform');
+      if(!transform)continue;
+      const [,dx,sx]=transform.match(/^translate\(([\d.]+) 0\) scale\(([\d.]+) 1\)$/);
+      x=x*Number(sx)+Number(dx);
+    }
+    return round3(x);
+  };
+  for(const lang of ['ja','en'])for(let i=0;i<C.COUNT;i++){
+    const svg=draw('renderStack',{model,lang,selected:i,cue:{action:'push',index:i}});
+    const slot=svg.parts('slot-number')[i];
+    assert.equal(slot.textContent,String(i+1));
+    const x=centre(slot);
+    for(const name of ['disc-head','disc-arm','disc-across','disc-cut-top','disc-number','side-label','disc-column','disc-side-column']){
+      assert.equal(centre(svg.parts(name)[i]),x,name+' '+(i+1));
+    }
+    const markers=svg.parts('tool-hint')[0].childNodes.filter(n=>n.tag==='rect');
+    for(const rect of markers.slice(-2))assert.equal(centre(rect),x);
+    assert.equal(num(svg.parts('pick')[0],'data-tip-x'),x);
+  }
+});
+
+test('the wrench is end-on from the side and its two tips remain distinct from the front',()=>{
+  const model=C.sampleTool(C.createToolState());
+  for(const lang of ['ja','en']){
+    const view=draw('renderStack',{model,lang});
+    const wrench=view.parts('wrench')[0];
+    assert.equal(wrench.parts('wrench-side-end').length,1);
+    assert.equal(wrench.parts('wrench-butt').length,1);
+    const box=wrench.querySelector('[data-tool-drag="wrench"]');
+    const entry=num(view.parts('disc-side-column')[0],'x');
+    assert.ok(num(box,'x')+num(box,'width')<entry);
+    assert.ok(num(box,'y')>D.STACK.side.guide);
+    assert.equal(draw('renderFront',{model,lang}).parts('wrench-end').length,2);
+  }
+});
+
 test('the wrench grip extends past the housing without clipping or shifting the keyway',()=>{
   const projection=node=>node.getAttribute('transform').match(/^translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)$/).slice(1).map(Number);
   for(const angle of [0,7,12,30,32.5,45,60,90]) {

@@ -672,10 +672,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 }
 @media(max-width:1023px){
   #tool-dummies,#tool-controls,#force-controls{justify-content:center}
-  /* The numbered columns and the selector choose the same item. On a small
-     screen the front view needs the selector, the stack has its own row. */
-  #tool-stage[data-view=stack]+.tool-actions label{display:none}
-  #tool-stage[data-view=stack]+.tool-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:599px){
   .tool-options{display:grid;justify-items:center;justify-content:center}

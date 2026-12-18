@@ -979,6 +979,18 @@ test('short, cancelled, interrupted and secondary drags cannot commit a step',()
   assert.equal(draw().model.discs[0].depth,5);
 });
 
+test('dragging across the numbered strip follows the displayed column pitch',()=>{
+  const {page,emit,draw}=toolGesturePage();
+  const d=page.viewport.RotaryDiagrams;
+  const pitch=.5*d.STACK.sx*(page.viewport.RotaryCore.POSITIONS[1]-page.viewport.RotaryCore.POSITIONS[0])*d.TOOL_SIDE_SCALE;
+  emit('pointerdown',0,0,null);
+  for(const offset of [1,2,3,-1,-2,-3,0]){
+    emit('pointermove',offset*pitch,0,null);
+    assert.equal(draw().selected,4+offset);
+  }
+  emit('pointerup',0,0,null);
+});
+
 test('number drags only select, clamp at both ends and never push',()=>{
   const {page,emit,draw}=toolGesturePage();
   click(page,'tool-tension');

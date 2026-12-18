@@ -305,7 +305,7 @@
             <div id="tool-steps">
               <h3>${U('9枚をそろえるには','Line up all nine discs')}</h3>
               <ol>${['tension','a','b','turn','trap'].map(id=>`<li id="step-${id}"></li>`).join('')}</ol>
-              <p class="small">${U('赤紫の印が次の操作の目印です。ピックの先端や丸い番号を左右にドラッグすると、番号を選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. Slide the tip or a numbered circle to select a disc. Lift the pick and release to push once.')}</p>
+              <p class="small">${U('赤紫の印が次の操作の目印です。番号の真上と真下は同じディスクです。ピックの先端か番号を左右にドラッグして選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. The same disc sits above and below each number. Drag the tip or a number sideways to select a disc. Lift the pick and release to push once.')}</p>
             </div>
           </aside>
         </div>
@@ -634,8 +634,8 @@
     const note=$('tool-drag-note');
     note.hidden=m.open || (!wide.matches && tool.view==='front');
     note.classList.remove('ready');
-    setText('tool-drag-note',!tension ? U('下の柄を上へドラッグ ↑','Drag the lower handle up ↑') :
-      m.apparent===C.COUNT && !tried ? U('下の柄を上へドラッグして回す ↑','Drag the lower handle up to turn ↑') :
+    setText('tool-drag-note',!tension ? U('レンチの柄を上へドラッグ ↑','Drag the wrench handle up ↑') :
+      m.apparent===C.COUNT && !tried ? U('レンチの柄を上へドラッグして回す ↑','Drag the wrench handle up to turn ↑') :
       U('先端をドラッグ　↔ 番号選択　↑ 1段押す','Drag tip  ↔ Select  ↑ Push once'));
     drawTools(m,cue,tool.selected);
   }
@@ -702,7 +702,7 @@
           tool.mech.tried ? U('離すと内筒が戻ります','Release to return the plug') : U('離すと回せるか試します','Release to try turning')) :
           U('レンチを上へドラッグ ↑','Drag the wrench up ↑')) :
         d.kind==='number' ? U(`${num}番を選択`,`Select disc ${num}`) :
-        !tool.mech.tension ? U(`${num}番　先に下の柄を上へ ↑`,`Disc ${num} · Lift the lower handle first`) :
+        !tool.mech.tension ? U(`${num}番　先にレンチの柄を上へ ↑`,`Disc ${num} · Lift the wrench handle first`) :
         !d.action ? U(`${num}番　これ以上押せません`,`Disc ${num} · No more steps`) :
         d.ready ? U(`${num}番　離すと1段押します`,`Disc ${num} · Release to push once`) :
         U(`${num}番　上へドラッグ ↑`,`Disc ${num} · Drag up ↑`);
@@ -732,8 +732,8 @@
       if (!hit) return;
       const kind=hit.dataset.toolDrag || 'number';
       const start=kind==='number' ? Number(hit.closest('[data-disc-select]').dataset.discSelect) : tool.selected;
-      const pitch=stack.getScreenCTM().a*D.STACK.sx*(C.POSITIONS[1]-C.POSITIONS[0])*
-        (kind==='pick' ? D.TOOL_SIDE_SCALE : 1);
+      // Both the pick and the numbered strip now use the same projection.
+      const pitch=stack.getScreenCTM().a*D.STACK.sx*D.TOOL_SIDE_SCALE*(C.POSITIONS[1]-C.POSITIONS[0]);
       if (!(pitch>0)) return;
       e.preventDefault();
       stack.setPointerCapture(e.pointerId);

@@ -153,7 +153,9 @@ Open “Settings” to change the hints or dummy grooves. Changing the dummy gro
 Hints start on. The directions and magenta marks show which disc to select and when to push.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 
-You can also drag the tools in the side view. Lift the lower handle to apply tension. Slide the pick tip or a numbered circle left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the lower handle again to turn the plug.
+In the side view, you see the end of the wrench handle. The two tips overlap to form a single L shape. Each number lines up with the same disc above and below it.
+
+You can also drag the tools in the side view. Lift the wrench handle to apply tension. Slide the pick tip or a number left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
 
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
 2. Start with disc 1 at the entrance. Press “Push once” for each step.
