@@ -145,7 +145,7 @@ Switch “Show wrench” on and off to compare front views of the horizontal key
 
 ② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.
 
-③ Compare the bottom edge of a right disc at step 2. The three front views show the grooves spaced farther apart to make their depths easier to compare. “None” shows the full cut B alone. “All” adds shallow dummy grooves A and C. With “Some traps,” a half cut replaces A on two of the nine discs. It is as wide as B but only half as deep. Use the dashed line to compare depths.
+③ Compare the bottom edge of a right disc at step 2. The order is reversed on a left disc. The three separate drawings in card 10 compare depths. The three front views show the grooves spaced farther apart to make their depths easier to compare. “None” shows the full cut B alone. “All” adds shallow dummy grooves A and C. With “Some traps,” a half cut replaces A on two of the nine discs. It is as wide as B but only half as deep. Use the dashed line to compare depths.
 
 ④ In the simulator, a pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
@@ -156,6 +156,10 @@ Open “Settings” to change the hints or dummy grooves. Changing the dummy gro
 
 In ④, choose “Watch demo” to see all nine discs line up with the current settings. Pause to compare the drawings with the explanation above them. Choose “Resume” to keep watching or select a disc to take over. Once the lock opens, choose “Replay” to watch again.
 
+The demo starts in Top view unless you already chose Side or Top. Switching tabs pauses the demo. Return to the Tools tab to continue where you left off.
+
+A blue frame marks the selected disc. Green means the alignment is confirmed. With “Some traps” selected, a brown dashed line marks a disc that feels right but still needs verification.
+
 Hints start on. Look above the controls for the current step, your progress and what to do next. The magenta marks show where to act in the drawing. Expand “Line up all nine discs” to see all the steps.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 
@@ -163,9 +167,11 @@ In the side view, you see the end of the wrench handle. The two tips overlap to 
 
 The gold dot marks the tip of the pick. From the front, the tip moves left for a left disc and right for a right disc. From the side, that motion goes into or out of the screen, so the tip stays at the same height.
 
-In the view from below, left becomes down and right becomes up. Switch between discs 1 and 2 and compare the bends at the tip. Both the side and lower views show the pick relative to the plug. The front view shows the plug turning.
+Choose Top to follow the pick in the upper drawing and check the cuts in the lower drawing. Both show the entrance on the left. In the top view, left becomes up and right becomes down.
 
-In the side view, lift the wrench handle to apply tension. Slide the pick or a number sideways to select a disc. In the lower view, drag the pick down for a left disc or up for a right disc to preview one step. Release to commit or drag back to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
+Choose Side to move the pick in the lower drawing. In the view from below, left becomes down and right becomes up. Switch between discs 1 and 2 and compare the bends at the tip. Both the side and lower views show the pick relative to the plug. The front view shows the plug turning.
+
+In the side view, lift the wrench handle to apply tension. Slide the pick or a number sideways to select a disc. Follow the arrow in the drawing that shows the pick to preview a step. Release to commit or drag back to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
 
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
 2. Start with disc 1 at the entrance. Press “Push once” for each step.

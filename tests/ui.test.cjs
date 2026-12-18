@@ -1873,3 +1873,71 @@ test('manual control, tab changes and new settings cannot leave a demo running i
   assert.equal(draw(),reset);
   assert.equal(reset.angle,0);
 });
+
+test('top and lower projections use opposite arrows and keep the same selected disc and depth',()=>{
+  for (const lang of ['ja','en']) for (let i=0;i<9;i++) {
+    const {page,emit,draw}=toolGesturePage(lang,'above');
+    click(page,'tool-view-top');
+    click(page,'tool-groove-none');
+    click(page,'tool-tension');
+    page.listeners.get('tool-disc:change')({target:{value:String(i)}});
+    const sign=page.viewport.RotaryCore.LOCK.sides[i]==='L'?-1:1;
+    const depth=()=>draw().model.discs[i].depth;
+    click(page,'tool-view-stack');
+    assert.ok(text(page,'tool-drag-note').endsWith(sign>0?'↑':'↓'));
+    click(page,'tool-view-top');
+    assert.equal(draw().topView,true);
+    assert.ok(text(page,'tool-drag-note').endsWith(sign>0?'↓':'↑'));
+    emit('pointerdown');
+    emit('pointermove',0,-sign*20);
+    emit('pointerup',0,-sign*20);
+    assert.equal(depth(),5);
+    emit('pointerdown');
+    emit('pointermove',0,sign*20);
+    assert.equal(draw().gesture.previewed,true);
+    emit('pointerup',0,sign*20);
+    click(page,'tool-view-stack');
+    assert.equal(draw().topView,false);
+    assert.equal(draw().selected,i);
+    assert.equal(depth(),4);
+  }
+});
+
+test('the demo respects the chosen view and a blocked turn never confirms all nine discs',()=>{
+  for (const reduced of [false,true]) {
+    const {page,draw,toggle,until,button}=demoPlayer('ja','trap',reduced);
+    toggle();
+    assert.equal(draw().topView,true);
+    until(p=>p.model.blocked);
+    assert.equal(draw().confirmed,false);
+    until(p=>p.model.canTurn && !p.model.open);
+    assert.equal(text(page,'tool-title'),'B溝の手応え：9/9枚');
+    assert.equal(draw().confirmed,false);
+    until(()=>button.dataset.demo==='replay');
+    assert.equal(draw().confirmed,true);
+    click(page,'tool-tension');
+    assert.equal(draw().confirmed,false);
+    click(page,'tool-view-stack');
+    toggle();
+    assert.equal(draw().topView,false);
+  }
+});
+
+test('compact guide counts only the stages present for the selected setting',()=>{
+  for (const [mode,count] of [['none',3],['all',4],['trap',5]]) {
+    const {page,draw,toggle,until}=demoPlayer('en',mode,true);
+    const stage=id=>page.elements.get('path-'+id).dataset.progress;
+    assert.equal(stage('tension'),`1/${count}`);
+    toggle();
+    if (mode!=='none') {
+      until(p=>p.model.firstPass && p.model.shallow>0);
+      assert.equal(stage('a'),`2/${count}`);
+    }
+    until(()=>draw().model.apparent===9);
+    assert.equal(stage('turn'),mode==='none'?'3/3':`4/${count}`);
+    if (mode==='trap') {
+      until(p=>p.model.blocked);
+      assert.equal(stage('trap'),'5/5');
+    }
+  }
+});

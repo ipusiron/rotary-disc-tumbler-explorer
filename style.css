@@ -270,7 +270,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-stack.is-dragging,#tool-stack.is-dragging *{cursor:grabbing}
 #tool-stack [data-part=pick-side]:hover,#tool-stack [data-part=pick]:hover,#tool-stack [data-part=wrench]:hover{filter:drop-shadow(0 0 3px #096963)}
 @media(min-width:1024px){
-  #tool-view{display:none}
+  #tool-view-front{display:none}
   .tool-work{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:1rem}
   .tool-machine .stage{grid-template-columns:640fr 470fr;width:100%;align-items:center}
   .tool-machine .stage svg{min-width:0}
@@ -746,6 +746,26 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-tension{font-weight:700;border:2px solid var(--accent);padding:.2rem;line-height:1.15}
 #tool-tension[aria-pressed=false]{color:var(--accent)}
 #tool-view{justify-self:end}
+#tool-view button{min-width:44px;min-height:44px;padding:.3rem .46rem}
+@media(min-width:1024px){
+  #tool-controls{grid-template-columns:10.5rem auto minmax(0,1fr)}
+}
+@media(max-width:549px){
+  #tool-stage[data-view=stack]{aspect-ratio:740/664}
+  #tool-view button{padding-inline:.22rem}
+}
+.tool-marks{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.35rem 1.25rem;padding:.3rem .55rem;
+  font-size:.84rem;background:var(--surface);border-inline:1px solid var(--border)}
+.tool-marks span{display:inline-flex;align-items:center;gap:.35rem}
+.tool-marks span::before{content:'';width:.82em;height:.98em;border-radius:.18em;border:2px solid #075f76;background:#fff}
+.tool-marks .marker-possible::before{border:2px dashed #975a18}
+.tool-marks .marker-aligned::before{border-color:#087767;background:#087767}
+:root[data-theme=dark] .tool-marks span::before{box-shadow:0 0 0 1px var(--border)}
+#tool-orientation{margin:.4rem .15rem 0}
+@container(max-width:25rem){
+  .tool-marks{gap:.2rem .55rem;font-size:.785rem;padding:.3rem .15rem}
+  .tool-marks span{gap:.18rem}
+}
 .tool-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
 .tool-actions label{flex-wrap:nowrap;justify-content:center;font-weight:700}
 .tool-actions button,.tool-actions select{font-weight:700;font-size:inherit;padding:.2rem;line-height:1.2}
@@ -798,8 +818,8 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 }
 /* Keep the current step and feedback in view above the controls. */
 #pick-panel .tool-guide{min-width:0}
-/* Anchor the viewport to the controls, not to a changing line of feedback. */
-#pick-panel .tool-guide,#tool-status{overflow-anchor:none}
+/* Let the visible summary stay put when the instructions expand. */
+#tool-status,.tool-marks{overflow-anchor:none}
 #tool-steps{display:block;border:0;padding:0}
 #tool-steps summary,#tool-solo{
   display:flex;align-items:center;gap:.45rem;min-height:max(44px,3.1em);
@@ -821,6 +841,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-solo{margin:0}
 @container(max-width:43rem){
   .tool-path span:not([aria-current=step]),.tool-path span+span::before{display:none}
+  .tool-path [aria-current=step][data-progress]::before{content:attr(data-progress) " ";position:static;display:inline;color:inherit;font-weight:inherit}
   .tool-path{font-size:.8125rem}
   #tool-steps summary,#tool-solo{padding-inline:.4rem;gap:.25rem}
 }
