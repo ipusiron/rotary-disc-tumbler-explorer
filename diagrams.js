@@ -268,8 +268,9 @@
     const marked = state.markSelected !== false;
     const X = function (x) { return S.x0 + x * S.sx; };
     reset(svg, 1070, 664,
-      en ? 'The nine discs seen from the side and from the bar side' : '9枚のディスクを真横とバーの側から見た図',
-      m.tool ? (en ? 'Choose a numbered disc. The pick moves to it. The upper drawing shows the locking bar beneath the discs.' : '番号を選ぶと金色の帯があるピックが移ります。上の図の緑の棒がロッキングバーです。') : en ? 'Upper drawing, from the side, cut at the bar: the discs hang from the pivot rod at the top, and the locking bar lies along the bottom of the plug under their lower arms. The cut of a disc that is lined up shows as a gap at the lower end of its arm; when all nine have the gap, the bar can go into them. Lower drawing, from the bar side (from below, the bar taken off): the flat key enters from the left. The upper side of the blade is the right edge of the key and the lower side its left edge. The lower arm of each disc lies across the key, with its cut as a notch; blue discs are pushed by the left edge, orange discs by the right edge.' :
+      en ? 'Nine discs from the side and below' : '9枚のディスクを真横と下から見た図',
+      m.tool ? (en ? 'Choose a numbered disc. The pick moves to it. The upper drawing shows the locking bar beneath the discs.' : '番号を選ぶと金色の帯があるピックが移ります。上の図の緑の棒がロッキングバーです。') :
+      !m.bar ? (en ? 'The bar is removed. Disc 1 is at the entrance. The key and discs are shown before rotation. See the front view for rotation.' : 'バーを外した断面です。入口が1番です。鍵と板は回す前の姿勢で描き、回転は正面図で示します。') : en ? 'Upper drawing, from the side, cut at the bar: the discs hang from the pivot rod at the top, and the locking bar lies along the bottom of the plug under their lower arms. The cut of a disc that is lined up shows as a gap at the lower end of its arm; when all nine have the gap, the bar can go into them. Lower drawing, from the bar side (from below, the bar taken off): the flat key enters from the left. The upper side of the blade is the right edge of the key and the lower side its left edge. The lower arm of each disc lies across the key, with its cut as a notch; blue discs are pushed by the left edge, orange discs by the right edge.' :
         '上の図は真横から見た図で、バーの所で切った断面です。ディスクは上の回転軸の棒に掛かり、下の腕の下にロッキングバーが内筒の底に沿って横たわります。そろったディスクの切り欠きは、腕の下端のすき間として見えます。9枚ともすき間があると、バーが切り欠きに入れます。下の図はバーの側から見た図で、バーを外して下から見上げています。平たい鍵が左から入ります。刃の上の縁が鍵の右の縁、下の縁が左の縁です。各ディスクの下の腕が鍵をまたぎ、切り欠きが腕のくぼみとして見えます。青のディスクは左の縁に、橙のディスクは右の縁に押されます。', previousKey);
     svg.setAttribute('role', 'group');
     const cropped = state.crop !== false;
@@ -289,6 +290,10 @@
     // Narrow screens show the drawing small: larger text there.
     const big = cropped, numberR = big ? 19 : 17;
     const title = { 'font-size': big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
+    if(!m.tool) text(svg, X(m.sample.discs[0].x)-34, S.numberY+8, en?'Entry':'入口', {
+      'text-anchor':'end','font-size':big?26:20,'font-weight':700,fill:C.text,
+      'pointer-events':'none','data-part':'key-entry'
+    });
     // The columns: one per disc, the whole height of both views. They lie
     // under everything else, so a touch on the key still moves the key.
     m.sample.discs.forEach(function (disc, i) {
@@ -311,7 +316,7 @@
     const sideScale = (A.guide - A.plug[0]) / c.PLUG_RADIUS, barSize = c.BAR_SIZE;
     const Y = function (y) { return A.guide - y * sideScale; };
     const spanX = X(4), spanW = (c.TIP - 8) * S.sx;
-    add(text(svg, left, A.title, en ? 'Side view: the section at the bar' : '真横から見た図（バーの所の断面）', Object.assign({ 'data-part': 'title-side' }, title)));
+    add(text(svg, left, A.title, m.bar ? (en ? 'Side view: the section at the bar' : '真横から見た図（バーの所の断面）') : (en ? 'Side section (bar removed)' : '真横から見た図（バーなし）'), Object.assign({ 'data-part': 'title-side' }, title)));
     add(el(svg, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
     add(el(svg, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
     // The groove of the housing below the plug, from the shear line out to the apex of the V.
@@ -391,7 +396,7 @@
     // ---- Lower: from the bar side (from below, the bar taken off). Page y
     // = keyY - (model x) x unit: the right edge of the key is up on the page.
     const T = function (x) { return B.keyY - x * B.unit; };
-    add(text(svg, left, B.title, en ? 'From the bar side (bar removed)' : 'バーの側から見た図（バーを外して下から）', Object.assign({ 'data-part': 'title-top' }, title)));
+    add(text(svg, left, B.title, m.bar ? (en ? 'From the bar side (bar removed)' : 'バーの側から見た図（バーを外して下から）') : (en ? 'View from below' : '下から見た図'), Object.assign({ 'data-part': 'title-top' }, title)));
     add(el(svg, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
     add(el(svg, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
     for (let i = 0; i < c.COUNT - 1; i += 1) add(el(svg, 'rect', { x: n(spacerX(i)), y: B.plug[0] + 2, width: A.spacerW, height: B.plug[1] - B.plug[0] - 4, fill: C.spacer, opacity: .8, 'pointer-events': 'none', 'data-part': 'spacer-top' }));
@@ -487,7 +492,16 @@
       // title and above the bow of the key (whose top is at guide - 1.6 x
       // keyThick = 150), so that no row lies on the key.
       const note = el(svg, 'g', { 'pointer-events': 'none', 'data-part': 'turn-note' });
-      (en ? ['The bar turns with the plug; here it is', 'drawn at the height seen from the side.', 'See the front view for the turn.'] : ['バーは内筒と一緒に回ります。', 'この図では、横から見た高さで描いています。', '回る様子は正面から見た図で見てください。']).forEach(function (row, i) {
+      const rows = en ? [
+        'The discs and key are shown at rest.',
+        m.bar ? 'Only the height of the bar changes.' : 'The locking bar has been removed.',
+        'See the front view for rotation.'
+      ] : [
+        '板と鍵は回す前の姿勢で描いています。',
+        m.bar ? '横の図ではバーの高さだけが変わります。' : 'ロッキングバーは外しています。',
+        '回転は正面から見た図で確かめてください。'
+      ];
+      rows.forEach(function (row, i) {
         text(note, 40, 62 + i * 26, row, { 'font-size': 18, 'font-weight': i < 2 ? 400 : 700, fill: C.text });
       });
     }
@@ -639,7 +653,8 @@
     const sideName = disc.side === 'L' ? (en ? 'left' : '左') : (en ? 'right' : '右');
     reset(svg, 500, INSET.height,
       en ? 'Disc ' + (selected + 1) + ' seen from the front' : (selected + 1) + '番のディスクを正面から見た図',
-      m.tool ? (en ? 'Watch the cut and the bar in the close-up.' : '拡大図で切り欠きとバーの位置を比べます。') : en ? 'The plug, the disc, the tumbler spring, the backup pin, and the key turn together. The housing and its groove do not move. The disc swings about its pivot rod inside the plug and never reaches the housing; the locking bar lies at the bottom of the plug, under the lower arm of the disc.' : '内筒・ディスク・タンブラーバネ・バックアップピン・鍵は一緒に回ります。外筒と溝は動きません。ディスクは内筒の中で回転軸のまわりに振れ、外筒には届きません。ロッキングバーは内筒の下、ディスクの下の腕の下にあります。');
+      m.tool ? (en ? 'Watch the cut and the bar in the close-up.' : '拡大図で切り欠きとバーの位置を比べます。') :
+      !m.bar ? (en ? 'The locking bar is absent. The discs stay inside the plug. The close-up follows the plug as it turns.' : 'バーはありません。ディスクは内筒に収まっています。拡大図は内筒と一緒に回る視点です。') : en ? 'The plug, the disc, the tumbler spring, the backup pin, and the key turn together. The housing and its groove do not move. The disc swings about its pivot rod inside the plug and never reaches the housing; the locking bar lies at the bottom of the plug, under the lower arm of the disc.' : '内筒・ディスク・タンブラーバネ・バックアップピン・鍵は一緒に回ります。外筒と溝は動きません。ディスクは内筒の中で回転軸のまわりに振れ、外筒には届きません。ロッキングバーは内筒の下、ディスクの下の腕の下にあります。');
     const tight = Boolean(state.tight);
     const labelSize = tight ? 24 : 22;
     const labelWidth = function (content) { return content.length * labelSize * (en ? .56 : 1); };
@@ -729,7 +744,9 @@
     const clip = el(el(svg, 'defs', {}), 'clipPath', { id: clipId });
     el(clip, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8 });
     const inset = el(svg, 'g', { 'data-part': 'front-inset', 'aria-hidden': 'true', 'pointer-events': 'none' });
-    text(inset, I.x, I.y - 8, en ? 'Close-up at the bar below' : '拡大（下のバーの所）', { 'font-size': tight ? 24 : 20, 'font-weight': 700, fill: C.text, 'data-part': 'inset-title' });
+    const subject = m.bar ? (en ? 'Bar' : 'バー') : (en ? 'Cut' : '切り欠き');
+    const caption = en ? subject + ' close-up · turns with plug' : subject + 'の拡大（内筒と回る視点）';
+    text(inset, I.x, I.y - 8, caption, { 'font-size': tight ? 24 : 20, 'font-weight': 700, fill: C.text, 'data-part': 'inset-title' });
     const view = el(inset, 'g', { 'clip-path': 'url(#' + clipId + ')' });
     el(view, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, fill: C.bg });
     el(view, 'use', { href: '#' + sceneId, transform: 'translate(' + n(icx) + ' ' + n(icy) + ') scale(' + I.zoom + ') translate(' + n(-P[0]) + ' ' + n(-P[1]) + ') rotate(' + n(-angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'inset-use' });

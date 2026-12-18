@@ -410,7 +410,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .quiz-result{display:grid;font-size:.875rem}
 .quiz-result>*{grid-area:1/1;visibility:hidden}
 .quiz-wait{color:var(--muted)}
-.quiz-item[data-result=none] .quiz-wait,.quiz-item[data-result=right] .quiz-right,.quiz-item[data-result=wrong] .quiz-wrong{visibility:visible}
+.quiz-item[data-result=none] .quiz-wait,.quiz-item[data-result=right] .quiz-right,.quiz-item[data-result=wrong] .quiz-wrong,.quiz-item[data-result=again] .quiz-again{visibility:visible}
 .quiz-review{font-weight:700}
 .quiz-end{display:grid;justify-items:start;gap:.5rem}
 .quiz-end p{font-weight:700}
@@ -436,6 +436,12 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .quiz-end{padding:.75rem 1rem}
 #panel-quiz .card{gap:.5rem}
 @media(max-width:419px){#panel-quiz .card{padding:.75rem}.quiz-option{padding:.35rem .45rem}}
+@media(max-height:700px) and (max-width:480px){
+  #panel-quiz,#panel-quiz .theory-group{gap:.4rem}
+  #panel-quiz .card{padding:.6rem}
+  .quiz-options{margin:.5rem 0}
+  .quiz-result{padding:.45rem .6rem}
+}
 #quiz-score{word-break:keep-all;text-wrap:balance;overflow-wrap:anywhere}
 
 /* Firefox includes the stroke in the boxes of SVG markers. Leave the

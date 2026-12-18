@@ -372,3 +372,40 @@ test('removing the key reverses each arc about its pivot and brings the back inw
     assert.equal(svg.parts('swing-inserted')[0].getAttribute('d'),keyed.parts('swing-disc')[0].getAttribute('d'));
   }
 });
+
+test('spacers leave passages for both rods, the key and the pin, and a notch for the bar', () => {
+  for (const key of ['fit','wrong']) for (const angle of [0,4,90]) {
+    const svg=draw('renderStack',{key,angle,q:V.STACK_START});
+    const caps=svg.parts('cap-spacer');
+    assert.equal(caps.length,3);
+    for (const cap of caps) {
+      assert.equal(cap.getAttribute('fill-rule'),'evenodd');
+      const rims=cap.getAttribute('d').split('M ').slice(1);
+      assert.deepEqual(rims.map(path=>path.split(' L ').length),[27,16,16,16,4]);
+    }
+    for (const part of ['axle','pin','key']) assert.ok(svg.parts('wall-spacer-'+part).length);
+    assert.equal(svg.parts('stack-key').length>4,true);
+    assert.ok(svg.parts('cap-key').length<=4,'no steps between successive cuts');
+  }
+});
+
+test('cutaway leaves the opposite pivot rod clear through the full swing without changing the disc model', () => {
+  for(const side of ['L','R']) for(let step=0;step<=4;step++) for(let depth=0;depth<=5;depth++){
+    const [x,y]=C.pivotOf(side==='L'?'R':'L');
+    const model=C.discPose(side,step,depth);
+    const {points,parts,holes}=V.stackCutaway(side,step,depth);
+    assert.equal(points.length,parts.length);
+    assert.equal(parts.filter(p=>p==='shaft-clearance').length,10);
+    assert.deepEqual(holes,model.holes);
+    assert.deepEqual(C.discPose(side,step,depth),model);
+    assert.deepEqual(points.filter((_,i)=>parts[i]==='cut'),model.points.filter((_,i)=>model.parts[i]==='cut'));
+    let inside=false;
+    points.forEach(([a,b],i)=>{
+      const [u,v]=points[(i+1)%points.length], dx=u-a,dy=v-b;
+      if((b>y)!==(v>y) && x<a+(y-b)*dx/dy)inside=!inside;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy)));
+      assert.ok(Math.hypot(a+t*dx-x,b+t*dy-y)>C.DISC.rod);
+    });
+    assert.equal(inside,false);
+  }
+});

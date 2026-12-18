@@ -1105,3 +1105,20 @@ test('all lesson SVG references are local and unique, and no draggable key contr
     }
   }
 });
+
+test('turn notes, accessible descriptions and close-ups follow the bar switch', () => {
+  for (const lang of ['ja','en']) for (const name of ['A','B','C']) for (const bar of [false,true]) {
+    const state={lang,key:C.KEYS[name],angle:90,insertion:1,bar,selected:4};
+    const stack=draw('renderStack',state), front=draw('renderFront',state);
+    const note=stack.parts('turn-note')[0].childNodes.map(n=>n.textContent).join(' ');
+    const caption=front.parts('inset-title')[0].textContent;
+    assert.match(note,bar?/高さだけ|Only the height/:/外しています|has been removed/);
+    assert.match(caption,bar?/バーの拡大|Bar close-up/:/切り欠きの拡大|Cut close-up/);
+    assert.match(caption,/内筒と回る視点|turns with plug/);
+    if(!bar) for (const view of [stack,front]) {
+      const desc=view.all().find(n=>n.tag==='desc').textContent;
+      assert.match(desc,/外した|ありません|removed|absent/);
+      assert.doesNotMatch(desc,/lies along|lies at the bottom|横たわり/);
+    }
+  }
+});

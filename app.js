@@ -41,7 +41,7 @@
     lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     speed: 'normal', tab: 'disc',
-    quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null,
+    quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, recap:false, beforeReset:null,
     count: {
       steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,
       joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
@@ -484,6 +484,7 @@
       <summary>${U('発展　板ごとに段差をまとめる','Explore further · Group depths by disc')}</summary>
       <div class="group-lab">
         <p>${U('板（ディスク）を選び、段差が違っても同じ扱いにする組にチェックを入れます。別の板に切り替えても、前の板の設定は残ります。','Choose a disc and check each pair of depths it should treat alike. Switching discs keeps your other settings.')}</p>
+        <p id="group-example" class="note">${U('最初の例では、1番だけ段差1と2を1組にしています。全ての板を同じ条件に戻すには「すべての組を解除」を押してください。','The example groups depths 1 and 2 on disc 1 only. Choose “Clear all groups” to start with every depth separate.')}</p>
         <div class="group-heading">
           <h3 id="group-select">${U('板を選ぶ','Choose a disc')}</h3>
           ${button('group-reset','すべての組を解除','Clear all groups')}
@@ -558,7 +559,7 @@
         <p class="aha"><b class="aha-label">${U('なるほど','Aha')}</b><span id="count-single"></span><span id="count-aha"></span></p>
       </div>
       <p class="guide">${U('左右を選べると、枚数を増やさずに鍵の種類を増やせます。その分、組み立てるときに段差と左右の両方を確かめる必要があります。','Choosing a side for each disc gives more key shapes without adding discs. It also means checking both the depth and the side of every disc during assembly.')}</p>
-      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。模型とは別の数え方で、計算方法は公表されていません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method, and the details have not been published.')}</p>
+      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。模型とは別の数え方で、計算方法は公表されていません。鍵違いが多いほど壊しにくいとは限りません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. Its counting method differs and the details have not been published. More key patterns do not necessarily mean better resistance to forced entry.')}</p>
       ${countExtension()}
     </div>`;
   }
@@ -579,6 +580,7 @@
       if(i<discs) setText('group-ways-'+(i+1),U(factors[i]+'通り',factors[i]===1?'1 way':factors[i]+' ways'));
     }
     setText('group-label',U(`${n}番で同じ扱いにする段差`,`Depths to group on disc ${n}`));
+    $('group-example').hidden=steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
     for(let i=0;i<=C.MAX_DEPTH;i++){
       if(i>0){
@@ -699,7 +701,7 @@
 
   function showQuestion(index) {
     state.q = index;
-    $('quiz-recap').hidden=true;
+    state.recap=false;
     state.quizBack = null;
     if (state.tab !== 'quiz') switchTab('quiz');
     renderQuiz();
@@ -715,12 +717,8 @@
       if (state.q < answers.length-1) showQuestion(state.q+1);
       else if (remaining !== -1) showQuestion(remaining);
       else {
-        const retries = state.quiz.flatMap((r,i)=>r.first?[]:[i+1]);
-        setText('quiz-recap',retries.length ?
-          U(`解き直した問題は問${retries.join('・')}です。上の「問題」で番号を選ぶと解説を読み返せます。`,
-            `Questions you retried: ${retries.join(', ')}. Choose a number at the top to revisit its explanation.`) :
-          U('20問とも初回で正解しました。','You answered all 20 questions correctly on the first try.'));
-        $('quiz-recap').hidden=false;
+        state.recap=true;
+        renderQuiz();
         $('quiz-score').focus({preventScroll:true});
         $('quiz-recap').scrollIntoView({block:'nearest'});
       }
@@ -729,10 +727,11 @@
       for(let j=0;j<3;j++) on('quiz-opt-'+q+'-'+j,'click',()=>{
         const record = state.quiz[q];
         if(record.right || record.wrong.includes(j)) return;
+        state.beforeReset=null;
         if(j===answer.correct) { record.right=true; record.first=record.wrong.length===0; }
         else record.wrong.push(j);
         renderQuiz();
-        const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':'.quiz-wrong');
+        const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':record.wrong.length>1?'.quiz-again':'.quiz-wrong');
         setText('quiz-feedback-'+q,hint.textContent);
       });
       on('quiz-review-'+q,'click',event=>{
@@ -758,7 +757,20 @@
       showQuestion(state.quizBack ? state.quizBack.q : state.q);
     });
     on('quiz-reset','click',()=>{
-      for(const rec of state.quiz){ rec.wrong=[]; rec.right=false; rec.first=false; }
+      if(state.beforeReset){
+        const saved=state.beforeReset;
+        state.beforeReset=null;
+        state.quiz=saved.records;
+        state.recap=saved.recap;
+        state.q=saved.q;
+        renderQuiz();
+        if(state.recap) $('quiz-score').focus();
+        else $('quiz-q-'+state.q).focus();
+        return;
+      }
+      // Preserve just one attempt, in memory, until the next answer.
+      state.beforeReset={records:state.quiz,q:state.q,recap:state.recap};
+      state.quiz=answers.map(()=>({wrong:[],right:false,first:false}));
       for(let i=0;i<answers.length;i++)setText('quiz-feedback-'+i,'');
       showQuestion(0);
     });
@@ -770,6 +782,7 @@
     const solved=records.filter(r=>r.right).length, first=records.filter(r=>r.first).length;
     const q = state.q;
     $('quiz-index').value=q;
+    $('quiz-title').hidden=q!==0;
     $('quiz-progress').value=solved;
     setText('quiz-progress-text',U(`${solved}問正解`,`${solved} solved`));
     for(const section of document.querySelectorAll('#panel-quiz .theory-group'))
@@ -778,7 +791,7 @@
       const box=$('quiz-q-'+i);
       box.hidden=i!==q;
       if(box.hidden)return;
-      box.dataset.result=r.right?'right':r.wrong.length?'wrong':'none';
+      box.dataset.result=r.right?'right':r.wrong.length>1?'again':r.wrong.length?'wrong':'none';
       for(let j=0;j<3;j++){
         const wrong=r.wrong.includes(j), correct=r.right&&j===answers[i].correct;
         const option=$('quiz-opt-'+i+'-'+j);
@@ -800,16 +813,25 @@
     const done=solved===total;
     setText('quiz-score', (done?U('全問正解！','All solved! '):'')+
       U(`初回で正解：${first}問　解き直して正解：${solved-first}問`,`Correct on the first try: ${first}. After a retry: ${solved-first}.`));
-    $('quiz-reset').disabled=!records.some(r=>r.right||r.wrong.length);
+    $('quiz-recap').hidden=!state.recap;
+    if(state.recap){
+      const retries = state.quiz.flatMap((r,i)=>r.first?[]:[i+1]);
+      setText('quiz-recap',retries.length ?
+        U(`解き直した問題は問${retries.join('・')}です。上の「問題」で番号を選ぶと解説を読み返せます。`,
+          `Questions you retried: ${retries.join(', ')}. Choose a number at the top to revisit its explanation.`) :
+        U('20問とも初回で正解しました。','You answered all 20 questions correctly on the first try.'));
+    }
+    setText('quiz-reset',state.beforeReset?U('やり直しを取り消す','Undo restart'):U('最初からやり直す','Restart quiz'));
+    $('quiz-reset').disabled=!state.beforeReset && !records.some(r=>r.right||r.wrong.length);
   }
 
   function shell() {
     document.documentElement.lang = state.lang;
-    document.title = 'Rotary Disc Tumbler Explorer — ' + U('左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops');
-    document.querySelector('meta[name="description"]').content = U('ロータリーディスクタンブラー錠の仕組みを、左右に振れるディスクとロッキングバーの動きで確かめるシミュレーターです。図の中の鍵を自分で動かせます。', 'A simulator of how a rotary disc tumbler lock works, shown by how a key swings its discs until the locking bar drops. Move the key in the drawing yourself.');
+    document.title = 'Rotary Disc Tumbler Explorer — ' + U('左右に振れるディスクとロッキングバーでわかるロータリーディスクタンブラー錠の仕組み', 'How a key lines up the cuts for the locking bar');
+    document.querySelector('meta[name="description"]').content = U('ロータリーディスクタンブラー錠の仕組みを、左右に振れるディスクとロッキングバーの動きで確かめるシミュレーターです。図の中の鍵を自分で動かせます。', 'Move the key in a rotary disc tumbler lock. Watch the discs swing and the locking bar slide into the cuts as you turn the key.');
     document.documentElement.dataset.theme = state.theme;
     $('app').innerHTML = `
-      <header><div class="header-inner"><div class="header-copy"><h1>Rotary Disc Tumbler Explorer</h1><p class="subtitle">${U('左右に振れるディスクと<wbr>ロッキングバーでわかる<wbr>ロータリーディスク<wbr>タンブラー錠の仕組み', 'How a key swings the discs until the locking bar drops')}</p></div><div class="header-actions">${button('language', state.lang === 'ja' ? 'EN' : 'JA', state.lang === 'ja' ? 'EN' : 'JA')}${button('theme', state.theme === 'dark' ? '☀' : '☾', state.theme === 'dark' ? '☀' : '☾', 'icon-button')}${button('help-open', '?', '?', 'icon-button')}</div></div></header>
+      <header><div class="header-inner"><div class="header-copy"><h1>Rotary Disc Tumbler Explorer</h1><p class="subtitle">${U('左右に振れるディスクと<wbr>ロッキングバーでわかる<wbr>ロータリーディスク<wbr>タンブラー錠の仕組み', 'How a key lines up the cuts for the locking bar')}</p></div><div class="header-actions">${button('language', state.lang === 'ja' ? 'EN' : 'JA', state.lang === 'ja' ? 'EN' : 'JA')}${button('theme', state.theme === 'dark' ? '☀' : '☾', state.theme === 'dark' ? '☀' : '☾', 'icon-button')}${button('help-open', '?', '?', 'icon-button')}</div></div></header>
       <main>
       <nav class="tabs" role="tablist" aria-label="${U('学習内容', 'Explore')}">${TABS.map(([id,ja,en,shortJa,shortEn])=>`<button role="tab" id="tab-${id}" aria-controls="panel-${id}" aria-selected="${state.tab===id}" tabindex="${state.tab===id?0:-1}" aria-label="${U(ja,en).replace(/<wbr>/g,'').replace(/&nbsp;/g,' ')}"><span class="tab-long" aria-hidden="true">${U(ja,en)}</span><span class="tab-short" aria-hidden="true">${U(shortJa,shortEn)}</span></button>`).join('')}</nav>
       <section id="panel-disc" class="panel" role="tabpanel" aria-labelledby="tab-disc">
@@ -817,7 +839,7 @@
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">1</span>${U('ディスクを<wbr>手に取って<wbr>見る','Hold a disc in your hand')}</h2>
           <p class="guide">${U('ロータリーディスクタンブラー錠の中には、薄い金属の板が何枚も並んでいます。これがディスクです。横に口が開いたC字で、頭に穴が2つ（回転軸の棒とタンブラーバネ）、下の腕の外側に切り欠きがあります。平たい鍵はC字の口を通ります。図をドラッグして、いろいろな方向から見てください。','Inside a rotary disc tumbler lock, thin metal plates stand in a row. These are the discs. Each is a C open to the side, with two holes in its head (for the pivot rod and the tumbler spring) and a cut in the outer edge of its lower arm. The flat key passes through the mouth of the C. Drag the drawing to look at it from any side.')}</p>
           <div class="figure figure-solid">${svg('disc-solid','solid-view')}</div>
-          <p id="disc-solid-hint" class="small">${U('ドラッグか矢印キーで回せます。Homeキーで最初の見え方に戻ります。','Drag it, or use the arrow keys. Home goes back to the start.')}</p>
+          <p id="disc-solid-hint" class="small">${U('ドラッグか矢印キーで回せます。Homeキーで最初の見え方に戻ります。寸法と角度は教材用です。','Drag it, or use the arrow keys. Home goes back to the start. Dimensions and angles are for illustration.')}</p>
           <div class="preset-row" role="group" aria-label="${U('見る方向','View from')}">${DISC_VIEWS.map(([id,ja,en])=>button('disc-view-'+id,ja,en)).join('')}${button('disc-view-reset','最初の見え方に戻す','Back to the start')}</div>
         </div>
         <div class="card disc-card">
@@ -837,7 +859,7 @@
           <div class="depth-row"><span id="depth-name" class="bar-name">${U('鍵の縁の深さ','Depth of the edge')}</span><div class="view-switch" role="radiogroup" aria-labelledby="depth-name">${[0,1,2,3,4].map(d=>`<button type="button" role="radio" id="depth-${d}" aria-checked="false" tabindex="-1">${d}</button>`).join('')}</div></div>
           <div class="swing-pair">${['L','R'].map(side=>`<figure class="swing-one"><div class="figure">${svg('swing-'+side)}</div><figcaption><span class="swing-name ${side==='L'?'left':'right'}">${side==='L'?U('左のディスク（青）','Left disc (blue)'):U('右のディスク（橙）','Right disc (orange)')}</span><strong class="swing-back" id="swing-back-${side}"></strong><strong id="swing-text-${side}" class="swing-text"></strong></figcaption></figure>`).join('')}</div>
           <p class="small" id="swing-guide" aria-live="polite"></p>
-          <p class="note">${U('深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。だから段0には左右の区別がありません。深さが1増えるごとに振れは3°ずつ小さくなり、深さ4では3°です。','Each step deeper reduces the swing by 3°, from 15° at depth 0 to 3° at depth 4. Depth 0 is an uncut edge, so a left disc and a right disc are pushed back to the same place. That is why step 0 is the same for a left and a right disc.')}</p>
+          <p class="note">${U('左右の図を鏡に映したように重ねて比べましょう。深さ0でも15°振れます。深さ0は刻んでいない縁なので、左のディスクも右のディスクも同じ所まで押し戻されます。振れる方向は左右で逆です。鍵の両縁は削らず、形は1通りです。深さが1増えるごとに振れは3°ずつ小さくなり、深さ4では3°です。','Each step deeper reduces the swing by 3°, from 15° at depth 0 to 3° at depth 4. At depth 0 the discs swing through equal angles in opposite directions. Both edges are uncut, so there is only one key shape.')}</p>
         </div>
         <div class="card disc-card">
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">4</span>${U('4枚のディスクで<wbr>2本の鍵を試す','Try two keys with four discs')}</h2>
@@ -854,23 +876,25 @@
             ${button('stack-reset','視点を戻す','Reset view')}
           </div>
           <p id="stack-status" class="status stack-status" role="status" aria-atomic="true"></p>
-          <p class="small" id="stack-hint">${U('番号は鍵を入れる側から<span class="nowrap">1〜4番</span>です。角度計は鍵を正面から見た図です。立体はドラッグか矢印キーで視点を変えられます。','Disc 1 is closest to the keyhole. The dial shows the key from the front. Drag the model or use the arrow keys to change the view.')}</p>
+          <p class="small" id="stack-detail">${U('灰青の仕切板には鍵や棒が通る穴があり、下端のくぼみをバーが通ります。この立体では板の間隔を広げ、反対側の軸が通る空間を見せるために板の肩を一部切り取って描いています。','The gray-blue spacers have openings for the key and rods and a notch for the bar. This cutaway spreads the four discs apart and cuts away part of each shoulder to show the space around the opposite pivot rod.')}</p>
+          <p class="small" id="stack-hint">${U('入口から奥へ<span class="nowrap">1〜4番</span>です。角度計は鍵を正面から見た図です。立体はドラッグか矢印キーで視点を変えられます。','Disc 1 is at the entrance and disc 4 is at the back. The dial shows the key from the front. Drag the model or use the arrow keys to change the view.')}</p>
           <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span><span class="spacer">${U('灰青：仕切板','Gray-blue: spacers')}</span><span class="rod">${U('濃い灰：回転軸の棒とバックアップピン','Dark gray: pivot rods and backup pin')}</span><span class="cut-mark">${U('赤紫の縁取り：切り欠き','Magenta outline: cut')}</span></div>
         </div>
       </section>
       <section id="panel-key" class="panel" role="tabpanel" aria-labelledby="tab-key">
         <div class="card flow">
-          <p class="guide">${U('合う鍵を入れると、なぜ錠前は開くのでしょうか。図の鍵を右へ動かして、ディスクが左右に振れる様子を見てください。平たい鍵はC字の口を通り、左右の縁でディスクの背の内側を押します。各ディスクの下の腕には切り欠きがあり、9枚の切り欠きが内筒の下のロッキングバーの真上に一列にそろうと、バーが切り欠きに入って内筒が回ります。', 'Why does a lock open with the right key? Move the key in the drawing to the right and watch the discs swing left and right. The flat key passes through the mouth of each C and pushes the inside of the back of each disc with its left or right edge. Each disc has a cut in its lower arm. When the cuts of all nine discs line up right over the locking bar at the bottom of the plug, the bar drops into them and the plug turns.')}</p>
+          <p class="guide">${U('鍵を差すときと、回すときで、何が動くでしょうか。入口が1番、奥が9番です。平たい鍵がC字の口を通ると、鍵の縁がディスクの背を押します。合う鍵なら9枚の切り欠きがバーの真上にそろいます。鍵を回し始めると、バーが切り欠きに入って内筒が回ります。', 'What moves when you insert the key? What moves when you turn it? Disc 1 is at the entrance and disc 9 is at the back. As the key passes through each C, its edge pushes the back of the disc. The right key lines up all nine cuts over the bar. As you turn the key, the bar slides into the cuts and the plug turns.')}</p>
           <div class="key-grid" role="radiogroup" aria-label="${U('試す鍵', 'Key to try')}">${Object.keys(presets).map(name=>`<button type="button" role="radio" id="key-${name}" class="key-choice" aria-checked="${state.preset===name}" tabindex="-1"><span class="key-choice-top">${svg('key-shape-'+name)}<span>${U('鍵','Key ')}${name}</span></span><small id="key-result-${name}"></small></button>`).join('')}</div>
           <div class="view-row"><div class="bar-row"><span id="bar-name" class="bar-name">${U('ロッキングバー','Locking bar')}</span><div id="bar-switch" class="view-switch" role="radiogroup" aria-labelledby="bar-name">${BAR.map(([id,ja,en])=>`<button type="button" role="radio" id="bar-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div><div id="view-switch" class="view-switch" role="radiogroup" aria-label="${U('表示する図', 'Drawing')}">${VIEWS.map(([id,ja,en])=>`<button type="button" role="radio" id="view-${id}" aria-checked="false" tabindex="-1">${U(ja,en)}</button>`).join('')}</div></div>
           <div id="stage" class="stage" data-view="${state.view}">
             ${svg('stack','stage-stack')}${svg('front','stage-front')}
           </div>
+          <p class="small" id="fixed-view" hidden>${U('横と下の図では板と鍵を回す前の姿勢で描き、バーがあるときは高さだけを変えます。回転は「正面から」で見られます。','The side and lower views hold the discs and key still. Only the height of the bar changes when present. Choose Front to see rotation.')}</p>
           <div id="key-status" class="status status-fixed" role="status"><div class="status-head"><strong id="alignment"></strong><span id="key-custom" class="custom-key" hidden></span></div><p id="reason"></p><p id="aha" class="aha"><b class="aha-label">${U('なるほど', 'Aha')}</b><span id="aha-text"></span></p></div>
           <div class="actions">${button('key-action','鍵を入れる','Insert key')}<button type="button" id="turn-action" aria-describedby="key-why">${U('内筒を回す','Turn the plug')}</button></div>
           <p id="key-why" class="why"></p>
           <details id="key-legend"${state.open.legend?' open':''}><summary>${U('凡例（色と印）', 'Legend (colors and marks)')}</summary><div class="fold">
-            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む。バーの側から見た図では下の縁。番号の丸の青い輪と、番号の下の「左」）','Blue: left disc (reads the left edge of the key, the lower side in the view from the bar side; blue ring around its number, and “L” under it)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む。バーの側から見た図では上の縁。番号の丸の橙の輪と、番号の下の「右」）','Orange: right disc (reads the right edge of the key, the upper side in the view from the bar side; orange ring around its number, and “R” under it)')}</span><span class="bar">${U('青緑：ロッキングバー（内筒の下）','Teal: locking bar (at the bottom of the plug)')}</span><span class="key">${U('金：鍵（バーの側から見た図では、下から見上げるので刃の上の縁が鍵の右の縁、下の縁が左の縁。真横から見た図では厚みだけの細い帯）','Gold: key (in the view from the bar side you look up from below, so the upper side of the blade is the right edge of the key and the lower side its left edge. In the side view the key is a thin strip, its thickness)')}</span><span class="spring">${U('灰色のコイルバネ（2本）：ロッキングバーを外筒の溝へ押しつけるバネ（ディスクのタンブラーバネとは別のもの。正面から見た図ではディスクの奥にあるので点線）','Gray coil springs (two): push the locking bar out into the groove of the housing (not the tumbler spring of a disc; in the front view they are behind the disc, so dashed)')}</span><span class="spacer">${U('灰青：仕切板（ディスクの間の薄い板）','Gray-blue: spacers (thin plates between the discs)')}</span><span class="rod">${U('濃い灰：回転軸の棒（上。ディスクの頭を通る）とバックアップピン（鍵の下）','Dark gray: pivot rod (above, through the heads of the discs) and backup pin (under the key)')}</span><span class="wire">${U('細い灰色の針金：タンブラーバネ（頭から出て内筒の壁を押す）','Thin gray wire: tumbler spring (from the head, pressing on the wall of the plug)')}</span><span class="fit-mark">${U('赤茶の点線：合う鍵（鍵B）の刻みの位置。「5番：低い」は、5番の刻みが鍵Bより深い（鍵山が低い）こと','Red-brown dashes: where the cut of the key that fits (key B) is. “5: lower” means cut 5 is deeper than on key B (a lower bitting)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの真上にそろったディスク','Green: disc with its cut over the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを受け止めて、切り欠きに入れないようにしているディスク','Red-brown ×: disc holding up the bar so it cannot drop into the cuts')}</span></div>
+            <div class="legend"><span class="left">${U('青：左のディスク（鍵の左の縁を読む。バーの側から見た図では下の縁。番号の丸の青い輪と、番号の下の「左」）','Blue: left disc (reads the left edge of the key, the lower side in the view from the bar side; blue ring around its number, and “L” under it)')}</span><span class="right">${U('橙：右のディスク（鍵の右の縁を読む。バーの側から見た図では上の縁。番号の丸の橙の輪と、番号の下の「右」）','Orange: right disc (reads the right edge of the key, the upper side in the view from the bar side; orange ring around its number, and “R” under it)')}</span><span class="bar">${U('青緑：ロッキングバー（内筒の下）','Teal: locking bar (at the bottom of the plug)')}</span><span class="key">${U('金：鍵（バーの側から見た図では、下から見上げるので刃の上の縁が鍵の右の縁、下の縁が左の縁。真横から見た図では厚みだけの細い帯）','Gold: key (in the view from the bar side you look up from below, so the upper side of the blade is the right edge of the key and the lower side its left edge. In the side view the key is a thin strip, its thickness)')}</span><span class="spring">${U('灰色のコイルバネ（2本）：ロッキングバーを外筒の溝へ押しつけるバネ（ディスクのタンブラーバネとは別のもの。正面から見た図ではディスクの奥にあるので点線）','Gray coil springs (two): push the locking bar out into the groove of the housing (not the tumbler spring of a disc; in the front view they are behind the disc, so dashed)')}</span><span class="spacer">${U('灰青：仕切板（ディスクの間の薄い板）','Gray-blue: spacers (thin plates between the discs)')}</span><span class="rod">${U('濃い灰：回転軸の棒（上。ディスクの頭を通る）とバックアップピン（鍵の下）','Dark gray: pivot rod (above, through the heads of the discs) and backup pin (under the key)')}</span><span class="wire">${U('細い灰色の針金：タンブラーバネ（頭から出て内筒の壁を押す）','Thin gray wire: tumbler spring (from the head, pressing on the wall of the plug)')}</span><span class="fit-mark">${U('赤茶の点線：合う鍵（鍵B）の刻みの位置。「5番：低い」は、5番の刻みが鍵Bより深い（鍵山が低い）こと','Red-brown dashes: where the cut of the key that fits (key B) is. “5: lower” means cut 5 is deeper than on key B (a lower bitting)')}</span><span class="groove">${U('灰色の網掛け：外筒の溝（バーが入る）','Gray hatching: groove in the housing (holds the bar)')}</span><span class="shear">${U('紫の点線：シアライン（内筒と外筒の境目）','Purple dashes: shear line (where the plug meets the housing)')}</span><span class="aligned-mark">${U('緑：切り欠きがバーの真上にそろったディスク','Green: disc with its cut over the bar')}</span><span class="blocked-mark">${U('赤茶の×：バーを受け止めて、切り欠きに入れないようにしているディスク','Red-brown ×: disc preventing the bar from entering the cuts')}</span></div>
             <p class="small">${U('番号の下の左・右は、ディスクが入っている側です。','L and R under the numbers: the side each disc sits on.')}</p>
             <p class="small">${U('真横から見た図は、バーの所で切った断面です。切り欠きは、そろったディスクの下端のすき間として見えます。','The side view is a section at the bar. A cut shows as a gap at the lower end of a lined-up disc.')}</p>
           </div></details>
@@ -898,7 +922,7 @@
     // The two solids take a drag and the arrow keys.
     for (const id of ['disc-solid','disc-stack']) $(id).setAttribute('tabindex','0');
     $('disc-solid').setAttribute('aria-describedby','disc-solid-hint');
-    $('disc-stack').setAttribute('aria-describedby','stack-hint stack-status');
+    $('disc-stack').setAttribute('aria-describedby','stack-hint stack-detail stack-status');
     bind(); render();
   }
 
@@ -1348,8 +1372,8 @@
         body:model.allAligned?U('バーがないので、内筒を止める部品はありません。ディスクは内筒の中で振れるだけで、外筒には出ていません。','With no bar, nothing stops the plug. The discs only swing inside the plug and never reach the housing.'):
           U('バーがないので、切り欠きがそろっていなくても内筒が回りました。ディスクは内筒の中で振れるだけで、外筒には出ていません。','With no bar, the plug turned even though the cuts are not lined up. The discs only swing inside the plug and never reach the housing.'),
         aha:contrast()};
-      return {tone:'open',title:U('開きました','Unlocked'),
-        body:U('内筒が回りました（この模型では90°まで回ります）。ロッキングバーは切り欠きに入ったまま、ディスクや鍵と一緒に回っています。外筒と溝は動きません。','The plug has turned (90° at most in this model). The locking bar stays in the cuts and turns with the discs and the key. The housing and its groove do not move.'),
+      return {tone:'open',title:U('開きました','The plug has turned'),
+        body:U('この模型で「開く」とは、内筒が90°回ることです。ロッキングバーは切り欠きに入ったまま、ディスクや鍵と一緒に回っています。外筒と溝は動きません。','The model stops at 90° of plug rotation. The locking bar stays in the cuts and turns with the discs and the key. The housing and its groove do not move.'),
         aha:U('いまは鍵を抜けません。バーが切り欠きに入っていて、ディスクが振れないからです。','The key cannot come out now. The bar is in the cuts, so the discs cannot swing.')};
     }
     if(state.playing&&TRY.includes(state.phase))return {tone:'warn',title:U('内筒を回そうとしています','Trying to turn the plug'),
@@ -1376,8 +1400,8 @@
         body:U('9枚とも切り欠きがそろっています。いまはバーがないので、そろっていなくても内筒を回せます。','All nine cuts are lined up. With no bar, the plug would turn even if they were not.'),
         aha:U('「ロッキングバー：なし」のまま、鍵Aや鍵Cでも回してみてください。','Keep the bar out and try turning the plug with key A or C.')};
       return {tone:'',title,
-        body:U('9枚とも、切り欠きがバーの真上に一列にそろいました。内筒を回すと、ロッキングバーが切り欠きに入って、内筒が回ります。','All nine cuts are in one line right over the bar. When you turn the plug, the locking bar drops into the cuts and the plug turns.'),
-        aha:U('切り欠きが1枚でもずれていると、バーは切り欠きに入れません。','If even one cut is off, the bar cannot drop into the cuts.')};
+        body:U('9枚とも、切り欠きがバーの真上に一列にそろいました。内筒を回すと、ロッキングバーが切り欠きに入って、内筒が回ります。','All nine cuts are in one line right over the bar. As you start turning the key, the bar slides up into the cuts, freeing the plug.'),
+        aha:U('切り欠きが1枚でもずれていると、バーは切り欠きに入れません。','One misaligned cut can block the entire bar.')};
     }
     const wrong=model.discs.filter(d=>!d.aligned);
     if(!state.bar)return {tone:'',title,
@@ -1386,21 +1410,25 @@
     if(state.stopped){
       const held=discNames(state.stopped.discs.map(n=>n-1));
       return {tone:'warn',title,
-        body:U(`${held}のディスクの下端がロッキングバーを受け止めたので、バーは切り欠きに入れず、内筒は少し回ったところで止まりました。`,`The lower edge of ${held} held up the locking bar, so the bar could not drop into the cuts and the plug stopped after turning only a little.`),
-        aha:U('バーが切り欠きに入るには、9枚の切り欠きがそろっている必要があります。','For the bar to drop into the cuts, the cuts of all nine discs must be lined up.')};
+        body:U(`${held}のディスクの下端がロッキングバーを受け止めたので、バーは切り欠きに入れず、内筒は少し回ったところで止まりました。`,`The lower edge of ${held} blocked the bar from entering the cuts. The plug stopped after a slight turn.`),
+        aha:U('バーが切り欠きに入るには、9枚の切り欠きがそろっている必要があります。','The bar can only enter the cuts when all nine line up.')};
     }
     const count=model.alignedCount;
     const still=count>1?U(`ほかの${count}枚がそろっていても、内筒は回りません。`,`The plug cannot turn, even with the other ${['','one','two','three','four','five','six','seven','eight'][count]} lined up.`):U('内筒は回りません。','The plug cannot turn.');
     let body,aha;
     if(wrong.length===1){
       const d=wrong[0],n=d.index,k=Math.round(Math.abs(d.offset));
-      body=d.miss==='low'?U(`${n}番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの真上から${stepWord(k)}ずれているので、ロッキングバーは入れず、${still}`,`Cut ${n} is too low and does not push the disc far enough. Its cut is ${stepWord(k)} away from over the bar, so the bar cannot drop in. ${still}`):
-        U(`${n}番の鍵山が高く、ディスクを押しすぎています。切り欠きがバーの真上から${stepWord(k)}ずれているので、ロッキングバーは入れず、${still}`,`Cut ${n} is too high and pushes the disc too far. Its cut is ${stepWord(k)} away from over the bar, so the bar cannot drop in. ${still}`);
-      aha=d.miss==='low'?U(`${n}番のディスクは、あと${stepWord(k)}押すとそろいます。`,`Disc ${n} lines up if it is pushed ${stepWord(k)} further.`):
+      body=d.miss==='low'?U(`${n}番の鍵山が低く、ディスクを押し足りません。切り欠きがバーの真上から${stepWord(k)}ずれているので、ロッキングバーは入れず、${still}`,`Cut ${n} is too low and does not push the disc far enough. The disc is ${stepWord(k)} out of line, blocking the bar. ${still}`):
+        U(`${n}番の鍵山が高く、ディスクを押しすぎています。切り欠きがバーの真上から${stepWord(k)}ずれているので、ロッキングバーは入れず、${still}`,`Cut ${n} is too high and pushes the disc too far. The disc is ${stepWord(k)} out of line, blocking the bar. ${still}`);
+      if(state.preset==='A'||state.preset==='C'){
+        aha=d.miss==='low'?
+          U('鍵Bより刻みが深いと、鍵山は低くなります。','A deeper cut than on key B leaves a lower ridge.') :
+          U('鍵Bより刻みが浅いと、鍵山は高くなります。','A shallower cut than on key B leaves a higher ridge.');
+      } else aha=d.miss==='low'?U(`${n}番のディスクは、あと${stepWord(k)}押すとそろいます。`,`Disc ${n} lines up if it is pushed ${stepWord(k)} further.`):
         U('押しすぎても、切り欠きはバーの真上からずれます。','Pushed too far, the cut also moves away from over the bar.');
     }else{
-      body=U(`${discNames(wrong.map(d=>d.index-1))}の切り欠きがバーの真上からずれています。ロッキングバーは入れず、${still}`,`The cuts of ${discNames(wrong.map(d=>d.index-1))} are away from over the bar, so the bar cannot drop in. ${still}`);
-      aha=U('鍵山が低くても高くても、切り欠きがずれてバーは入れません。','Whether a cut is too low or too high, the cut of the disc moves away and the bar cannot drop in.');
+      body=U(`${discNames(wrong.map(d=>d.index-1))}の切り欠きがバーの真上からずれています。ロッキングバーは入れず、${still}`,`The cuts on ${discNames(wrong.map(d=>d.index-1))} are out of line and block the bar. ${still}`);
+      aha=U('鍵山が低くても高くても、切り欠きがずれてバーは入れません。','If the key pushes too little or too far, the disc blocks the bar.');
     }
     return {tone:'warn',title,body,aha};
   }
@@ -1452,6 +1480,7 @@
     $('turn-action').classList.toggle('primary',turnNext);$('key-action').classList.toggle('primary',!turnNext);
     setText('key-why',!keyChosen()?U('まず鍵A・B・Cから1本選んでください。','First choose key A, B, or C.'):trying?U('合わない鍵で回そうとしています。','Trying to turn with a key that does not fit.'):!keyMovable?(turnBack||state.angle===0?U('元に戻すと、鍵を抜けます。','Turn the plug back to pull the key out.'):U('最後まで回してから元に戻すと、鍵を抜けます。','Finish turning, then turn back to pull the key out.')):state.insertion<1?U('鍵を奥まで入れると回せます。','Insert the key all the way to turn the plug.'):!model.canTurn?U('切り欠きがそろっていません。押すと、内筒がどこで止まるかを見られます。','The cuts are not lined up. Press to see where the plug stops.'):'');
     $('stage').dataset.view=state.view;
+    $('fixed-view').hidden=!turning || wide.matches || state.view!=='stack';
     VIEWS.forEach(([id])=>{$('view-'+id).setAttribute('aria-checked',String(state.view===id));$('view-'+id).tabIndex=state.view===id?0:-1;});
     $('stack').classList.toggle('is-dragging',!!keyDrag);$('stack').dataset.keyInteractive=keyMovable;
     if(state.tab==='tool')renderTool();

@@ -118,7 +118,7 @@
       }
     };
     wallsOf(figure.points, figure.parts);
-    const holes = (figure.holes || []).map(h => ({ points: circle(h.at, h.r, 16).reverse(), part: h.part }));
+    const holes = (figure.holes || []).map(h => ({ points: (h.points || circle(h.at, h.r, 16)).slice().reverse(), part: h.part }));
     holes.forEach(h => wallsOf(h.points, h.points.map(() => h.part)));
     const cap = (z, sign) => ({ points: figure.points.map(p => [p[0], p[1], z]), holes: holes.map(h => h.points.map(p => [p[0], p[1], z])), normal: [0, 0, sign], rgb, part: capPart, outline: figure, cap: true });
     return { walls, caps: [cap(z1, 1), cap(z0, -1)] };
@@ -343,6 +343,55 @@
     const xl = -(KEY.half - left * KEY.step), xr = KEY.half - right * KEY.step;
     return [[xl, -KEY.thick], [xr, -KEY.thick], [xr, KEY.thick], [xl, KEY.thick]];
   }
+  // Schematic clearances in a stationary spacer. The bar enters through
+  // the rim. The other passages are closed loops in the face of the plate.
+  function stackSpacer() {
+    const c = core(), radius = DISC.spacer.radius;
+    const points = circle([0, 0], radius, 24);
+    const side = c.BAR_HALF + .3, bottom = -Math.sqrt(radius * radius - side * side);
+    const top = Math.max(...c.barSection(1).map(p=>p[1])) + .35;
+    points.splice(18, 1, [-side, bottom], [-side, top], [side, top], [side, bottom]);
+    const holes = ['L','R'].map(hand => ({at:c.pivotOf(hand), r:DISC.rod + .28, part:'spacer-axle'}));
+    holes.push({at:DISC.pin.at, r:DISC.pin.r + .22, part:'spacer-pin'});
+    const half = KEY.half + .35, height = KEY.thick + .33;
+    holes.push({points:[[-half,-height],[half,-height],[half,height],[-half,height]], part:'spacer-key'});
+    return {points, parts:points.map(()=>'spacer'), holes};
+  }
+  // Cutaway for the four-disc illustration only. Trace the upper shoulder
+  // in the disc's local frame so the opening turns with the plate. Neither
+  // the core silhouette nor the contact and alignment calculations change.
+  function stackCutaway(side, step, depth) {
+    const c = core(), pose = c.discPose(side,step,depth);
+    const outline = c.discPose(side,step,0).points;
+    const [x,y] = c.pivotOf(side === 'L' ? 'R' : 'L');
+    const r = DISC.rod + .36;
+    const at = outline.findIndex(([u,v])=>Math.abs(u-x)<r && v>y);
+    if(at<0) return pose;
+    const count = outline.length;
+    const shoulder = (u,neighbor) => {
+      const [a,b]=outline[at], [d,e]=outline[(at+neighbor+count)%count];
+      return [u,b+(e-b)*(u-a)/(d-a)];
+    };
+    const arc = Array.from({length:9},(_,i)=>[x+r*Math.cos(i*PI/8),y-r*Math.sin(i*PI/8)]);
+    const rim = [shoulder(x+r,-1),...arc,shoulder(x-r,1)];
+    const points = rim.map(p=>c.rotateAbout(p,pose.pivot,pose.angle));
+    const parts = rim.map(()=> 'shaft-clearance');
+    parts[parts.length-1] = pose.parts[at];
+    pose.points.splice(at,1,...points);
+    return {...pose,parts:[...pose.parts.slice(0,at), ...parts, ...pose.parts.slice(at+1)]};
+  }
+  // Join flat contacts with slopes. Each face is a planar quadrilateral.
+  function bladeSlab(a, b, z0, z1) {
+    const solid = piece(a, z0, z1, RGB.key, 'key', [STACK.tip, STACK.bow]);
+    solid.walls.forEach((wall, i) => {
+      const j = (i+1)%4;
+      wall.points[0] = [...b[i], z1];
+      wall.points[1] = [...b[j], z1];
+      const dx = a[j][0]-a[i][0], dy = a[j][1]-a[i][1];
+      wall.normal = unit([dy,-dx,-dy*(b[i][0]-a[i][0])/(z1-z0)]);
+    });
+    return solid;
+  }
   function renderStack(svg, state) {
     const c = core(), en = state.lang === 'en', name = state.key === 'wrong' ? 'wrong' : 'fit';
     const q = validQuaternion(state.q) ? unit(state.q) : STACK_START.slice();
@@ -379,7 +428,6 @@
     STACK.spacers.forEach(z => { cuts.add(z - ts); cuts.add(z + ts); });
     const bounds = [...cuts].sort((a, b) => a - b);
     const slabs = bounds.slice(1).map((z1, i) => ({ z0: bounds[i], z1, mid: (bounds[i] + z1) / 2 }));
-    const nearest = z => STACK.z.reduce((best, d, i) => Math.abs(d - z) < Math.abs(STACK.z[best] - z) ? i : best, 0);
     const fromAbove = cam.toward([0, 1, 0]) > 0, fromBelow = cam.toward([0, -1, 0]) > 0;
     const toward = cam.toward([0, 0, 1]) > 0;
     const order = toward ? slabs : slabs.slice().reverse();
@@ -387,16 +435,21 @@
     const gloss = sheen(svg);
     const scene = el(svg, 'g', { 'data-part': 'stack-scene' });
     const along = (slab, span) => slab.mid >= span[0] && slab.mid <= span[1];
-    // The section of the key in a slab: the bow past the blade, otherwise
-    // the blade with the cuts of the nearest disc (if the slab is at a
-    // disc) or uncut. null where there is no key.
-    const keySectionIn = slab => {
-      if (slab.mid < STACK.tip || slab.mid > STACK.bow) return null;
-      if (slab.mid > STACK.blade) return [[-5, -KEY.thick], [5, -KEY.thick], [5, KEY.thick], [-5, KEY.thick]];
-      const i = nearest(slab.mid), near = Math.abs(STACK.z[i] - slab.mid) <= 3.0001;
-      return near ? keySection(key.left[i], key.right[i]) : keySection(0, 0);
+    // Keep the original depths across the thickness of each disc.
+    const contacts = [{z:STACK.tip, section:keySection(0,0)}];
+    for(let i=STACK.z.length-1;i>=0;i--){
+      const section=keySection(key.left[i],key.right[i]);
+      contacts.push({z:STACK.z[i]-t,section},{z:STACK.z[i]+t,section});
+    }
+    contacts.push({z:STACK.blade,section:keySection(0,0)});
+    const bladeAt = z => {
+      const hi = contacts.findIndex(p=>p.z>=z);
+      if(hi===0) return contacts[0].section;
+      const a=contacts[hi-1], b=contacts[hi], ratio=(z-a.z)/(b.z-a.z);
+      return a.section.map(([x,y],i)=>[x+(b.section[i][0]-x)*ratio,y]);
     };
-    const keySections = slabs.map(keySectionIn);
+    const bow=[[-5,-KEY.thick],[5,-KEY.thick],[5,KEY.thick],[-5,KEY.thick]];
+    const spacer=stackSpacer();
     // The bar is see-through (BAR_OPACITY), so that the cuts of the discs
     // over it, and the lower edge of a disc that is off, show through it;
     // the cut of each disc is outlined (CUT_OUTLINE) so that the row of cuts
@@ -407,21 +460,18 @@
     };
     if (!fromBelow) drawBar();
     for (const slab of order) {
-      const at = slabs.indexOf(slab);
       const discIndex = STACK.z.findIndex(z => Math.abs(z - slab.mid) < t);
       const spacerIndex = STACK.spacers.findIndex(z => Math.abs(z - slab.mid) < ts);
       const keyPiece = parent => {
-        const section = keySections[at];
-        if (!section) return;
+        if (slab.mid < STACK.tip || slab.mid > STACK.bow) return;
+        const grip = slab.mid > STACK.blade;
+        const start = grip ? bow : bladeAt(slab.z0), end = grip ? bow : bladeAt(slab.z1);
         const g = el(parent || scene, 'g', { 'data-part': 'stack-key' });
         const options = { edge: COLOR.keyEdge, capStroke: 1 };
-        drawPlate(g, piece(section, slab.z0, slab.z1, RGB.key, 'key', [STACK.tip, STACK.bow]), cam, options);
-        // Where the section changes at the boundary toward the viewer (the
-        // slab drawn next shares it), the step between the two sections.
-        const next = keySections[toward ? at + 1 : at - 1];
-        if (!next) return;
-        const faces = toward ? stepFaces(section, next, slab.z1, RGB.key, 'key') : stepFaces(next, section, slab.z0, RGB.key, 'key');
-        faces.forEach(f => face(g, f, cam, options));
+        drawPlate(g, bladeSlab(start, end, slab.z0, slab.z1), cam, options);
+        if (slab.z0 === STACK.blade) {
+          stepFaces(keySection(0,0), bow, STACK.blade, RGB.key, 'key').forEach(f=>face(g,f,cam,options));
+        }
       };
       const rodPieces = parent => {
         if (!along(slab, STACK.bar)) return;
@@ -440,11 +490,11 @@
       if (discIndex >= 0) {
         const d = discs[discIndex];
         const g = el(scene, 'g', { 'data-part': 'stack-disc', 'data-disc': d.index, 'data-side': d.side, 'data-angle': r3(d.angle), 'data-pose': r3(d.pose), 'data-aligned': String(d.aligned) });
-        const pose = c.discPose(d.side, d.step, d.depth);
+        const pose = stackCutaway(d.side, d.step, d.depth);
         drawPlate(g, plate(pose, slab.z0, slab.z1, RGB[d.side], 'face'), cam, { edge: d.side === 'L' ? COLOR.leftEdge : COLOR.rightEdge, capStroke: 1.1, sheen: gloss, outline: CUT_OUTLINE }, () => through(g));
       } else if (spacerIndex >= 0) {
         const g = el(scene, 'g', { 'data-part': 'stack-spacer', 'data-spacer': spacerIndex + 1 });
-        drawPlate(g, prism(circle([0, 0], DISC.spacer.radius, 24), slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: SPACER_OPACITY }, () => through(g));
+        drawPlate(g, plate(spacer, slab.z0, slab.z1, RGB.spacer, 'spacer'), cam, { edge: COLOR.spacerEdge, capStroke: .9, opacity: SPACER_OPACITY }, () => through(g));
       } else through();
     }
     if (fromBelow) drawBar();
@@ -456,6 +506,12 @@
       if (placed.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 38) || p[1] > 320 || p[1] < 20 || p[0] < 20 || p[0] > 460) return;
       placed.push(p);
       const hit = blocked && !d.aligned;
+      if (d.index === 1 && same(q, STACK_START)) {
+        const label = el(svg,'text',{x:r3(p[0]+27),y:r3(p[1]+7),'data-part':'stack-entry',
+          'font-size':21,'font-weight':700,fill:COLOR.text,stroke:COLOR.bg,'stroke-width':4,
+          'paint-order':'stroke','pointer-events':'none'});
+        label.textContent = en ? 'Entry' : '入口';
+      }
       badge(svg, p[0], p[1], 20, String(d.index), { 'data-part': 'stack-number', 'data-disc': d.index }, hit ? COLOR.blocked : d.side === 'L' ? COLOR.left : COLOR.right, hit);
     });
     discs.filter(d => !d.aligned).forEach(d => {
@@ -600,7 +656,7 @@
 
   root.RotaryDiscViews = Object.freeze({
     DISC, KEY, PARTS, PRESETS, STACK, STACK_START, PART_MARKS, SPACER_OPACITY, BAR_OPACITY, CUT_OUTLINE,
-    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs, stackLimit,
+    area, plate, prism, piece, stepFaces, circle, springWire, stackKey, stackDiscs, stackLimit, stackCutaway,
     multiply, rotate, axisAngle, view, unit, turn, arcball, ballPoint, slerp, presetName, validQuaternion, same,
     renderDisc, renderStack, renderParts, renderSwing
   });

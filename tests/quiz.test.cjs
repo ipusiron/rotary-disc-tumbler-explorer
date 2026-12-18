@@ -81,3 +81,19 @@ test('Quiz solutions for the model and the two counting exercises are verifiable
   assert.equal(chosen(15), (2 * 3 - 1) + '通り');
   assert.equal(chosen(16), (9 ** 2) + '通り');
 });
+
+test('every second miss gives a distinct clue, with the same card and answer', () => {
+  for(const lang of ['ja','en']){
+    const html=T.quizPage(lang);
+    const hints=[...html.matchAll(/class="quiz-wrong"><span>([^<]+)<\/span><\/p><p class="quiz-again">([^<]+)<\/p>/g)];
+    assert.equal(hints.length,T.questionCount);
+    assert.equal(new Set(hints.map(m=>m[2])).size,T.questionCount);
+    for(const [,first,second] of hints) assert.notEqual(first,second);
+    assert.match(hints[7][2],lang==='ja'?/「なし」/:/“No”/);
+    assert.match(hints[8][2],lang==='ja'?/カード10の図/:/diagram on card 10/);
+    assert.match(hints[16][2],lang==='ja'?/公表された数だけ/:/published figure alone/);
+    assert.match(hints[4][1],/05/);
+    assert.match(hints[4][2],/0.*4.*3/);
+    assert.doesNotMatch(hints[4][1],/5番|disc 5/);
+  }
+});

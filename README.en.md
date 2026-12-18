@@ -1,6 +1,6 @@
 English · [日本語](README.md)
 
-# Rotary Disc Tumbler Explorer - How a key swings the discs until the locking bar drops
+# Rotary Disc Tumbler Explorer - How a key lines up the cuts for the locking bar
 
 ![GitHub Repo stars](https://img.shields.io/github/stars/ipusiron/rotary-disc-tumbler-explorer?style=social)
 ![GitHub forks](https://img.shields.io/github/forks/ipusiron/rotary-disc-tumbler-explorer?style=social)
@@ -15,6 +15,7 @@ Why does a key stop turning when just one cut is off?
 Rotary Disc Tumbler Explorer lets you look inside a rotary disc tumbler lock.
 When the right key slides in, nine discs swing until their cuts line up over a single locking bar.
 As the key starts to turn, the bar moves into the cuts and frees the plug.
+The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut.
 
 Move the key in the drawing to find the disc that blocks the bar.
 You can also move the discs one at a time with tools, count distinct key patterns, read 18 lessons, and try a 20-question quiz.
@@ -60,10 +61,12 @@ Locally, open [index.html](index.html) in this folder in a browser.
 - Compare a left and a right disc at depths 0 to 4. They swing in opposite directions. An uncut edge pushes each disc back 15° from rest. Each additional step of depth reduces the swing by 3°.
 - Rotate a stack of four discs with three spacers, two pivot rods, a backup pin, and a locking bar. Compare the matching key with a key that leaves disc 3 in the way of the bar.
 
+The spacers have openings for the key and rods and a notch for the bar. This cutaway spreads the four discs apart and cuts away part of each shoulder to show the space around the opposite pivot rod.
+
 ### Open with a key
 
 - Compare a side section with the view from below the plug. In the lower drawing, the upper edge of the blade is the right edge of the key. The lower edge is the left edge.
-- Select a disc by clicking its column or number. See it from the front, with a close-up of the bar. At widths of 1024 pixels and above, all three views appear together. On smaller screens, switch between “Side & bar side” and “Front.”
+- Select a disc by clicking its column or number. See it from the front, with a close-up that turns with the plug. At widths of 1024 pixels and above, all three views appear together. On smaller screens, switch between “Side & bar side” and “Front.”
 - Try keys A, B, and C. The app waits until you try a key before showing its result. B fits. At disc 5, key A is cut too deep and key C too shallow.
 - Remove the locking bar to see why any fully inserted key can then turn the plug.
 - Drag the key or use “Insert key” and “Pull key out.” Rotate the plug with “Turn the plug” and “Turn back.”
@@ -188,8 +191,10 @@ Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Groupin
 
 ### Review a missed question
 
-In “Quiz,” choose an answer. If you miss, read the hint and try again.
+In “Quiz,” choose an answer. If you miss, read the hint and try again. A second miss reveals a different clue.
 For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. Once you finish, choose “See results” to review any questions you retried.
+
+After choosing “Restart quiz,” you can select “Undo restart” until you answer another question. Reloading the page clears your results.
 
 ### Switch views and use the keyboard
 
@@ -269,7 +274,7 @@ With “Some traps,” a half cut feels like B. It has the same width but only h
 ### Can I compare the security of real locks by counting key patterns?
 
 The count alone cannot tell you how secure a lock is. The model assumes that every depth is available at every position.
-One widely used lock in Japan has a published figure of about 150 million key differs. Its counting method is different, and the details have not been published.
+One widely used lock in Japan has a published figure of about 150 million key differs. Its counting method is different, and the details have not been published. Key counts alone cannot tell you which lock resists attack better.
 
 ## 🧪 Tests
 

@@ -732,3 +732,64 @@ test('the two swing states compare the same key depth, with keyboard access in b
     assert.equal(discData(page).swingR,15);
   }
 });
+
+test('second clue, retry list, language change and undo restart preserve the attempt', () => {
+  const page=boot('ja');
+  click(page,'tab-quiz');
+  const ctx=vm.createContext({});
+  vm.runInContext(read('content.js'),ctx);
+  const answers=ctx.RotaryContent.quiz('ja');
+  for (const [i,{correct}] of answers.entries()) {
+    if(i===4 || i===13){
+      for(let j=1;j<=2;j++)click(page,'quiz-opt-'+i+'-'+((correct+j)%3));
+      assert.equal(page.elements.get('quiz-q-'+i).dataset.result,'again');
+    }
+    click(page,'quiz-opt-'+i+'-'+correct);
+    click(page,'quiz-next');
+  }
+  assert.match(text(page,'quiz-recap'),/問5・14/);
+  click(page,'language');
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.match(text(page,'quiz-recap'),/5, 14/);
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-reset'),'Undo restart');
+  assert.equal(text(page,'quiz-progress-text'),'0 solved');
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-progress-text'),'20 solved');
+  assert.match(text(page,'quiz-score'),/first try: 18.*retry: 2/);
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.equal(page.elements.get('quiz-q-19').hidden,false);
+  click(page,'quiz-reset');
+  click(page,'quiz-opt-0-0');
+  assert.equal(text(page,'quiz-reset'),'Restart quiz');
+});
+
+test('the preset grouping is named only while that exact example applies', () => {
+  const page=boot('ja');
+  click(page,'tab-count');
+  const example=page.elements.get('group-example');
+  assert.equal(example.hidden,false);
+  click(page,'group-reset');
+  assert.equal(example.hidden,true);
+  page.listeners.get('join-2:change')({target:{checked:true}});
+  assert.equal(example.hidden,false);
+  page.listeners.get('count-steps:change')({target:{value:'2'}});
+  assert.equal(example.hidden,true);
+});
+
+test('the key status relates the height of the ridge to cut depth before a turn', () => {
+  for(const lang of ['ja','en']) for(const preset of ['A','C']){
+    const page=boot(lang,{reduce:true});
+    click(page,'key-'+preset);
+    insert(page);
+    assert.match(text(page,'aha-text'),preset==='A'?/鍵Bより刻みが深い|deeper cut than on key B/:/鍵Bより刻みが浅い|shallower cut than on key B/);
+  }
+});
+
+test('the English caption and the status agree with the bar rising from below', () => {
+  const page=boot('en',{reduce:true});
+  click(page,'key-B');
+  insert(page);
+  assert.match(text(page,'reason'),/slides up into the cuts/);
+  assert.doesNotMatch(page.markup(),/locking bar drops/);
+});
