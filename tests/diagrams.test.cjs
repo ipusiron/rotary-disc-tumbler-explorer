@@ -1136,3 +1136,16 @@ test('the door has a separate cylinder and a bolt extending across the gap into 
     assert.equal(svg.parts('bar-side').length,0);
   }
 });
+
+test('tool hit areas follow the moving grip, shaft, tip and wrench above the disc columns',()=>{
+  const model=C.sampleTool(C.createToolState());
+  const frame=gesture=>draw('renderStack',{model,selected:8,gesture});
+  const idle=frame(), held=frame({kind:'pick',position:8,lift:1});
+  const pick=held.parts('pick')[0], wrench=held.parts('wrench')[0];
+  assert.notEqual(pick.getAttribute('transform'),idle.parts('pick')[0].getAttribute('transform'));
+  assert.deepEqual(pick.all().filter(n=>n.dataset.toolDrag==='pick').map(n=>n.tag),['rect','path']);
+  assert.equal(wrench.querySelector('[data-tool-drag="wrench"]').getAttribute('pointer-events'),'all');
+  assert.ok(held.all().indexOf(pick)>held.all().indexOf(held.parts('disc-column').at(-1)));
+  assert.match(frame({kind:'wrench',lift:1}).parts('wrench')[0].getAttribute('transform'),/^rotate/);
+  assert.equal(draw('renderStack',{}).all().some(n=>n.dataset.toolDrag),false);
+});

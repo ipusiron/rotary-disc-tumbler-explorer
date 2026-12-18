@@ -40,6 +40,7 @@ function boot(lang, options = {}) {
       set innerHTML(value) { if (id === 'app') markup = String(value); },
       textContent: '', dataset: {}, hidden: false, disabled: false, value: '', tabIndex: -1, checked: false
     };
+    if (id==='tool-stack' && options.toolScale) own.getScreenCTM=()=>({a:options.toolScale});
     return standIn(own);
   };
   const elements = new Map();
@@ -70,6 +71,7 @@ function boot(lang, options = {}) {
   // Drawing is not under test here; the drawing functions only need to exist.
   const drawn = [];
   context.RotaryDiagrams = {
+    STACK: { sx:3.6 },
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}
   };
@@ -792,4 +794,87 @@ test('the English caption and the status agree with the bar rising from below', 
   insert(page);
   assert.match(text(page,'reason'),/slides up into the cuts/);
   assert.doesNotMatch(page.markup(),/locking bar drops/);
+});
+
+function toolGesturePage(lang='ja') {
+  const frames=[];
+  const page=boot(lang,{toolScale:.5,frames});
+  click(page,'tab-tool');
+  const emit=(type,x=0,y=0,kind='pick',id=1)=>{
+    const hit={dataset:{toolDrag:kind},closest:()=>({dataset:{discSelect:'4'}})};
+    page.listeners.get('tool-stack:'+type)({
+      target:{closest:()=>hit}, isPrimary:true, button:0, buttons:1, pointerId:id,
+      clientX:x, clientY:y, preventDefault(){}
+    });
+    frames.splice(0).forEach(f=>f?.());
+  };
+  return {page,emit,draw:()=>page.drawn.at(-1)};
+}
+
+test('a horizontal tool drag selects a disc before a lift previews one reversible step',()=>{
+  for(const lang of ['ja','en']){
+    const {page,emit,draw}=toolGesturePage(lang);
+    emit('pointerdown',0,0,'wrench');
+    emit('pointermove',0,-22);
+    assert.equal(draw().gesture.kind,'wrench');
+    assert.equal(page.elements.get('tool-push').disabled,true);
+    emit('pointerup',0,-22);
+    assert.equal(page.elements.get('tool-push').disabled,false);
+    emit('pointerdown');
+    emit('pointermove',101,-6);
+    assert.equal(draw().selected,4);
+    assert.match(text(page,'tool-body'),lang==='ja'?/5番/:/disc 5/i);
+    assert.equal(draw().model.discs[4].depth,5);
+    emit('pointermove',102,-26);
+    assert.equal(draw().model.discs[4].depth,4);
+    emit('pointermove',101,-6);
+    assert.equal(draw().model.discs[4].depth,5);
+    emit('pointermove',105,-40);
+    emit('pointermove',150,-90);
+    emit('pointerup',150,-90);
+    assert.equal(draw().selected,4);
+    assert.equal(draw().model.discs[4].depth,4);
+    assert.equal(draw().model.discs[0].depth,5);
+    assert.equal(draw().gesture,undefined);
+  }
+});
+
+test('short, cancelled, interrupted and secondary drags cannot commit a step',()=>{
+  const {page,emit,draw}=toolGesturePage();
+  emit('pointerdown');
+  emit('pointerup',0,-60);
+  assert.equal(draw().model.discs[0].depth,5);
+  click(page,'tool-tension');
+  emit('pointerdown');
+  emit('pointerup',0,-7);
+  for(const end of ['lostpointercapture','pointercancel']){
+    emit('pointerdown');
+    emit('pointermove',51,0);
+    emit('pointermove',51,-29);
+    assert.equal(draw().model.discs[2].depth,4);
+    emit('pointerup',51,-29,'pick',2);
+    assert.ok(draw().gesture);
+    emit(end);
+    emit('pointerup',51,-29);
+    assert.equal(draw().selected,0);
+    assert.ok(draw().model.discs.every(d=>d.depth===5));
+  }
+  emit('pointerdown');
+  emit('pointermove',0,-22);
+  click(page,'tool-hints');
+  emit('pointerup',0,-22);
+  assert.equal(draw().cue,null);
+  assert.equal(draw().model.discs[0].depth,5);
+});
+
+test('number drags only select, clamp at both ends and never push',()=>{
+  const {page,emit,draw}=toolGesturePage();
+  click(page,'tool-tension');
+  emit('pointerdown',0,0,null);
+  assert.equal(draw().selected,4);
+  emit('pointermove',500,-60);
+  assert.equal(draw().selected,8);
+  emit('pointerup',-500,-60);
+  assert.equal(draw().selected,0);
+  assert.ok(draw().model.discs.every(d=>d.depth===5));
 });

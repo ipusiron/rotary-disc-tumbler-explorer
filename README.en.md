@@ -138,8 +138,10 @@ Applying tension means putting a slight turning force on the plug.
 Hints start on. The directions and magenta marks show which disc to select and when to push.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 
+You can also drag the tools in the side view. Lift the lower handle to apply tension. Slide the pick tip or a numbered circle left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the lower handle again to turn the plug.
+
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
-2. Start with disc 1 at the entrance. Press “Push once” for each step, or drag the handle of the pick upward.
+2. Start with disc 1 at the entrance. Press “Push once” for each step.
 3. When the message says a disc feels lighter, the bar has reached shallow groove A. Move seven discs to A, skipping discs 3 and 8 because they have no A groove.
 4. Push one step from A to reach B, the full cut. Push discs 3 and 8 just once each from their starting position.
 5. When all nine cuts line up at B, press “Turn plug.”

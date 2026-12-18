@@ -110,6 +110,7 @@
               <button type="button" id="tool-tension" aria-pressed="false"></button>
               <button type="button" id="tool-hints" aria-pressed="true" aria-controls="tool-steps tool-stage"></button>
               ${toolGroup('tool-view',U('見る方向','View'),VIEWS)}
+              <p id="tool-drag-note" class="guide"></p>
             </div>
             <div class="stage" id="tool-stage" data-view="stack">${svg('tool-stack','stage-stack')}${svg('tool-front','stage-front')}</div>
             <div class="tool-actions">
@@ -129,7 +130,7 @@
             <div id="tool-steps">
               <h2>${U('9枚をそろえるには','Line up all nine discs')}</h2>
               <ol>${['tension','a','b','turn','trap'].map(id=>`<li id="step-${id}"></li>`).join('')}</ol>
-              <p class="small">${U('赤紫の印が次の操作の目印です。横の図では、ピックの金色の帯を上にドラッグしても1段押せます。','Magenta marks the next action. In the side view you can also drag the gold band on the handle up one step.')}</p>
+              <p class="small">${U('赤紫の印が次の操作の目印です。ピックの先端や丸い番号を左右にドラッグすると、番号を選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. Slide the tip or a numbered circle to select a disc. Lift the pick and release to push once.')}</p>
             </div>
             ${svg('pick-kit')}
             <p class="small">${U('先が曲がったピックでディスクを動かします。先が二股のレンチで内筒をわずかに回します。','The curved pick moves a disc. The forked wrench applies a turning force to the plug.')}</p>
@@ -218,9 +219,9 @@
   }
 
 
-  function toolFeedback(m) {
-    const { mode, tension, tried } = tool.mech;
-    const d = m.discs[tool.selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
+  function toolFeedback(m, selected=tool.selected, mech=tool.mech) {
+    const { mode, tension, tried } = mech;
+    const d = m.discs[selected], num = d.index, trap = mode === 'trap', simple = mode === 'none';
     const prep = m.discs.filter(x => x.step < C.MAX_DEPTH && x.offset <= 1).length;
     const preparing = tool.hints && tension && !simple && !m.over && !m.open && !m.blocked && !tool.revealed;
     $('tool-ready').hidden = !preparing || !m.firstPass;
@@ -319,6 +320,7 @@
   }
 
   function renderTool() {
+    endToolDrag();
     const { mode, tension, tried } = tool.mech;
     const force = tool.kind === 'force', simple = mode === 'none', trap = mode === 'trap';
     for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,tool.view],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
@@ -373,22 +375,141 @@
     const cut=m.discs[tool.selected].under;
     // Do not give away a deceptive cut before the comparison.
     if(cue && cut) cue.cut=trap && !tool.revealed && !m.open && (cut==='B'||cut==='half') ? 'B?' : cut;
-    const draw = { model:m, cue, angle:m.angle, lang:state.lang, selected:tool.selected, crop:true, tight:true, hideTurnNote:true };
+    const note=$('tool-drag-note');
+    note.hidden=m.open || (!wide.matches && tool.view==='front');
+    note.classList.remove('ready');
+    setText('tool-drag-note',!tension ? U('下の柄を上へドラッグ ↑','Drag the lower handle up ↑') :
+      m.apparent===C.COUNT && !tried ? U('下の柄を上へドラッグして回す ↑','Drag the lower handle up to turn ↑') :
+      U('先端をドラッグ　↔ 番号選択　↑ 1段押す','Drag tip  ↔ Select  ↑ Push once'));
+    drawTools(m,cue,tool.selected);
+  }
+
+  // Dragging has its own view of the model. Only pointerup may commit a step.
+  let toolDrag = null;
+  function drawTools(model, cue, selected, gesture) {
+    const draw = { model, cue, angle:model.angle, lang:state.lang, selected, gesture, crop:true, tight:true, hideTurnNote:true };
     D.renderStack($('tool-stack'),draw);
     D.renderFront($('tool-front'),draw);
   }
+
+  function endToolDrag() {
+    const drag=toolDrag;
+    if (!drag) return;
+    toolDrag=null;
+    cancelAnimationFrame(drag.frame);
+    drag.stack.classList.remove('is-dragging');
+    $('tool-status').removeAttribute('aria-busy');
+    if (drag.stack.hasPointerCapture(drag.id)) drag.stack.releasePointerCapture(drag.id);
+    return drag;
+  }
+  function cancelToolDrag() {
+    if (endToolDrag()) renderTool();
+  }
+
+  function bindToolDrag(stack,act,select) {
+    const target='[data-tool-drag], [data-part="disc-number"]';
+    const belongs=e=>toolDrag && toolDrag.id===e.pointerId;
+    function move(d,e) {
+      const dx=e.clientX-d.x, up=d.y-e.clientY;
+      // Lock the disc once the lift starts. While sliding along the row,
+      // follow the hand's small vertical drift instead of counting a push.
+      if (d.kind!=='wrench' && !d.lifting) {
+        if (Math.abs(dx-d.slide)>4 && Math.abs(dx-d.slide)>up) {
+          d.slide=dx;
+          d.y=e.clientY;
+        } else if (up>4 && d.kind==='pick') d.lifting=true;
+        if (!d.lifting) {
+          d.position=clamp(d.start+dx/d.pitch,0,C.COUNT-1);
+        }
+      }
+      if (d.y-e.clientY<=3) d.lifting=false;
+      d.index=Math.round(d.position);
+      d.lift=d.lifting || d.kind==='wrench' ? clamp((d.y-e.clientY)/14,0,1) : 0;
+      d.action=d.kind==='wrench' ? (tool.mech.tension?'turn':'tension') :
+        d.kind==='pick' && tool.mech.tension && tool.mech.depths[d.index]>0 ? 'push' : null;
+      d.ready=d.lift===1 && !!d.action;
+    }
+    function preview(d) {
+      if (d!==toolDrag) return;
+      d.frame=0;
+      const num=d.index+1;
+      const message=d.kind==='wrench' ?
+        (d.ready ? (d.action==='tension' ? U('離すとテンションがかかります','Release to apply tension') :
+          tool.mech.tried ? U('離すと内筒が戻ります','Release to return the plug') : U('離すと回せるか試します','Release to try turning')) :
+          U('レンチを上へドラッグ ↑','Drag the wrench up ↑')) :
+        d.kind==='number' ? U(`${num}番を選択`,`Select disc ${num}`) :
+        !tool.mech.tension ? U(`${num}番　先に下の柄を上へ ↑`,`Disc ${num} · Lift the lower handle first`) :
+        !d.action ? U(`${num}番　これ以上押せません`,`Disc ${num} · No more steps`) :
+        d.ready ? U(`${num}番　離すと1段押します`,`Disc ${num} · Release to push once`) :
+        U(`${num}番　上へドラッグ ↑`,`Disc ${num} · Drag up ↑`);
+      setText('tool-drag-note',message);
+      $('tool-drag-note').classList.toggle('ready',d.ready);
+      $('tool-disc').value=d.index;
+      const sample=d.ready && d.action==='push' ? C.updateTool(tool.mech,'push',d.index) : tool.mech;
+      const model=C.sampleTool(sample);
+      if (d.lastIndex!==d.index || d.lastReady!==d.ready) {
+        toolFeedback(model,d.index,sample);
+        if (d.ready && d.action==='push') setText('tool-body',U(
+          `${num}番のプレビューです。下に戻すと取り消せます。`,
+          `Previewing disc ${num}. Drag back down to cancel.`));
+        d.lastIndex=d.index;
+        d.lastReady=d.ready;
+      }
+      drawTools(model,null,d.index,{kind:d.kind,position:d.position,lift:d.lift});
+    }
+    // Leave the original target in place through touchstart. Swapping SVG
+    // nodes earlier lets a browser start scrolling and cancel the pointer.
+    stack.addEventListener('touchstart',e=>{
+      if (toolDrag && e.cancelable && e.touches.length===1 && e.target.closest(target)) e.preventDefault();
+    },{passive:false});
+    on('tool-stack','pointerdown',e=>{
+      if (toolDrag || !e.isPrimary || e.button!==0 || C.sampleTool(tool.mech).open) return;
+      const hit=e.target.closest(target);
+      if (!hit) return;
+      const kind=hit.dataset.toolDrag || 'number';
+      const start=kind==='number' ? Number(hit.closest('[data-disc-select]').dataset.discSelect) : tool.selected;
+      const pitch=stack.getScreenCTM().a*D.STACK.sx*(C.POSITIONS[1]-C.POSITIONS[0]);
+      if (!(pitch>0)) return;
+      e.preventDefault();
+      stack.setPointerCapture(e.pointerId);
+      stack.classList.add('is-dragging');
+      $('tool-status').setAttribute('aria-busy','true');
+      const d=toolDrag={id:e.pointerId,stack,kind,start,pitch,position:start,x:e.clientX,y:e.clientY,slide:0,frame:0};
+      move(d,e);
+      d.frame=requestAnimationFrame(()=>preview(d));
+    });
+    on('tool-stack','pointermove',e=>{
+      if (!belongs(e)) return;
+      if (!(e.buttons&1)) return cancelToolDrag();
+      const d=toolDrag;
+      move(d,e);
+      if (!d.frame) d.frame=requestAnimationFrame(()=>preview(d));
+    });
+    on('tool-stack','pointerup',e=>{
+      if (!belongs(e)) return;
+      const d=endToolDrag();
+      move(d,e);
+      if (!d.ready) return select(d.index);
+      tool.selected=d.index;
+      act(d.action,true);
+    });
+    for(const name of ['pointercancel','lostpointercapture']) on('tool-stack',name,e=>{
+      if(belongs(e)) cancelToolDrag();
+    });
+  }
+
   function bindTool() {
     function reset(mode) {
       tool.mech = C.createToolState(mode); tool.selected = 0; tool.view = 'stack'; tool.revealed = false;
     }
-    function act(action) {
+    function act(action,fromDrag=false) {
       tool.mech = C.updateTool(tool.mech,action,tool.selected);
       const m = C.sampleTool(tool.mech);
       if (m.blocked) tool.revealed = true;
       if (action === 'tension' && !tool.mech.tension) reset(tool.mech.mode);
       if (m.open || m.blocked) tool.view = 'front';
       renderTool();
-      if(!wide.matches && ((action === 'tension' && tool.mech.tension) || m.open)) {
+      if(!wide.matches && ((!fromDrag && action === 'tension' && tool.mech.tension) || m.open)) {
         $('tool-controls').scrollIntoView({block:'start'});
       }
     }
@@ -433,21 +554,7 @@
       select(Number(hit.dataset.discSelect));
       stack.querySelector(`[data-disc-select="${tool.selected}"]`).focus({preventScroll:true});
     });
-    let drag = null;
-    stack.addEventListener('touchstart',event=>{
-      if(event.cancelable && event.touches.length===1 && event.target.closest('[data-handle]')) event.preventDefault();
-    },{passive:false});
-    on('tool-stack','pointerdown',event=>{
-      if (!event.isPrimary || event.button !== 0 || !event.target.closest('[data-handle]')) return;
-      event.preventDefault();
-      drag = { id:event.pointerId, y:event.clientY };
-      stack.setPointerCapture(event.pointerId);
-    });
-    on('tool-stack','pointerup',event=>{
-      if (drag && drag.id === event.pointerId && drag.y - event.clientY > 10) act('push');
-      drag = null;
-    });
-    on('tool-stack','lostpointercapture',()=>{drag = null;});
+    bindToolDrag(stack,act,select);
   }
 
   // A short piece of the blade at one disc. Its colored edge follows
@@ -954,6 +1061,7 @@
   }
 
   function pause() {
+    cancelToolDrag();
     finishStackTurn();
     finishKeyDrag();cancelAnimationFrame(raf); raf=0; last=null;
     // An attempt with a key that does not fit never stays partway.
@@ -1526,7 +1634,11 @@
 
   document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();render();}});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&keyDrag){event.preventDefault();finishKeyDrag();render();}});
-  window.addEventListener('blur',()=>{if(keyDrag){finishKeyDrag();render();}});
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && toolDrag) { event.preventDefault(); cancelToolDrag(); }
+  });
+  window.addEventListener('resize',cancelToolDrag);
+  window.addEventListener('blur',()=>{cancelToolDrag();if(keyDrag){finishKeyDrag();render();}});
   reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
   for(const media of [wide,narrow])media.addEventListener('change',()=>{finishKeyDrag();render();});

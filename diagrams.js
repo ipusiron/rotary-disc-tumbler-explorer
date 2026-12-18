@@ -425,7 +425,7 @@
     }
     // The key (kept between draws).
     if (m.tool) {
-      if (!m.sample.open) tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, angle > 0);
+      if (!m.sample.open) tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, angle > 0, state.gesture || {});
 
     } else {
       if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
@@ -891,10 +891,11 @@
     shine(grip,'M'+(neck+2)+' -12v22',isPick?'#ffda7b':'#e7edf0',1.5);
   }
 
-  function tools(svg, x, depth, tension) {
+  function tools(svg, x, depth, tension, gesture) {
     const m=finishes(svg);
     const set=el(svg,'g',{'pointer-events':'none'});
     const wrench=el(set,'g',{'data-part':'wrench'});
+    if (gesture?.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(11*gesture.lift)} 569 178)`);
     metalPath(wrench,'M488 198H532V177L535 174H569V181H545V208L541 212H488Z',m.face);
     metalPath(wrench,'M508 207H537L545 200V208L541 212H508Z',m.steel);
     shine(wrench,'M511 200H534V177H566','#f9fbff',1.6);
@@ -904,12 +905,24 @@
       metalPath(set,'M529 222L543 215L541 231Z',C.barEdge,'none');
     }
     const pick=el(set,'g',{'data-part':'pick','data-depth':depth});
-    pick.setAttribute('transform','translate(0 '+(-3*(5-depth))+')');
+    const lift=gesture?.kind==='pick' ? gesture.lift : 0;
+    if (lift===0 && gesture?.position!=null) {
+      const slots=core().POSITIONS;
+      x=STACK.x0+STACK.sx*(slots[0]+gesture.position*(slots[1]-slots[0]));
+    }
+    pick.setAttribute('transform','translate(0 '+n(-3*(5-depth)-22*lift)+')');
     metalPath(pick,'M521 148H545L551 151H'+(x-21)+'q10 0 18 -11q4 -4 6 2q-7 17 -24 17H551L545 162H521Z',m.face);
     shine(pick,'M540 150H545L551 153H'+(x-21)+'q10 0 19 -11','#fffbdd',1.6);
     shine(pick,'M544 160L551 157H'+(x-21)+'q15 0 22 -13','#445c6d',2.4);
     toolGrip(pick,m,462,155,78,29,true);
-    el(set,'rect',{x:457,y:108,width:96,height:88,'data-handle':'true',fill:'transparent','pointer-events':'all'});
+    // Keep the grip, shaft and hook above the selectable columns. The
+    // static illustration in the lessons has no draggable parts.
+    if (!gesture) return;
+    const hit={'pointer-events':'all','aria-hidden':'true',fill:'transparent'};
+    el(wrench,'rect',{...hit,x:452,y:181,width:96,height:66,'data-tool-drag':'wrench'});
+    el(pick,'rect',{...hit,x:452,y:119,width:96,height:60,'data-tool-drag':'pick','data-handle':'true'});
+    el(pick,'path',{d:`M540 155H${x-21}Q${x-8} 155 ${x} 140`,fill:'none',stroke:'transparent',
+      'stroke-width':40,'stroke-linecap':'round','pointer-events':'stroke','aria-hidden':'true','data-tool-drag':'pick'});
   }
 
   // The guide is seen from the side in the comparison and obliquely in the detail.
@@ -1500,7 +1513,6 @@
     if(clicks) {
       const pick=el(scene,'g',{'data-part':'lesson-pick','data-index':c.COUNT-1});
       tools(pick,S.x0+S.sx*c.POSITIONS[c.COUNT-1],c.REST,false);
-      pick.querySelector('[data-handle="true"]').remove();
       pick.querySelector('[data-part="wrench"]').remove();
       const x=xAt(c.COUNT-1), tip=y+k*(140-S.side.housing[0]);
       for(const dx of [-9,0,9])shine(g,`M${x+dx/2} ${tip-5}L${x+dx} ${tip-12}`,'#ad155f',2.6);
