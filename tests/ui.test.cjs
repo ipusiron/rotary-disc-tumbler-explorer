@@ -158,6 +158,59 @@ for (const lang of ['ja', 'en']) {
   });
 }
 
+test('a part keeps its highlight on the trip to the solid model and back', () => {
+  for (const lang of ['ja','en']) {
+    const page = boot(lang);
+    click(page,'tab-disc');
+    const hidden = id => page.elements.get(id).hidden;
+    assert.equal(hidden('part-return'),true);
+    for (const id of ['cut','mouth','push','head','spring','relief']) {
+      click(page,'part-'+id);
+      assert.equal(hidden('part-show-'+id),false);
+      assert.equal(hidden('part-return'),false);
+      click(page,'part-show-'+id);
+      click(page,'part-return');
+      assert.equal(lastDrawn(page,'disc').highlight,id);
+      assert.equal(lastDrawn(page,'parts').highlight,id);
+      click(page,'part-'+id);
+      assert.equal(hidden('part-show-'+id),true);
+      assert.equal(hidden('part-return'),true);
+    }
+  }
+});
+
+test('the open tool settings follow language changes, including a later close', () => {
+  const page = boot('ja');
+  click(page,'tab-tool');
+  for (const open of [true,false]) {
+    page.listeners.get('tool-settings:toggle')({target:{open}});
+    click(page,'language');
+    assert.equal(page.markup().includes('<details id="tool-settings" open>'),open);
+  }
+});
+
+test('the plug stops before the bolt mechanism and the key cannot move until the plug returns', () => {
+  for (const lang of ['ja','en']) {
+    const page = boot(lang,{reduce:true});
+    click(page,'tab-key');
+    click(page,'key-B'); insert(page); click(page,'turn-action');
+    assert.equal(page.elements.get('key-action').disabled,true);
+    assert.match(text(page,'reason'),/かんぬき.*04|deadbolt.*04/);
+    click(page,'turn-action');
+    assert.equal(page.elements.get('key-action').disabled,false);
+  }
+});
+
+test('the count explains design choices, empty slots and the comparison with a published figure', () => {
+  for (const lang of ['ja','en']) {
+    const page = boot(lang);
+    click(page,'tab-count');
+    assert.match(page.markup(),/組み上げた錠|assembled lock/);
+    assert.match(page.markup(),/空の部屋の位置を固定|positions of the empty slots fixed/);
+    assert.match(page.markup(),/座学15|card 15/);
+  }
+});
+
 test('no key is chosen at first; the buttons say why nothing moves', () => {
   const page = boot('ja');
   assert.equal(text(page, 'alignment'), '鍵を選んでください');
@@ -774,6 +827,24 @@ test('second clue, retry list, language change and undo restart preserve the att
   assert.equal(text(page,'quiz-reset'),'Restart quiz');
 });
 
+test('the room labels follow the design and the grouping example follows disc 1',()=>{
+  for(const lang of ['ja','en']) {
+    const page=boot(lang);
+    click(page,'tab-count');
+    const el=id=>page.elements.get(id);
+    assert.equal(el('room-rack').dataset.either,'true');
+    click(page,'count-one');
+    assert.equal(el('room-rack').dataset.either,'false');
+    click(page,'count-both');
+    assert.equal(el('room-rack').dataset.either,'true');
+    assert.equal(el('group-example').hidden,false);
+    click(page,'group-disc-2');
+    assert.equal(el('group-example').hidden,true);
+    click(page,'group-disc-1');
+    assert.equal(el('group-example').hidden,false);
+  }
+});
+
 test('the preset grouping is named only while that exact example applies', () => {
   const page=boot('ja');
   click(page,'tab-count');
@@ -1170,4 +1241,173 @@ test('twenty misses finish the quiz without trapping the learner or inflating th
   click(page,'quiz-resume');
   click(page,'quiz-opt-0-1');
   assert.match(text(page,'quiz-score'),/初回で正解：0問.*解き直して正解：1問/);
+});
+
+function gradedQuiz(lang,missed) {
+  const page=boot(lang);
+  click(page,'tab-quiz');
+  const answers=page.viewport.RotaryContent.quiz(lang);
+  for (const [i,{correct}] of answers.entries()) {
+    click(page,'quiz-opt-'+i+'-'+(missed.includes(i+1) ? (correct+1)%3 : correct));
+    click(page,'quiz-next');
+  }
+  return page;
+}
+
+for (const lang of ['ja','en']) {
+  test('review skips solved questions and returns to the updated score in '+lang,()=>{
+    const numbers=[1,7,17,20], page=gradedQuiz(lang,numbers);
+    const answers=page.viewport.RotaryContent.quiz(lang), ja=lang==='ja';
+    const el=id=>page.elements.get(id);
+    assert.match(page.markup().split('id="quiz-title"')[1].split('</p>')[0],ja?/比較.*ピンタンブラー錠/:/pin tumbler lock.*comparison/);
+    assert.equal(text(page,'quiz-resume'),ja?'問1を解き直す':'Retry question 1');
+    click(page,'quiz-resume');
+    for (const [position,n] of numbers.entries()) {
+      const q=n-1, next=numbers[position+1];
+      assert.equal(el('quiz-q-'+q).hidden,false);
+      assert.equal(el('quiz-remaining').hidden,false);
+      assert.equal(el('quiz-picker').hidden,true);
+      assert.ok(text(page,'quiz-remaining').includes(ja?'残り'+(4-position)+'問':(4-position)+' left'));
+      if (next) {
+        assert.equal(el('quiz-prev').disabled,false);
+        assert.equal(text(page,'quiz-prev'),ja?'結果に戻る':'Back to results');
+      }
+      click(page,'quiz-opt-'+q+'-'+answers[q].correct);
+      assert.equal(text(page,'quiz-next'),next
+        ? (ja?'次の不正解へ（問'+next+'）':'Next missed question (Q'+next+')')
+        : (ja?'結果に戻る':'Back to results'));
+      click(page,'quiz-next');
+    }
+    assert.equal(el('quiz-recap').hidden,false);
+    assert.equal(el('quiz-resume').hidden,true);
+    assert.equal(el('quiz-remaining').hidden,true);
+    assert.equal(el('quiz-picker').hidden,false);
+    assert.match(text(page,'quiz-score'),ja?/全問正解.*初回で正解：16問.*解き直して正解：4問/:/All solved.*first try: 16.*retry: 4/);
+    assert.equal(text(page,'quiz-recap'),ja?'解き直して正解（4問）：問1・7・17・20':'Correct after a retry (4): 1, 7, 17, 20');
+  });
+}
+
+test('a second miss can be skipped, then retried without revisiting correct answers',()=>{
+  const page=gradedQuiz('ja',[1,7,17]);
+  click(page,'quiz-resume');
+  click(page,'quiz-opt-0-0');
+  assert.equal(page.elements.get('quiz-q-0').dataset.result,'again');
+  assert.equal(text(page,'quiz-next'),'保留して問7へ');
+  click(page,'quiz-next');
+  click(page,'quiz-opt-6-0');
+  assert.equal(text(page,'quiz-next'),'次の不正解へ（問17）');
+  click(page,'quiz-next');
+  assert.equal(text(page,'quiz-next'),'保留して結果に戻る');
+  click(page,'quiz-next');
+  assert.match(text(page,'quiz-recap'),/^不正解（2問）：問1・17\n解き直して正解（1問）：問7$/);
+  click(page,'quiz-resume');
+  assert.equal(page.elements.get('quiz-q-0').dataset.result,'again');
+  click(page,'quiz-opt-0-1');
+  click(page,'quiz-next');
+  click(page,'quiz-opt-16-1');
+  click(page,'quiz-next');
+  assert.match(text(page,'quiz-score'),/全問正解.*初回で正解：17問.*解き直して正解：3問/);
+});
+
+test('review and results survive card visits, language changes and undoing a restart',()=>{
+  const page=gradedQuiz('ja',[1,7,20]);
+  const back=()=>page.listeners.get('panel-learn:click')({target:{closest(){return true;}},preventDefault(){}});
+  page.listeners.get('quiz-review-19:click')({preventDefault(){}});
+  assert.equal(text(page,'theory-back-18'),'← 結果に戻る');
+  click(page,'language');
+  assert.equal(text(page,'theory-back-18'),'← Back to results');
+  back();
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.equal(text(page,'quiz-recap'),'Incorrect (3): 1, 7, 20');
+  click(page,'quiz-resume');
+  click(page,'quiz-opt-0-1');
+  click(page,'quiz-next');
+  page.listeners.get('quiz-review-6:click')({preventDefault(){}});
+  assert.equal(text(page,'theory-back-06'),'← Back to question 7');
+  back();
+  assert.equal(text(page,'quiz-next'),'Skip to Q20');
+  click(page,'quiz-reset');
+  assert.equal(page.elements.get('quiz-remaining').hidden,true);
+  assert.equal(text(page,'quiz-next'),'Next question →');
+  click(page,'language');
+  click(page,'quiz-reset');
+  assert.equal(page.elements.get('quiz-q-6').hidden,false);
+  assert.equal(text(page,'quiz-next'),'保留して問20へ');
+  assert.match(text(page,'quiz-remaining'),/残り2問.*問7・20/);
+  click(page,'quiz-prev');
+  assert.equal(page.elements.get('quiz-recap').hidden,false);
+  assert.equal(text(page,'quiz-resume'),'問7を解き直す');
+  click(page,'quiz-reset');
+  click(page,'quiz-opt-0-1');
+  click(page,'quiz-next');
+  assert.equal(page.elements.get('quiz-q-1').hidden,false);
+  assert.equal(text(page,'quiz-reset'),'最初からやり直す');
+});
+
+test('results leave the next step to the summary, including after review',()=>{
+  for(const lang of ['ja','en']) {
+    const page=gradedQuiz(lang,[1]);
+    const el=id=>page.elements.get(id);
+    assert.equal(el('quiz-actions').hidden,true);
+    assert.equal(el('quiz-results-title').hidden,false);
+    assert.equal(el('quiz-storage').hidden,false);
+    assert.equal(el('quiz-resume').hidden,false);
+    click(page,'quiz-resume');
+    assert.equal(el('quiz-actions').hidden,false);
+    assert.equal(el('quiz-results-title').hidden,true);
+    assert.equal(el('quiz-storage').hidden,true);
+    click(page,'quiz-opt-0-1');
+    click(page,'quiz-next');
+    assert.equal(el('quiz-actions').hidden,true);
+    assert.equal(el('quiz-title').hidden,true);
+    assert.equal(el('quiz-resume').hidden,true);
+    assert.equal(el('quiz-results-title').hidden,false);
+    click(page,'quiz-reset');
+    assert.equal(el('quiz-actions').hidden,false);
+  }
+});
+
+test('resume skips solved questions between unanswered ones',()=>{
+  const page=boot('en');
+  click(page,'tab-quiz');
+  for (const q of [1,19]) {
+    page.listeners.get('quiz-index:change')({target:{value:String(q)}});
+    click(page,'quiz-opt-'+q+'-0');
+  }
+  click(page,'quiz-next');
+  assert.equal(text(page,'quiz-resume'),'Go to question 1');
+  click(page,'quiz-resume');
+  assert.equal(page.elements.get('quiz-remaining').hidden,true);
+  click(page,'quiz-opt-0-1');
+  assert.equal(text(page,'quiz-next'),'Next unanswered (Q3)');
+  assert.equal(page.elements.get('quiz-next').disabled,false);
+  click(page,'quiz-next');
+  assert.equal(page.elements.get('quiz-q-2').hidden,false);
+  assert.equal(page.elements.get('quiz-next').disabled,true);
+});
+
+test('the last outstanding answer goes straight to results even in the middle of the quiz',()=>{
+  for (const lang of ['ja','en']) for(const correctLast of [true,false]) {
+    const page=boot(lang), answers=page.viewport.RotaryContent.quiz(lang);
+    click(page,'tab-quiz');
+    for(const [i,a] of answers.entries()) {
+      if(i===9) continue;
+      page.listeners.get('quiz-index:change')({target:{value:String(i)}});
+      click(page,'quiz-opt-'+i+'-'+a.correct);
+    }
+    click(page,'quiz-next');
+    click(page,'quiz-resume');
+    assert.equal(page.elements.get('quiz-q-9').hidden,false);
+    assert.equal(text(page,'quiz-prev'),lang==='ja'?'あとで答える':'Answer later');
+    click(page,'quiz-prev');
+    assert.equal(page.elements.get('quiz-recap').hidden,false);
+    click(page,'quiz-resume');
+    assert.equal(page.elements.get('quiz-q-9').hidden,false);
+    click(page,'quiz-opt-9-'+((answers[9].correct+(correctLast?0:1))%3));
+    assert.equal(text(page,'quiz-next'),lang==='ja'?'結果を見る':'See results');
+    click(page,'quiz-next');
+    assert.equal(page.elements.get('quiz-recap').hidden,false);
+    assert.equal(page.elements.get('quiz-resume').hidden,correctLast);
+    assert.equal(page.elements.get('quiz-q-10').hidden,true);
+  }
 });

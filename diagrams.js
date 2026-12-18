@@ -978,13 +978,18 @@
     shine(b,'M0 -12H'+(keyShaped?length-76:length-23),'#ffefc3',1.5);
   }
   function turningTool(g,m) {
-    metalPath(g,'M153 104H351L381 97H406V135H381L351 128H153Z',m.steel);
-    metalPath(g,'M350 104L380 97H406V104L380 107L350 110Z',m.face);
-    metalPath(g,'M351 123L381 127H406V135H381L351 128Z','#354956');
-    shine(g,'M175 110H347L381 106H403','#f7fcff',1.3);
+    // The same edge as turning() in disc-views.js at 0° / 0°.
+    // The flat tip widens toward the viewer, not along the vertical axis.
+    metalPath(g,'M153 104H344V128H153Z',m.steel);
+    shine(g,'M175 110H343','#f7fcff',1.3);
+    const edge=[[344,104],[375,111],[401,112],[406,114],[406,118],[401,120],[375,121],[344,128]];
+    el(g,'polygon',{points:points(edge),fill:'#99adb6',stroke:ink,'stroke-width':1.4,
+      'stroke-linejoin':'round','data-part':'turning-tip-side'});
+    shine(g,'M345 106L375 112.5L401 113.5L404 115','#deeff5',1.5);
+    shine(g,'M345 126L375 119.5L401 118.5L404 117','#536874',1.5);
     metalPath(g,'M29 86Q36 73 52 73H130Q142 74 154 84L174 90V142L154 148Q142 158 130 159H52Q36 158 29 146Q20 118 29 86Z',m.grip,'#584324',2);
-    for(const [y,h] of [[81,7],[100,13],[129,12],[148,6]]){
-      metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<100?'#fce296':'#955610','#7c500c',1);
+    for(const [y,h] of [[78,6],[98,10],[124,10],[148,6]]){
+      metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<116?'#db8827':'#955610','#7c500c',1);
       shine(g,'M54 '+(y+h)+'h72','#ffe39e',1);
     }
     metalPath(g,'M170 88H190L200 99V133L190 144H170Z',m.black);
@@ -1306,13 +1311,17 @@
   function attachmentEnd(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-end',transform:'translate(235 521)'});
     if(kind===0){
-      for(let i=0;i<8;i++){
-        const grip=el(g,'g',{transform:'rotate('+i*45+')'});
-        metalPath(grip,'M-27 -70L-18 -86H18L27 -70V-36H-27Z',m.grip,'#684322',2);
+      // The ten shallow ridges surround the round handle. In this view
+      // the flat tip lies across the shaft, with its bevel facing us.
+      for(let i=0;i<10;i++){
+        const grip=el(g,'g',{transform:'rotate('+i*36+')','data-part':'turning-ridge'});
+        metalPath(grip,'M-14 -81L-10 -88H10L14 -81Z',m.grip,'#684322',1.5);
       }
-      for(const [r,finish] of [[72,m.grip],[54,m.black],[43,m.steel],[31,m.hollow]])oval(g,0,0,r,r,finish);
-      metalPath(g,'M-60 -10H60V10H-60Z',m.steel);
-      shine(g,'M-58 -6H58','#fff',2);
+      for(const [r,finish] of [[86,m.grip],[62,m.black],[34,m.steel]])oval(g,0,0,r,r,finish);
+      metalPath(g,'M-40 -6L-22 -24H22L40 -6V6L22 24H-22L-40 6Z',m.steel);
+      metalPath(g,'M-40 -6L-36 -10H36L40 -6V6L36 10H-36L-40 6Z',m.face);
+      metalPath(g,'M-36 -4H36V4H-36Z','#99adb6').setAttribute('data-part','turning-tip-end');
+      shine(g,'M-35 -7H35','#fff',1.6);
     } else {
       for(const [r,finish] of [[99,m.face],[93,m.black],[80,m.hollow]])oval(g,0,0,r,r,finish);
       if(kind===1){
@@ -1700,6 +1709,18 @@
     el(g,'polygon',{points:'158,76 168,76 168,69 182,79 168,89 168,82 158,82',fill:C.good});
   }
 
+  // The keyhole faces down in the plan and left in the side section.
+  // Keep the opening visible inside the same ring in both drawings.
+  function lessonEntry(g,label,cx,cy,x,y) {
+    const color='#ad155f', r=12.5;
+    const leader=`M${cx} ${cy+r}V${y-21}H${x}V${y-18}`;
+    shine(g,leader,'#fff',4);
+    oval(g,cx,cy,r,r,'none','#fff',5);
+    shine(g,leader,color,2);
+    oval(g,cx,cy,r,r,'none',color,2.5).setAttribute('data-part','lesson-entry-ring');
+    label(x,y,'入口','Entry',color).setAttribute('data-part','lesson-entry-label');
+  }
+
   // Keep the same section, cuts and contact points as in the working model.
   // Take only the visible parts of one view, leaving its controls behind.
   function lessonStack(g,m,label,kind,en) {
@@ -1809,7 +1830,7 @@
       line(g,xAt(c.COUNT-1)+10,183,to+11,183,{stroke:'#ad155f','stroke-width':2.5,'data-part':'click-direction'});
       el(g,'polygon',{points:points([[to,183],[to+11,178],[to+11,188]]),fill:'#ad155f'});
     } else {
-      label(33,23,'入口','Front');
+      lessonEntry(g,label,left+k*6.5,y+k*(161-view.housing[0]),30,134);
       label(33,69,'鍵A','Key A',C.keyEdge);
       const x=xAt(stop.discs[0]-1);
       line(g,x,141,x,160,{stroke:C.barEdge,'stroke-width':2});
@@ -1921,7 +1942,8 @@
     leader(33,28,61); label(33,21,'扉','Door');
     leader(181,28,84); label(181,21,'かんぬき','Deadbolt','#774414');
     leader(301,28,54); label(301,21,'枠','Frame');
-    leader(86,161,132); label(86,180,'シリンダー','Cylinder');
+    leader(82,161,132); label(76,180,'シリンダー','Cylinder');
+    lessonEntry(g,label,106.5,145.5,163,180);
     leader(256,161,110); label(256,180,'受け金具','Strike plate');
   }
 

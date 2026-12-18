@@ -225,11 +225,11 @@
         '5番目の刻みだけを変えた3本の鍵。左を削る、どちらも削らない、右を削る例', null,
         '段差0を左右で2回数えたら、重複した1通りを引きます。2×5−1＝9です。'],
       ['模型の計算と|公表された数', '',
-        ['どの位置でも9通りから自由に選べるとします。2か所なら9×9＝81通りです。9か所なら9を9回掛けます。'],
+        ['どの位置でも9通りから自由に選べるとします。2か所なら9×9＝81通りです。9か所なら9を9個並べて掛けます。'],
         '', ['段差を5種類にした模型の理論値', ['選べる側', '9枚分の鍵違い数'], [
           ['片側だけ', '5⁹＝1,953,125通り'],
           ['左右', '9⁹＝387,420,489通り']
-        ]], '国内で広く使われている製品の公称値（公表された数）は約1億5千万通りです。この模型とは別の数え方です。参照した資料では、計算の条件までは公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
+        ]], 'ある製品の理論上の鍵違い数は約1億5千万通りです。出典はメーカーの製品紹介「シリンダーの種類」の「ロータリーシリンダー」欄です。この欄では、どの組み合わせを数えたかまでは公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
       ['「ディスク」は|どんな部品？', '',
         ['この教材では、C字のディスクが軸を中心に振れる錠前をロータリーディスクタンブラー錠と呼びます。「ロータリー」は回転を表します。'],
         '', ['英語のdisc tumblerが指す部品の例', ['部品', '動き'], [
@@ -337,7 +337,7 @@
         '', ['Five steps in this model', ['Edges available', 'Patterns for nine discs'], [
           ['One edge', '5⁹ = 1,953,125'],
           ['Either edge', '9⁹ = 387,420,489']
-        ]], 'A widely used lock in Japan has a published figure of about 150 million. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.'],
+        ]], 'A manufacturer reports about 150 million theoretical key differs in the “Rotary cylinder” section of its Japanese product guide “Types of cylinders.” That section gives the total but leaves the counting rules unpublished. Key counts alone cannot tell you which lock resists attack better.'],
       ['What does “disc” mean?', '',
         ['Here, a rotary disc tumbler lock has C-shaped discs that swing around pivots. “Rotary” refers to that turning motion.'],
         '', ['Two uses of “disc tumbler” in English', ['Part', 'Motion'], [
@@ -416,8 +416,10 @@
       : '扉の表面にシリンダーがあります。扉の端から出たかんぬきの先が、枠にある受け金具の穴に入っています。';
     return '<h4>' + (en ? 'Locked door from above' : '施錠した扉を上から見る') + '</h4>' +
       '<svg class="theory-svg" data-example="door" role="img" aria-label="' + escape(alt) + '"></svg>' +
-      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. The keyhole at the bottom of the cylinder in this drawing is on the left in the next one.'
-        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。上の図でシリンダーの下端にある鍵穴が、次の図の左端にある「入口」です。') + '</p>' +
+      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. The two “Entry” marks point to the same keyhole, at the bottom of the cylinder here and on the left in the next drawing.'
+        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。2つの図の「入口」は同じ鍵穴です。上の図ではシリンダーの下端、次の図では左端にあります。') + '</p>' +
+      '<p>' + (en ? 'The key experiment shows the plug turning. A box inside the door, called the lock case, houses the parts that turn this rotation into movement of the deadbolt. The model leaves those parts out.'
+        : '「鍵で開ける」で動きを追うのは、内筒が回るところまでです。扉の中に収める箱を「錠ケース」と呼びます。この中で、内筒の回転をかんぬきの動きに変える部分は省いています。') + '</p>' +
       '<h4>' + (en ? 'Inside the cylinder from the side' : 'シリンダーの中を横から見る') + '</h4>';
   }
 
@@ -623,12 +625,16 @@
         '<div class="card quiz">' + part + '</div></section>';
     }).join('');
     return '<p class="guide" id="quiz-title" tabindex="-1">' +
-      (en ? 'Choose one answer. If you get it wrong, you can try again or move on.' : '答えを1つ選んでください。間違えても、もう一度答えたり、次の問題に進んだりできます。') + '</p>' +
+      (en ? 'Start with a pin tumbler lock for comparison. Choose one answer. If you get it wrong, try again or move on.' : '問1では比較のためにピンタンブラー錠を取り上げます。答えを1つ選んでください。間違えても、解き直すか次に進めます。') + '</p>' +
       groupHTML +
-      '<div class="actions"><button type="button" id="quiz-prev">' + (en ? '← Previous' : '← 前の問題へ') +
-      '</button><button type="button" class="primary" id="quiz-next"></button></div>' +
-      '<div class="card quiz-end"><div id="quiz-summary"><p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p>' +
-      '<button type="button" id="quiz-resume" hidden></button></div><button type="button" id="quiz-reset">' +
+      '<div class="actions quiz-actions" id="quiz-actions"><button type="button" id="quiz-prev"></button>' +
+      '<button type="button" class="primary" id="quiz-next"></button></div>' +
+      '<div class="card quiz-end"><div id="quiz-summary"><h2 id="quiz-results-title" hidden>' + (en ? 'Results' : '解答結果') + '</h2>' +
+      '<p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p>' +
+      '<button type="button" id="quiz-resume" hidden></button>' +
+      '<small id="quiz-storage" class="small" hidden>' +
+      (en ? 'Reloading the page clears your answers and score.' : 'ページを再読み込みすると、解答と得点は消えます。') +
+      '</small></div><button type="button" id="quiz-reset">' +
       (en ? 'Restart quiz' : '最初からやり直す') + '</button></div>';
   }
 

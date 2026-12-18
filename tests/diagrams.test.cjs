@@ -1384,3 +1384,44 @@ test('the count lens magnifies exactly the spot circled on the full key',()=>{
     assert.equal(num(clip.childNodes[0],'r'),num(lens,'rx'));
   }
 });
+
+test('the turning tool tapers as in the 3D side view and has ten grip ridges at the end',()=>{
+  const side=new Node('svg'), end=new Node('svg'), thumb=new Node('svg');
+  D.renderForceSide(side,0,0,'ja','Side','Test');
+  D.renderDamage(end,0,0,'en','End','Test');
+  D.renderForce(thumb,0,'ja');
+  const tip=polygon(side.parts('turning-tip-side')[0]);
+  assert.deepEqual(polygon(thumb.parts('turning-tip-side')[0]),tip);
+  assert.equal(end.parts('turning-ridge').length,10);
+  const top=tip.slice(0,4), bottom=tip.slice(4).reverse();
+  // Section heights of the flat tip in turning() at yaw 0 and pitch 0.
+  const heights=top.map(([x,y],i)=>{
+    assert.equal(x,bottom[i][0]);
+    assert.equal((y+bottom[i][1])/2,116);
+    if(i) assert.ok(x>top[i-1][0]);
+    return bottom[i][1]-y;
+  });
+  assert.deepEqual(heights,[24,10,8,4]);
+  // The end drawing uses twice the scale of the side drawing.
+  const face=end.parts('turning-tip-end')[0].getAttribute('d').match(/-?[\d.]+/g).map(Number);
+  assert.equal(face[3]-face[1],2*heights.at(-1));
+  assert.ok(face[2]-face[0]>face[3]-face[1]);
+});
+
+test('lesson 04 marks the same entry in the door plan and side section in both languages',()=>{
+  for(const lang of ['ja','en']){
+    const door=lesson('door',lang), bar=lesson('bar',lang);
+    const scale=(332-61)/(D.STACK.end-D.STACK.x0);
+    const centers=[[106.5,145.5],[61+6.5*scale,32+(161-D.STACK.side.housing[0])*scale]];
+    for(const [i,svg] of [door,bar].entries()){
+      const [ring]=svg.parts('lesson-entry-ring'), [label]=svg.parts('lesson-entry-label');
+      assert.equal(label.textContent,lang==='ja'?'入口':'Entry');
+      assert.equal(label.getAttribute('fill'),ring.getAttribute('stroke'));
+      assert.equal(ring.getAttribute('fill'),'none');
+      assert.equal(ring.getAttribute('stroke'),door.parts('lesson-entry-ring')[0].getAttribute('stroke'));
+      assert.ok(Math.abs(num(ring,'cx')-centers[i][0])<.001);
+      assert.ok(Math.abs(num(ring,'cy')-centers[i][1])<.001);
+      assert.ok(num(ring,'rx')>9 && num(ring,'ry')>9);
+    }
+  }
+});

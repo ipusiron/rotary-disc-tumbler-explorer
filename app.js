@@ -41,7 +41,7 @@
     lang: ['ja', 'en'].includes(query) ? query : read('lang', ['ja', 'en'], 'ja'),
     theme: read('theme', ['light', 'dark'], matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     speed: 'normal', tab: 'disc',
-    quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, recap:false, beforeReset:null,
+    quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, quizMode:'all', beforeReset:null,
     count: {
       steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,empty:Array(C.COUNT).fill(false),
       joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
@@ -58,7 +58,7 @@
     // A key that does not fit was tried with the bar (the plug turned a
     // little and came back): which discs held up the bar. Not saved.
     stopped: null,
-    open: { edit: false, slow: false, legend: false, groups: false }
+    open: { edit: false, slow: false, legend: false, groups: false, toolSettings: false }
   };
   let raf = 0, last = null, keyDrag = null;
   // A drag has just ended: the click that may follow must not choose a disc.
@@ -100,12 +100,27 @@
   const specimenKeys=['twist','saw','drill'];
   const specimenCanvas = (id, label) => `<div class="specimen">
     <canvas id="${id}" width="760" height="412" tabindex="0" role="button" aria-label="${label}" aria-describedby="${id==='force-canvas'?id:'pick-canvas'}-guide" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"></canvas>
-    <span class="specimen-label" aria-hidden="true">3D</span>
+    <span class="specimen-label" id="${id}-view" aria-hidden="true">3D</span>
     <span class="specimen-angle" id="${id}-angle" aria-hidden="true"></span>
   </div>`;
   const specimenGuide = id => `<p id="${id}-guide" class="small model-guide">${U('3Dの図はドラッグか矢印キーで回せます。クリックやタップで角度を切り替え、Homeキーで元に戻せます。','Drag a 3D view or use the arrow keys to rotate it. Click or tap to cycle views. Home resets the view.')}</p>`;
   const specimenAngles = {pick:[24,18],wrench:[-14,53],twist:[32,21],saw:[46,23],drill:[46,23]};
+  function specimenLabel(kind,yaw,pitch) {
+    if(kind==='wrench') {
+      if(yaw===0 && pitch===90)return U('板の薄い側','Edge of the plate');
+      if(yaw===90 && pitch===0)return U('柄に沿って','Along the handle');
+      if(yaw===0 && pitch===0)return U('板の広い面','Broad face');
+    }
+    if(yaw===0 && pitch===0)return U('真横','Side');
+    if(kind==='saw' && yaw===90 && pitch===-5)return U('先端側・斜め','Angled tip view');
+    if(yaw===90 && pitch===0)return U('先端から','Tip end');
+    const [x,y]=specimenAngles[kind];
+    return yaw===x && pitch===y ? U('斜め','Oblique') : U('自由回転','Free view');
+  }
   const studies = new WeakMap();
+  // A language change rebuilds the canvases. Keep only angles, per model,
+  // for this page visit. Pointer capture stays with the original canvas.
+  const specimenPositions = new Map();
   function showSpecimen(id,kind) {
     const canvas=$(id);
     if(canvas.nodeName!=='CANVAS')return;
@@ -116,6 +131,7 @@
       const wrap=deg=>((deg+180)%360+360)%360-180;
       function paint(){
         view.frame=0;
+        if(!canvas.isConnected)return;
         globalThis.RotaryToolViews.draw(canvas,view.kind,view.yaw,view.pitch);
         const yaw=Math.round(view.yaw), pitch=Math.round(view.pitch);
         canvas.dataset.kind=view.kind;
@@ -123,18 +139,21 @@
         canvas.dataset.pitch=pitch;
         const ang=yaw+'° / '+pitch+'°';
         setText(id+'-angle',ang);
-        canvas.setAttribute('aria-description',U('左右 '+yaw+'度、上下 '+pitch+'度','Yaw '+yaw+' degrees, pitch '+pitch+' degrees'));
+        const label=specimenLabel(view.kind,yaw,pitch);
+        setText(id+'-view','3D · '+label);
+        canvas.setAttribute('aria-description',label+U('。左右 '+yaw+'度、上下 '+pitch+'度','. Yaw '+yaw+' degrees, pitch '+pitch+' degrees'));
       }
       function move(yaw,pitch){
         view.yaw=wrap(yaw);
         view.pitch=clamp(pitch,-90,90);
+        specimenPositions.set(view.kind,[view.yaw,view.pitch]);
         if(!view.frame)view.frame=requestAnimationFrame(paint);
       }
       function cycle(){
         const [yaw,pitch]=specimenAngles[view.kind];
         const angles=view.kind==='wrench' ? [[0,90],[90,0],[0,0]] : [[0,0],[90,view.kind==='saw'?-5:0]];
         const views=[[yaw,pitch],...angles];
-        const at=views.findIndex(([x,y])=>view.yaw===x && view.pitch===y);
+        const at=views.findIndex(([x,y])=>Math.round(view.yaw)===x && Math.round(view.pitch)===y);
         move(...views[(at+1)%views.length]);
       }
       function end(){
@@ -192,7 +211,7 @@
         if(view.frame)cancelAnimationFrame(view.frame);
         view.suppressClick=false;
         view.kind=next;
-        [view.yaw,view.pitch]=specimenAngles[next];
+        [view.yaw,view.pitch]=specimenPositions.get(next) || specimenAngles[next];
         paint();
       };
     }
@@ -251,7 +270,7 @@
       <div id="pick-panel">
         <div class="practice-head">
           <h2><span>3</span>${U('シミュレーターで試そう','Try the simulator')}</h2>
-          <details id="tool-settings">
+          <details id="tool-settings"${state.open.toolSettings?' open':''}>
             <summary>${U('実験の設定','Settings')}<span id="settings-caption"></span></summary>
             <div class="settings-body">
               <button type="button" id="tool-hints" aria-pressed="true" aria-controls="tool-steps tool-stage"></button>
@@ -745,6 +764,7 @@
   }
 
   function bindTool() {
+    on('tool-settings','toggle',e=>{state.open.toolSettings=e.target.open;});
     function reset(mode) {
       finishToolTurn();
       tool.mech = C.createToolState(mode); tool.selected = 0; tool.view = 'stack'; tool.revealed = false;
@@ -937,12 +957,12 @@
           <p id="count-all-factors"></p><strong id="count-all"></strong>
         </div>
         <dl class="count-def">
-          <dt>${U('鍵違い','Key differs')}</dt><dd>${U('鍵の刻みの並びが違い、別の鍵が必要になることです。ここまでは、どの部屋でも段差をすべて区別できると仮定しました。','Different cut patterns require different keys. So far, the model assumes every slot can distinguish all its allowed shapes.')}</dd>
+          <dt>${U('鍵違い','Key differs')}</dt><dd>${U('ここで数えるのは、錠を設計するときに選べる鍵の形です。「左右を選ぶ」では、部屋ごとにディスクの左右と段差を選べます。組み上げた錠では、各ディスクが読むのは片方の縁だけです。','We count the key shapes available when designing a lock. With “Either side,” you can choose the disc side and depth for each slot. In an assembled lock, each disc reads just one edge.')}</dd>
         </dl>
       </div>
       <div class="count-lesson">
         <h3><span>4</span>${U('部屋を空にするとどうなる？','What changes if a slot is empty?')}</h3>
-        <p>${U('9部屋すべてにディスクを入れる必要はありません。空の部屋には鍵の縁を読むディスクがないので、その位置はどの段差でも通ります。','An empty slot reads neither edge. Every cut passes that position, but the discs in the other slots still check their own positions.')}</p>
+        <p>${U('空の部屋には鍵の縁を読むディスクがないので、どの段差でも通ります。空の部屋の位置を固定し、そこは1通りと数えます。','An empty slot accepts every depth. We keep the positions of the empty slots fixed and count each as one choice.')}</p>
         <div class="room-options">
           <label for="count-discs">${U('入れるディスク','Discs to fit')}</label>
           <select id="count-discs" aria-describedby="count-task">
@@ -956,13 +976,9 @@
           </select>
           <span id="count-task" class="small"></span>
         </div>
-        <ol class="room-rack" aria-label="${U('鍵を差す側から順に並んだ9部屋','Nine slots in order from the entrance')}">
+        <ol class="room-rack" id="room-rack" aria-label="${U('鍵を差す側から順に並んだ9部屋','Nine slots in order from the entrance')}">
           ${positions.map(i=>`<li id="room-${i}"><b>${U(i+'番','Slot '+i)}</b>
-            <span class="room-icon" aria-hidden="true"><svg viewBox="0 0 54 54">
-              <path d="M48 12L40 6L31 4Q10 2 5 23Q2 38 18 48L24 49L25 43L30 44L30 50L40 48L48 44L45 39L35 38L24 39L18 34L16 26L20 19L27 15L45 15Z" fill="#b9d8ef" stroke="#21567c" stroke-width="1.7" stroke-linejoin="round"/>
-              <circle cx="32" cy="10" r="3" fill="#fff" stroke="#21567c" stroke-width="1.5"/>
-              <path d="M17 24H51V31H17Z" fill="#edc76b" stroke="#785920" stroke-width="1.4"/>
-            </svg></span>
+            <span class="room-icon"><span class="room-left">${U('左','L')}</span><span class="room-either">${U('か','or')}</span><span class="room-right">${U('右','R')}</span></span>
             <span class="room-empty-text">${U('空','Empty')}</span><strong id="room-value-${i}"></strong>
           </li>`).join('')}
         </ol>
@@ -978,7 +994,7 @@
         <p class="small" id="count-compare"><span id="count-single"></span><span id="count-aha"></span></p>
       </div>
       ${countExtension()}
-      <p class="small count-limit">${U('この模型の計算では、各部屋で自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。数え方の詳細は参照した資料にありません。鍵違いの数だけで錠の壊しにくさは判断できません。','This model assumes independent choices at every slot. A widely used lock in Japan has a published figure of about 150 million key differs. The reference does not give the full counting rules. A higher count alone does not tell you how hard a lock is to break.')}</p>
+      <p class="small count-limit">${U('この模型では部屋ごとに段差を自由に選べます。ある製品の理論上の鍵違い数は約1億5千万通りです。出典と比較するときの注意点は座学15をご覧ください。鍵違いの数だけで防犯性能は比べられません。','This model allows independent choices at every slot. A manufacturer reports about 150 million theoretical key differs for one lock. See card 15 for the source and the limits of this comparison. The count alone cannot tell you how well a lock resists attack.')}</p>
     </div>`;
   }
 
@@ -1007,7 +1023,7 @@
     setText('group-total',fmt(total));
     if(!discs)return;
     setText('group-label',U(`${n}番で区別しない段差にチェック`,`Select depths to group in slot ${n}`));
-    $('group-example').hidden=empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
+    $('group-example').hidden=selected!==0 || empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
     for(let i=0;i<=C.MAX_DEPTH;i++){
       if(i>0){
@@ -1132,6 +1148,7 @@
       `Each of the ${perPlace} shapes in slot 1 can go with any of the ${perPlace} shapes in slot 2. Two slots give ${perPlace} × ${perPlace} = ${perPlace*perPlace} patterns. For nine slots, multiply nine factors of ${perPlace}.`));
     setText('count-all-factors',Array(C.COUNT).fill(perPlace).join(' × '));
     setText('count-all',U(`${perPlace}⁹ ＝ ${format(all)}通り`,`${perPlace}⁹ = ${format(all)} patterns`));
+    $('room-rack').dataset.either=String(both);
     const factors=empty.map((absent,i)=>{
       const n=i+1, factor=absent?1:perPlace;
       $('room-'+n).dataset.empty=String(absent);
@@ -1145,7 +1162,7 @@
     const blanks=C.COUNT-discs;
     setText('count-title',U(`ディスク${discs}枚・空き${blanks}部屋`,`${discs} ${discs===1?'disc':'discs'} in 9 slots · ${blanks} empty`));
     setText('count-multiply',!blanks?
-      U(`今はすべての部屋で${perPlace}通りの形を区別できます。`,`Every slot distinguishes ${perPlace} shapes.`):
+      U(`今はどの部屋でも${perPlace}通りの形から選べます。`,`There are ${perPlace} possible shapes per slot.`):
       U(`空の部屋では${perPlace}通りの形を区別できず、全部を1通りと数えます。`,`An empty slot treats all ${perPlace} shapes alike, so its factor is 1.`));
     setText('count-factors',factors.join(' × '));
     setText('count-power',String(perPlace));
@@ -1210,18 +1227,24 @@
 
   function quizPanel() {
     return `<div class="quiz-nav">
-      <label>${U('問題','Question')} <select id="quiz-index">${state.quiz.map((_,i)=>`<option value="${i}">${i+1} / ${T.questionCount}</option>`).join('')}</select></label>
+      <label id="quiz-picker">${U('問題','Question')} <select id="quiz-index">${state.quiz.map((_,i)=>`<option value="${i}">${i+1} / ${T.questionCount}</option>`).join('')}</select></label>
+      <span class="quiz-remaining" id="quiz-remaining" role="status" hidden></span>
       <progress id="quiz-progress" max="${T.questionCount}" value="0" aria-label="${U('正解数','Solved')}"></progress>
       <span id="quiz-progress-text"></span></div>
       ${T.quizPage(state.lang)}`;
   }
 
-  function showQuestion(index) {
+  function showQuestion(index, mode='all') {
     state.q = index;
-    state.recap=false;
+    state.quizMode = mode;
     state.quizBack = null;
     if (state.tab !== 'quiz') switchTab('quiz');
     renderQuiz();
+    if (mode==='results') {
+      $('quiz-score').focus({preventScroll:true});
+      $('quiz-summary').scrollIntoView({block:'nearest'});
+      return;
+    }
     showPanelTop();
     $('quiz-q-'+index).focus({preventScroll:true});
   }
@@ -1237,28 +1260,38 @@
     }
     return ranges.join(U('・',', '));
   }
-  function quizReviewIndex() {
-    const missed=state.quiz.findIndex(r=>!r.right && r.wrong.length);
-    return missed!==-1 ? missed : state.quiz.findIndex(r=>!r.right);
+  function quizSummary() {
+    const missed=[], pending=[], retried=[];
+    state.quiz.forEach((r,i)=>{
+      if (!r.right) (r.wrong.length ? missed : pending).push(i+1);
+      else if (!r.first) retried.push(i+1);
+    });
+    // Leave skipped questions in the results for another pass.
+    return {missed,pending,retried,next:missed.find(n=>n>state.q+1),nextPending:pending.find(n=>n>state.q+1)};
   }
   function bindQuiz() {
     const answers = T.quiz(state.lang);
     on('quiz-index','change',e=>showQuestion(Number(e.target.value)));
-    on('quiz-prev','click',()=>showQuestion(state.q-1));
+    on('quiz-prev','click',()=>{
+      if (state.quizMode==='review' || state.quizMode==='pending') showQuestion(state.q,'results');
+      else if (state.q>0) showQuestion(state.q-1);
+    });
     on('quiz-next','click',()=>{
       const record=state.quiz[state.q];
       if (!record.right && !record.wrong.length) return;
-      if (state.q < answers.length-1) showQuestion(state.q+1);
-      else {
-        state.recap=true;
-        renderQuiz();
-        $('quiz-score').focus({preventScroll:true});
-        $('quiz-summary').scrollIntoView({block:'nearest'});
-      }
+      if (state.quizMode==='review') {
+        const {next}=quizSummary();
+        if (next) return showQuestion(next-1,'review');
+      } else if (state.quizMode==='pending') {
+        const {nextPending}=quizSummary();
+        if (nextPending) return showQuestion(nextPending-1,'pending');
+      } else if (state.q < answers.length-1 && !state.quiz.every(r=>r.right)) return showQuestion(state.q+1);
+      showQuestion(state.q,'results');
     });
     on('quiz-resume','click',()=>{
-      const index=quizReviewIndex();
-      if (index!==-1) showQuestion(index);
+      const {missed,pending}=quizSummary();
+      if (missed.length) showQuestion(missed[0]-1,'review');
+      else if (pending.length) showQuestion(pending[0]-1,'pending');
     });
     answers.forEach((answer,q)=>{
       for(let j=0;j<3;j++) on('quiz-opt-'+q+'-'+j,'click',()=>{
@@ -1296,22 +1329,18 @@
       const link=event.target.closest('.quiz-back,.quiz-jump');
       if(!link)return;
       event.preventDefault();
-      showQuestion(state.quizBack ? state.quizBack.q : state.q);
+      showQuestion(state.quizBack ? state.quizBack.q : state.q,state.quizMode);
     });
     on('quiz-reset','click',()=>{
       if(state.beforeReset){
         const saved=state.beforeReset;
         state.beforeReset=null;
         state.quiz=saved.records;
-        state.recap=saved.recap;
-        state.q=saved.q;
-        renderQuiz();
-        if(state.recap) $('quiz-score').focus();
-        else $('quiz-q-'+state.q).focus();
+        showQuestion(saved.q,saved.mode);
         return;
       }
       // Preserve just one attempt, in memory, until the next answer.
-      state.beforeReset={records:state.quiz,q:state.q,recap:state.recap};
+      state.beforeReset={records:state.quiz,q:state.q,mode:state.quizMode};
       state.quiz=answers.map(()=>({wrong:[],right:false,first:false}));
       for(let i=0;i<answers.length;i++)setText('quiz-feedback-'+i,'');
       showQuestion(0);
@@ -1323,8 +1352,22 @@
     const records=state.quiz, answers=T.quiz(state.lang), total=records.length;
     const solved=records.filter(r=>r.right).length, first=records.filter(r=>r.first).length;
     const q = state.q;
+    const review=state.quizMode==='review', recap=state.quizMode==='results';
+    const filling=state.quizMode==='pending';
+    const {missed,pending,retried,next,nextPending}=quizSummary();
     $('quiz-index').value=q;
-    $('quiz-title').hidden=q!==0;
+    $('quiz-picker').hidden=review;
+    $('quiz-remaining').hidden=!review;
+    if (review) {
+      const count=missed.length, numbers=quizNumbers(missed);
+      setText('quiz-remaining', count
+        ? U(`復習中　残り${count}問（問${numbers}）`,`Review · ${count} left (${numbers})`)
+        : U('復習完了','Review complete'));
+    }
+    $('quiz-title').hidden=q!==0 || review || filling || recap;
+    $('quiz-actions').hidden=recap;
+    $('quiz-results-title').hidden=!recap;
+    $('quiz-storage').hidden=!recap;
     $('quiz-progress').value=solved;
     setText('quiz-progress-text',U(`${solved}問正解`,`${solved} solved`));
     for(const section of document.querySelectorAll('#panel-quiz .theory-group'))
@@ -1344,25 +1387,31 @@
         setText('quiz-note-'+i+'-'+j,wrong?U('（不正解）',' (incorrect)'):correct?U('（正解）',' (correct)'):'');
       }
     });
-    $('quiz-prev').disabled=q===0;
-    $('quiz-next').disabled=!records[q].right && !records[q].wrong.length;
-    setText('quiz-next',q<total-1?U('次の問題へ →','Next question →'):U('結果を見る','See results'));
+    const back=U('結果に戻る','Back to results');
+    const answered=records[q].right || records[q].wrong.length>0;
+    $('quiz-prev').hidden=(review && !next) || (filling && !nextPending && answered);
+    $('quiz-prev').disabled=!review && !filling && q===0;
+    setText('quiz-prev',filling && !answered ? U('あとで答える','Answer later')
+      : review || filling ? back : U('← 前の問題へ','← Previous'));
+    $('quiz-next').disabled=!answered;
+    const resultsLabel=U('結果を見る','See results');
+    if (filling) setText('quiz-next',nextPending?U(`次の未回答へ（問${nextPending}）`,`Next unanswered (Q${nextPending})`):resultsLabel);
+    else if (!review) setText('quiz-next',q<total-1 && solved<total?U('次の問題へ →','Next question →'):resultsLabel);
+    else if (!next) setText('quiz-next',records[q].right ? back : U('保留して結果に戻る','Skip and return to results'));
+    else setText('quiz-next',records[q].right
+      ? U(`次の不正解へ（問${next}）`,`Next missed question (Q${next})`)
+      : U(`保留して問${next}へ`,`Skip to Q${next}`));
     for(let i=1;i<=T.cardCount;i++) {
       const num=String(i).padStart(2,'0'), link=$('theory-back-'+num);
       link.hidden=state.quizBack?.card!==num;
-      if(!link.hidden)setText('theory-back-'+num,U(`← 問${q+1}に戻る`,`← Back to question ${q+1}`));
+      if(!link.hidden)setText('theory-back-'+num,recap ? '← '+back : U(`← 問${q+1}に戻る`,`← Back to question ${q+1}`));
     }
     const done=solved===total;
     setText('quiz-score', (done?U('全問正解！','All solved! '):'')+
       U(`初回で正解：${first}問　解き直して正解：${solved-first}問`,`Correct on the first try: ${first}. After a retry: ${solved-first}.`));
-    $('quiz-recap').hidden=!state.recap;
-    $('quiz-resume').hidden=!state.recap || done;
-    if(state.recap){
-      const missed=[], pending=[], retried=[];
-      records.forEach((r,i)=>{
-        if (!r.right) (r.wrong.length ? missed : pending).push(i+1);
-        else if (!r.first) retried.push(i+1);
-      });
+    $('quiz-recap').hidden=!recap;
+    $('quiz-resume').hidden=!recap || done;
+    if(recap){
       const lines=[];
       function list(numbers,ja,en) {
         if (!numbers.length) return;
@@ -1375,7 +1424,7 @@
       setText('quiz-recap',lines.join('\n') ||
         U('20問とも初回で正解しました。','You answered all 20 questions correctly on the first try.'));
       if (!done) {
-        const number=quizReviewIndex()+1;
+        const number=missed[0] || pending[0];
         setText('quiz-resume',missed.length ? U(`問${number}を解き直す`,`Retry question ${number}`)
           : U(`問${number}に進む`,`Go to question ${number}`));
       }
@@ -1397,7 +1446,10 @@
         <div class="card disc-card">
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">1</span>${U('ディスクを<wbr>手に取って<wbr>見る','Hold a disc in your hand')}</h2>
           <p class="guide">${U('ロータリーディスクタンブラー錠の中には、薄い金属の板が何枚も並んでいます。これがディスクです。横に口が開いたC字で、頭に穴が2つ（回転軸の棒とタンブラーバネ）、下の腕の外側に切り欠きがあります。平たい鍵はC字の口を通ります。図をドラッグして、いろいろな方向から見てください。','Inside a rotary disc tumbler lock, thin metal plates stand in a row. These are the discs. Each is a C open to the side, with two holes in its head (for the pivot rod and the tumbler spring) and a cut in the outer edge of its lower arm. The flat key passes through the mouth of the C. Drag the drawing to look at it from any side.')}</p>
-          <div class="figure figure-solid">${svg('disc-solid','solid-view')}</div>
+          <div class="disc-inspect">
+            <button type="button" id="part-return" hidden></button>
+            <div class="figure figure-solid">${svg('disc-solid','solid-view')}</div>
+          </div>
           <p id="disc-solid-hint" class="small">${U('ドラッグか矢印キーで回せます。Homeキーで最初の見え方に戻ります。寸法と角度は教材用です。','Drag it, or use the arrow keys. Home goes back to the start. Dimensions and angles are for illustration.')}</p>
           <div class="preset-row" role="group" aria-label="${U('見る方向','View from')}">${DISC_VIEWS.map(([id,ja,en])=>button('disc-view-'+id,ja,en)).join('')}${button('disc-view-reset','最初の見え方に戻す','Back to the start')}</div>
         </div>
@@ -1405,7 +1457,11 @@
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">2</span>${U('ディスクの<wbr>部分の<wbr>名前','The parts of a disc')}</h2>
           <p class="guide">${U('名前を押すと、下の図と①の立体の両方で、その部分に色が付きます。もう一度押すと元に戻ります。','Press a name to color that part in the drawing below and in the 3D model in step 1. Press it again to clear it.')}</p>
           <div class="figure figure-parts">${svg('disc-parts')}</div>
-          <div class="part-list">${PART_NAMES.map(([id,ja,en,noteJa,noteEn],i)=>`<button type="button" id="part-${id}" class="part-button" aria-pressed="false"><span class="part-name">${NUMBERS[i]} ${U(ja,en)}</span><span class="part-note">${U(noteJa,noteEn)}</span></button>`).join('')}</div>
+          <div class="part-list">${PART_NAMES.map(([id,ja,en,noteJa,noteEn],i)=>`
+            <div class="part-entry">
+              <button type="button" id="part-${id}" class="part-button" aria-pressed="false"><span class="part-name">${NUMBERS[i]} ${U(ja,en)}</span><span class="part-note">${U(noteJa,noteEn)}</span></button>
+              <button type="button" id="part-show-${id}" class="part-show" hidden aria-controls="disc-solid" aria-label="${U(ja+'を立体で見る','View in 3D: '+en)}">${U('立体で見る','View in 3D')} ↑</button>
+            </div>`).join('')}</div>
           <p class="small">${U('図は左のディスクです。右のディスクは左右が逆で、口が左、鍵が押す面が右にあります。','The drawing shows a left disc. A right disc is its mirror image: its mouth opens to the left and the face the key pushes is on the right.')}</p>
         </div>
         <div class="card disc-card">
@@ -1873,7 +1929,13 @@
     setText('swing-guide', d.withdrawn
       ? U('点線は鍵を差していたときの位置です。バネで背が矢印の方向に戻ります。鍵の深さで出発点は変わりますが、戻る位置は同じです。','The dashed outline shows the starting position with the key in. The arrows show the spring return. The depth changes the starting position, but the disc always returns to the same place.')
       : U('点線は鍵がないときの位置です。鍵の縁が背を外側へ押します。深さ0で「鍵を抜く」に切り替えると、戻る動きがよくわかります。','The dashed outline shows the position without the key. The edge pushes the back outward. Try depth 0 and select “Remove key” to see the largest return.'));
-    PART_NAMES.forEach(([id]) => $('part-' + id).setAttribute('aria-pressed', String(d.part === id)));
+    $('part-return').hidden=!d.part;
+    PART_NAMES.forEach(([id,ja,en],i) => {
+      const active=d.part===id;
+      $('part-' + id).setAttribute('aria-pressed', String(active));
+      $('part-show-'+id).hidden=!active;
+      if(active) setText('part-return',NUMBERS[i]+' '+U(ja+'の説明に戻る ↓','Back to '+en+' ↓'));
+    });
     for (let depth = 0; depth <= C.MAX_DEPTH; depth += 1) { $('depth-' + depth).setAttribute('aria-checked', String(d.depth === depth)); $('depth-' + depth).tabIndex = d.depth === depth ? 0 : -1; }
     STACK_KEYS.forEach(([id]) => { $('stack-' + id).setAttribute('aria-checked', String(d.stackKey === id)); $('stack-' + id).tabIndex = d.stackKey === id ? 0 : -1; });
     updateStackControls();
@@ -1882,7 +1944,23 @@
   function bindDiscTab() {
     DISC_VIEWS.forEach(([id]) => on('disc-view-' + id, 'click', () => tweenTo('q', DV.PRESETS[id])));
     on('disc-view-reset', 'click', () => tweenTo('q', DV.PRESETS.oblique));
-    PART_NAMES.forEach(([id]) => on('part-' + id, 'click', () => { state.disc.part = state.disc.part === id ? null : id; renderDiscTab(); }));
+    PART_NAMES.forEach(([id]) => on('part-' + id, 'click', () => {
+      state.disc.part = state.disc.part === id ? null : id;
+      renderDiscTab();
+      if (state.disc.part && $('part-show-'+id).offsetWidth) {
+        $('part-'+id).parentElement.scrollIntoView({block:'nearest'});
+      }
+    }));
+    PART_NAMES.forEach(([id])=>on('part-show-'+id,'click',()=>{
+      $('disc-solid').focus({preventScroll:true});
+      $('part-return').scrollIntoView({block:'start'});
+    }));
+    on('part-return','click',()=>{
+      if(!state.disc.part)return;
+      const current=$('part-'+state.disc.part);
+      current.focus({preventScroll:true});
+      current.scrollIntoView({block:'center'});
+    });
     radioKeys(['swing-in', 'swing-out'], id => { state.disc.withdrawn = id === 'swing-out'; renderDiscTab(); });
     radioKeys([0, 1, 2, 3, 4].map(depth => 'depth-' + depth), id => { state.disc.depth = Number(id.slice(6)); renderDiscTab(); });
     radioKeys(STACK_KEYS.map(([id]) => 'stack-' + id), id => {
@@ -1966,7 +2044,7 @@
           U('バーがないので、切り欠きがそろっていなくても内筒が回りました。ディスクは内筒の中で振れるだけで、外筒には出ていません。','With no bar, the plug turned even though the cuts are not lined up. The discs only swing inside the plug and never reach the housing.'),
         aha:contrast()};
       return {tone:'open',title:U('開きました','The plug has turned'),
-        body:U('この模型で「開く」とは、内筒が90°回ることです。ロッキングバーは切り欠きに入ったまま、ディスクや鍵と一緒に回っています。外筒と溝は動きません。','The model stops at 90° of plug rotation. The locking bar stays in the cuts and turns with the discs and the key. The housing and its groove do not move.'),
+        body:U('この模型で「開く」とは、内筒が90°回ることです。ロッキングバーは切り欠きに入ったまま回ります。扉のかんぬきに動きを伝える部分は省いています（座学04）。','The plug has turned 90°. The locking bar turns with it in the cuts. The model stops here and omits the mechanism that moves the door’s deadbolt (card 04).'),
         aha:U('いまは鍵を抜けません。バーが切り欠きに入っていて、ディスクが振れないからです。','The key cannot come out now. The bar is in the cuts, so the discs cannot swing.')};
     }
     if(state.playing&&TRY.includes(state.phase))return {tone:'warn',title:U('内筒を回そうとしています','Trying to turn the plug'),
@@ -2063,7 +2141,7 @@
     setText('key-action',moving?U('止める','Stop'):keyDirection()==='withdraw'?U('鍵を抜く','Pull key out'):U('鍵を入れる','Insert key'));
     $('key-action').disabled=!keyMovable;
     // Before a key is chosen the button stays focusable and says why under it.
-    $('key-action').setAttribute('aria-disabled',String(!keyChosen()));
+    $('key-action').setAttribute('aria-disabled',String(!keyMovable || !keyChosen()));
     setText('turn-action',rotating?U('止める','Stop'):trying?U('内筒を回す','Turn the plug'):turnBack?U('元に戻す','Turn back'):U('内筒を回す','Turn the plug'));
     // The button stays focusable while it cannot be used, so the reason
     // under it is read together with its name.

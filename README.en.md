@@ -103,7 +103,7 @@ The spacers have openings for the key and rods and a notch for the bar. This cut
 ### Watch a disc swing
 
 In “How a disc works,” drag the model to find the mouth of the C and the cut.
-Select “Cut” to highlight the same area in the front drawing and the 3D model.
+Select “Cut” to highlight the same area in the front drawing and the 3D model. On smaller screens, select “View in 3D” beside the part name. Use the button above the model to return to that part.
 
 Switch between “Insert key” and “Remove key.” Watch the back of each C, opposite its opening.
 Looking in from the keyhole as you remove the key, the spring swings the back of the left disc to the right (counterclockwise) and the back of the right disc to the left (clockwise). Compare the two on card 03 in Learn.
@@ -189,6 +189,8 @@ A damaged keyway or a missing plug does not tell you whether the door bolt has r
 Each of the nine slots can hold one disc. In “How many keys?” find the small ring on the full key. The magnifier shows the edge inside that ring.
 Blue marks the left edge and orange marks the right. The dashed line shows the uncut edge. In the front section, the matching dot marks where the C-shaped disc touches the key.
 
+Here we count key shapes available when designing a lock. You can choose a disc side and a depth for each slot. Once the lock is assembled, each disc reads only one edge of the key.
+
 Choose 5 depths and “Either side.” There are four cuts on the left and four on the right.
 Depth 0 leaves both edges uncut. Count that shape just once to get 4 + 1 + 4 = 9 shapes.
 For two slots, each choice at the first slot leaves nine choices at the second, giving 9 × 9 = 81.
@@ -205,7 +207,7 @@ With “Either side” selected, choose 8 discs in step 4. Slots 1 to 8 have dis
 Imagine two keys that differ only at slot 9. One has depth 0 there and the other has depth 4.
 With no disc to check that position, both pass it equally well.
 
-Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
+We keep the empty slot fixed at position 9. Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
 There are still 387,420,489 possible key shapes. Choose a slot number to add or remove just that disc.
 
 #### What if a disc treats different depths alike?
@@ -226,6 +228,10 @@ Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Groupin
 
 In “Quiz,” choose an answer. A green check mark means you got it right. A red × means you got it wrong. You can choose “Next question” even after a wrong answer, or use the hint to try again. A second miss reveals a different clue.
 For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. After answering question 20, choose “See results” to see which questions you got wrong, skipped or solved after a retry. You can jump straight to the first one you got wrong.
+
+If you miss questions 1 and 7, retry question 1 from your results and go straight to question 7. You can skip a question for now and return to your results to see which ones still need work.
+
+Once you have corrected all your mistakes, you can work through just the unanswered questions from the results. If question 10 is the last one left, answering it takes you to “See results.” You can retry any new mistakes from there.
 
 After choosing “Restart quiz,” you can select “Undo restart” until you answer another question. Reloading the page clears your results.
 
@@ -259,7 +265,7 @@ Card 17 links to related tools so you can compare what the key moves and what st
 - Key B has depths 2, 0, 0, 1, 3, 0, 0, 4, 0 along the left edge and 0, 0, 4, 0, 0, 2, 0, 0, 1 along the right. A larger number indicates a deeper cut.
 - Each disc reads only its own edge. Its offset is the depth it reads minus its step. With no key, the spring holds it at rest, represented by depth 5.
 - An uncut edge pushes the disc 15° from rest. Each extra step of depth reduces this angle by 3°.
-- With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example.
+- With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example. It omits the parts that transfer this movement to the deadbolt (card 04).
 - With “All” selected, steps 0 and 1 have groove A, steps 2 and 3 have A and C, and step 4 has C. Every disc has B.
 - “Some traps” replaces A on two discs with a cut as wide as B but half as deep.
 - Each push reduces the depth by one. Releasing tension resets every disc to depth 5. The model starts showing a tilt of the bar at three aligned B cuts.
@@ -309,7 +315,7 @@ With “Some traps,” a half cut feels like B. It has the same width but only h
 ### Can I compare the security of real locks by counting key patterns?
 
 The count alone cannot tell you how secure a lock is. The model assumes that every depth is available at every position.
-One widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.
+A manufacturer reports about 150 million theoretical key differs in the “Rotary cylinder” section of its Japanese product guide “Types of cylinders.” That section does not describe how the combinations were counted. Key counts alone cannot tell you which lock resists attack better.
 
 ## 🧪 Tests
 
