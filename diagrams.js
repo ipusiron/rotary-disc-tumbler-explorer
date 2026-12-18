@@ -605,6 +605,16 @@
     return {cx,cy,s,FX,FY,at};
   }
 
+  // The key, picking and damage views show the same bar at different scales.
+  function drawBarFront(parent,at,drop=0) {
+    const c=core();
+    return el(parent,'polygon',{points:points(c.barSection(drop).map(at)),fill:C.bar,stroke:C.barEdge,
+      'stroke-width':1.4,'stroke-linejoin':'round','data-part':'bar-front','data-drop':n(drop*c.BAR_TRAVEL)});
+  }
+  function drawBarGroove(svg,parent,at) {
+    return el(parent,'polygon',{points:points(grooveOutline().map(at)),fill:hatch(svg,'groove-hatch-front-'+titleSequence),
+      stroke:C.hatch,'stroke-width':1.2,'data-part':'bar-groove-front'});
+  }
   // Shared by the live front view, its magnifier and the lesson cards.
   function drawFrontSection(svg,m,disc,angle) {
     const c=core(), F=FACE;
@@ -614,7 +624,7 @@
     const scene = el(svg, 'g', { id: sceneId, 'data-part': 'front-scene' });
     el(scene, 'circle', { cx: cx, cy: cy, r: F.housing * s, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'data-part': 'housing-front' });
     // The groove for the bar below the plug: two slopes like a V (narrower toward the bottom).
-    if (m.bar) el(scene, 'polygon', { points: points(grooveOutline().map(at)), fill: hatch(svg, 'groove-hatch-front-' + titleSequence), stroke: C.hatch, 'stroke-width': 1.2, 'data-part': 'bar-groove-front' });
+    if (m.bar) drawBarGroove(svg,scene,at);
     const moving = el(scene, 'g', { transform: 'rotate(' + n(angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'plug-turning' });
     el(moving, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'data-part': 'plug-front' });
     // The spacer behind the disc, and the slot of the bar in the wall of the plug.
@@ -687,7 +697,7 @@
     // the plug starts to turn.
     let barPoint = null;
     if (m.bar) {
-      el(moving, 'polygon', { points: points(c.barSection(drop).map(at)), fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'data-part': 'bar-front', 'data-drop': n(drop * c.BAR_TRAVEL) });
+      drawBarFront(moving,at,drop);
       barPoint = [-c.BAR_HALF, -(c.DISC_BOTTOM + c.BAR_GAP + c.BAR_NECK + (c.BAR_BODY - c.BAR_NECK) / 2) + drop * c.BAR_TRAVEL];
     }
     el(scene, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: 'none', stroke: C.shear, 'stroke-width': 2.4, 'stroke-dasharray': '4 4', 'pointer-events': 'none', 'data-part': 'shear-line-front' });
@@ -1107,11 +1117,19 @@
   // and a strip in the section. Only the affected metal is hatched.
   // One section for the turning-tool demo and both damage comparisons.
   // The lower part of the bar crosses the gap into the groove in the case.
-  const sectionBarShape={x:30,y:252,width:217,height:31};
-  const remainingBarHeight=15;
+  // Use the same aspect ratio as the key tab. The drawing of the case
+  // is shorter here, but the tip still needs to meet the groove.
+  const sectionWidth=217;
+  const stackLength=(core().TIP-8)*STACK.sx;
+  const stackThickness=core().BAR_SIZE*(STACK.side.guide-STACK.side.plug[0])/core().PLUG_RADIUS;
+  const sectionHeight=Math.ceil(sectionWidth*stackThickness/stackLength);
+  const sectionBarShape={x:30,y:283-sectionHeight,width:sectionWidth,height:sectionHeight};
+  const remainingBarHeight=sectionHeight/2;
+  const barLeaderY=sectionBarShape.y+remainingBarHeight/2;
+  const barAtRadius=r=>([x,y])=>[x*r/core().PLUG_RADIUS,-y*r/core().PLUG_RADIUS];
   const bores = [
     {part:'bar-loss',phase:'1',cx:0,cy:101,y:sectionBarShape.y+remainingBarHeight,height:sectionBarShape.height-remainingBarHeight},
-    {part:'housing-loss',phase:'2',cx:34,cy:110,y:284,height:sectionBarShape.height}
+    {part:'housing-loss',phase:'2',cx:34,cy:110,y:284,height:31}
   ];
   function boreEnds(g,m) {
     for(const {part,phase,cx,cy} of bores){
@@ -1175,8 +1193,9 @@
       shine(bend,'M-63 -35L-73 -50M-67 -24L-80 -27M67 34L79 46M65 21L80 24','#ba4510',4);
     }
     if(!saw) {
-      metalPath(g,'M-28 99L0 128L28 99',m.hollow);
-      metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
+      const at=barAtRadius(97);
+      drawBarGroove(svg,g,at);
+      drawBarFront(g,at);
       if(kind===2)boreEnds(g,m);
     }
   }
@@ -1241,32 +1260,37 @@
     const body=layer(g,'moving-plug');
     metalPath(body,'M0 124H255L262 131V268L255 275H0Z','#f3f7f8',ink,2);
     metalPath(body,'M0 124H25V275H0Z',m.face);
-    for(const y of [127,260])metalPath(body,`M25 ${y}H255v9H25Z`,m.steel);
+    metalPath(body,'M25 127H255v9H25Z',m.steel);
     const c=core();
+    // The separated plug carries its bar within the outline of the plug.
+    const shape=saw?{...sectionBarShape,y:273-sectionHeight}:sectionBarShape;
     c.sample(c.KEYS.B,0).discs.forEach((d,i)=>{
       const x=37+24*i;
       const [fill,edge]=sideColors(d.side);
-      if(i>0)metalPath(body,`M${x-9} 136h4v124h-4Z`,C.spacer,C.spacerEdge);
-      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v${saw?26:33}h-14Z`,fill,edge);
+      if(i>0)metalPath(body,`M${x-9} 136h4v${shape.y-136}h-4Z`,C.spacer,C.spacerEdge);
+      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v${shape.y-218-3}h-14Z`,fill,edge);
     });
     for(const y of [151,206])metalPath(body,`M27 ${y}H256v8H27Z`,m.steel);
     metalPath(body,'M-1 190H27V203H-1Z',m.hollow);
     const bar={x:sectionBarShape.x,width:sectionBarShape.width};
-    const shape=saw?{...bar,y:245,height:22}:sectionBarShape;
-    const sectionBar=el(body,'rect',{...shape,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
+    for(const x of [shape.x+2,shape.x+shape.width-1]){
+      zigzag(body,x,shape.y,shape.y-19,2.4,{'stroke-width':1.5},6);
+    }
+    const sectionBar=el(body,'rect',{...shape,rx:3,fill:C.bar,stroke:C.barEdge,'stroke-width':1.6,'data-part':'section-bar'});
     if(cutaway) return sectionBar;
     if(!saw) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
       if (kind===2) {
-        heading(g,-127,260,en?'Bar':'バー');
-        shine(g,'M-62 259H45','#fff',6);
-        shine(g,'M-62 259H45',C.barEdge,3);
-        oval(g,45,259,4,4,'#fff',C.barEdge,2);
+        heading(g,-127,barLeaderY+1,en?'Bar':'バー');
+        const leader=`M-62 ${barLeaderY}H45`;
+        shine(g,leader,'#fff',5);
+        shine(g,leader,C.barEdge,2.2);
+        oval(g,45,barLeaderY,2.8,2.8,'#fff',C.barEdge,1.6);
       } else {
         heading(g,121,354,en?'Bar':'バー');
-        shine(g,'M113 346H86V260',C.barEdge,3);
-        oval(g,86,258,5,5,'#fff',C.barEdge,2);
+        shine(g,`M113 346H86V${barLeaderY}`,C.barEdge,3);
+        oval(g,86,barLeaderY,2.8,2.8,'#fff',C.barEdge,1.6);
       }
     }
     if(kind===0){
@@ -1377,23 +1401,30 @@
     const slide=el(side,'g',{'data-turn-drag':'slide'});
     turningTool(slide,sm,true);
     el(slide,'rect',{x:3,y:34,width:410,height:164,fill:'transparent'});
-    shine(side,'M454 245V312H430',C.text,3);
+    const anchorY=barLeaderY-27;
+    shine(side,`M454 ${anchorY}V312H430`,C.text,3);
+    oval(side,454,anchorY,2.8,2.8,'#fff',C.barEdge,1.6);
     text(side,418,322,en?'Locking bar':'ロッキングバー',{...label,'text-anchor':'end'});
 
     reset(front,380,354,en?'The plug and locking bar':'正面から見た内筒とバー',' ');
     const fm=finishes(front);
     const face=el(front,'g',{transform:'translate(190 177)'});
     faceHousing(face,fm);
-    metalPath(face,'M-31 97L0 128L31 97Z',fm.hollow);
+    const at=barAtRadius(98);
+    drawBarGroove(front,face,at);
     const plug=layer(face,'demo-plug');
     oval(plug,0,0,98,98,fm.face,ink,2);
     shine(plug,'M-6 -89H6L0 -76Z',ink,4);
     keySlot(plug,0,0,fm);
     const tip=el(plug,'g',{transform:'scale(1.66)'});
     turningEnd(tip,fm);
-    const stem=metalPath(plug,'M-17 71H17V91H-17Z',fm.green,C.barEdge,2);
-    const contact=metalPath(plug,'M-17 91H17V101L0 118L-17 101Z',fm.green,C.barEdge,2);
-    const breakLine=shine(plug,'M-17 91L-8 87L0 92L8 87L17 91','#bf4904',5);
+    const profile=drawBarFront(plug,at);
+    // A single outline keeps the intact bar free of a seam at the break.
+    const intact=profile.getAttribute('points');
+    const c=core(),cut=-(c.DISC_BOTTOM+c.BAR_GAP+c.BAR_SIZE*remainingBarHeight/sectionHeight);
+    const shortened=points(c.barSection(0).map(([x,y])=>at([x,Math.max(cut,y)])));
+    const [half,y]=at([c.BAR_HALF,cut]);
+    const breakLine=shine(plug,`M${-half} ${y}l${half/2} -2l${half} 3l${half/2} -1`,'#bf4904',3);
     const track=el(face,'g',{});
     shine(track,'M0 -158A158 158 0 0 1 158 0','#fff',12);
     shine(track,'M0 -158A158 158 0 0 1 158 0',ink,4);
@@ -1404,7 +1435,7 @@
     // Only the arc and the centre accept input. Leave room to scroll.
     shine(face,'M-16 -147A148 148 0 0 1 147 16','transparent',66).setAttribute('data-turn-drag','turn');
     oval(face,0,0,58,58,'transparent','none').setAttribute('data-turn-drag','turn');
-    const view={front,bar,slide,guide,depth,plug,tip,stem,contact,breakLine,track,handle,dot};
+    const view={front,bar,slide,guide,depth,plug,tip,profile,intact,shortened,breakLine,track,handle,dot};
     turnDrawings.set(side,view);
     return view;
   }
@@ -1426,11 +1457,11 @@
     v.handle.setAttribute('transform',`rotate(${n(cursor)})`);
     v.track.setAttribute('opacity',insertion<1 ? .38 : 1);
     v.dot.setAttribute('fill',insertion<1?'#56666d':'#b50e5d');
-    visible(v.contact,!lost);
+    v.profile.setAttribute('points',lost?v.shortened:v.intact);
     visible(v.breakLine,lost);
-    for(const part of [v.contact,v.bar,v.stem]) {
+    for(const part of [v.bar,v.profile]) {
       part.setAttribute('stroke',holding?'#be4500':C.barEdge);
-      part.setAttribute('stroke-width',holding?5:2);
+      part.setAttribute('stroke-width',holding?3:part===v.bar?1.6:1.4);
     }
     v.bar.setAttribute('height',lost?remainingBarHeight:sectionBarShape.height);
   }

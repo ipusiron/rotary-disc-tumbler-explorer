@@ -629,7 +629,7 @@
         labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
         titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('バーの先が壊れています','The end of the bar is broken'),U('バーを受ける溝の壁が壊れています','The groove wall in the housing is broken')],
         bodies:[
-          U('緑のロッキングバーが外筒の溝に引っかかり、内筒の回転を止めています。バーと外筒のどちらが壊れたか、2つの例を見比べましょう。','The green locking bar sits in a groove in the housing and keeps the plug from turning. Compare the two examples to see which part is damaged.'),
+          U('青緑のロッキングバーが外筒の溝に引っかかり、内筒の回転を止めています。バーと外筒のどちらが壊れたか、2つの例を見比べましょう。','The teal locking bar sits in a groove in the housing and keeps the plug from turning. Compare the two examples to see which part is damaged.'),
           U('橙色で囲んだ部分が削れ、バーの先が外筒の溝に届かなくなりました。外筒の溝は元のままです。','The orange outline shows the missing end of the bar. The bar no longer reaches the groove in the housing. The groove itself is intact.'),
           U('橙色で囲んだ部分が削れ、外筒の溝の壁がバーを受け止められなくなりました。バーの形は変わっていません。','The orange outline shows where part of the groove wall is missing. The wall can no longer stop the bar. The bar itself is intact.')
         ],

@@ -1596,3 +1596,69 @@ test('drill examples scale a strip in section and a circle in the front view',()
     assert.equal(front.parts('damage-carrier').length,1);
   }
 });
+
+test('all damage sections match the key view bar color, edge and aspect ratio',()=>{
+  const reference=draw('renderStack',{}).parts('bar-side')[0].childNodes[0];
+  const ratio=num(reference,'height')/num(reference,'width');
+  const sections=[];
+  for(const kind of [0,1,2]){
+    const svg=new Node('svg');
+    D.renderForceSide(svg,kind,0,'ja','Side','Description');
+    sections.push(svg);
+  }
+  const turn=new Node('svg');
+  D.renderTurnDemo(turn,new Node('svg'),{insertion:0,angle:0,cursor:0,phase:'insert'},'en','Test');
+  for(const svg of [...sections,turn]){
+    assert.equal(svg.parts('section-bar').length,1);
+    const bar=svg.parts('section-bar')[0];
+    for(const attr of ['fill','stroke','stroke-width'])assert.equal(bar.getAttribute(attr),reference.getAttribute(attr));
+    assert.ok(num(bar,'rx')>0);
+    assert.ok(Math.abs(num(bar,'height')-num(bar,'width')*ratio)<1);
+  }
+});
+
+test('the intact bar in the front comparisons has the same neck, shoulders and tip as the key view',()=>{
+  const ref=draw('renderFront',{}),{cx,cy,s,plug}=D.FACE;
+  const turn=new Node('svg');
+  D.renderTurnDemo(new Node('svg'),turn,{insertion:0,angle:0,cursor:0,phase:'insert'},'ja','Test');
+  const projections=[[turn,98]];
+  for(const kind of [0,2]){
+    const svg=new Node('svg');
+    D.renderDamage(svg,kind,0,'en','Front','Description');
+    projections.push([svg,97]);
+  }
+  for(const [svg,radius] of projections){
+    for(const name of ['bar-front','bar-groove-front']){
+      const current=svg.parts(name)[0],source=ref.parts(name)[0];
+      const expected=polygon(source),actual=polygon(current);
+      assert.equal(actual.length,expected.length);
+      for(const [index,[x,y]] of actual.entries()){
+        const [u,v]=expected[index];
+        assert.ok(Math.abs(x-(u-cx)*radius/(s*plug))<.002);
+        assert.ok(Math.abs(y-(v-cy)*radius/(s*plug))<.002);
+      }
+      if(name==='bar-front')assert.equal(current.getAttribute('fill'),source.getAttribute('fill'));
+      assert.equal(current.getAttribute('stroke'),source.getAttribute('stroke'));
+    }
+  }
+});
+
+test('reversing the turning demo restores the bar outline and height together',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  const update=(phase,angle)=>D.renderTurnDemo(side,front,{insertion:1,angle,cursor:angle,phase},'ja',phase);
+  update('insert',0);
+  const bar=side.parts('section-bar')[0],profile=front.parts('bar-front')[0];
+  const height=num(bar,'height'),shape=profile.getAttribute('points'),edge=profile.getAttribute('stroke');
+  const tip=()=>Math.max(...polygon(profile).map(p=>p[1]));
+  const initialTip=tip();
+  update('stop',6);
+  assert.equal(profile.getAttribute('points'),shape);
+  assert.notEqual(profile.getAttribute('stroke'),edge);
+  update('end',90);
+  assert.ok(num(bar,'height')<height);
+  assert.ok(tip()<initialTip);
+  update('insert',0);
+  assert.equal(num(bar,'height'),height);
+  assert.equal(profile.getAttribute('points'),shape);
+  assert.equal(profile.getAttribute('stroke'),edge);
+});
