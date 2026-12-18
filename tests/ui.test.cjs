@@ -40,6 +40,7 @@ function boot(lang, options = {}) {
       set innerHTML(value) { if (id === 'app') markup = String(value); },
       textContent: '', dataset: {}, hidden: false, disabled: false, value: '', tabIndex: -1, checked: false
     };
+    if (options.onScroll) own.scrollIntoView = () => options.onScroll(id);
     if (options.rect) { own.id=id; own.getBoundingClientRect=()=>options.rect(id); }
     if (id==='tool-stack' && options.toolScale) own.getScreenCTM=()=>({a:options.toolScale});
     return standIn(own);
@@ -683,6 +684,31 @@ test('a retry gives credit once and the review link returns to the same question
   assert.match(text(page,'quiz-score'),/first try: 1.*retry: 1/);
   click(page,'quiz-reset');
   assert.equal(text(page,'quiz-progress-text'),'0 solved');
+});
+
+test('tension, restart and turning keep the controls in place and preserve the selected view on reset', () => {
+  for (const lang of ['ja','en']) {
+    const scrolls=[];
+    const options={reduce:true,onScroll:id=>scrolls.push(id)};
+    const page=boot(lang,options);
+    click(page,'tab-tool');
+    click(page,'tool-view-front');
+    const intro=text(page,'tool-intro');
+    scrolls.length=0;
+    click(page,'tool-tension');
+    assert.equal(text(page,'tool-intro'),intro);
+    for(let i=0;i<4;i++) click(page,'tool-push');
+    click(page,'tool-next');
+    assert.equal(page.elements.get('tool-stage').dataset.view,'front');
+    click(page,'tool-tension');
+    assert.equal(page.elements.get('tool-stage').dataset.view,'front');
+    assert.deepEqual(scrolls,[]);
+    const ready=preparedTools(lang,options);
+    scrolls.length=0;
+    click(ready,'tool-turn');
+    assert.equal(ready.drawn.at(-1).model.open,true);
+    assert.deepEqual(scrolls,[]);
+  }
 });
 
 test('the first pass keeps credit for a full cut and a restart clears overshoot', () => {

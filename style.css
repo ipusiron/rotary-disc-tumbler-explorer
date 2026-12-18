@@ -254,37 +254,28 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(max-width:419px){main{padding-left:.375rem;padding-right:.375rem}.tabs{margin:0 -.375rem;padding:.2rem .375rem}.flow{padding:.375rem}.stage{margin-inline:-.25rem}}
 
 /* The drawings and controls stay together when the steps move below them. */
-.tool-row,.tool-actions,.tool-actions label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.tool-row,.tool-actions label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .tool-row{justify-content:space-between;font-size:.875rem;row-gap:.9rem}
 .tool-row .view-switch button{padding-inline:.55rem}
 .tool-machine,.tool-guide,#force-panel,#pick-panel,.tool-work{display:grid;gap:.7rem;min-width:0;align-content:start;grid-template-columns:minmax(0,1fr)}
 .tool-machine .stage{justify-self:center;width:min(100%,514px)}
 #panel-tool [hidden]{display:none}
-#tool-tension{font-weight:700}
-#tool-tension[aria-pressed=false]{border:2px solid var(--accent);color:var(--accent)}
 .tool-guide ol{display:grid;gap:.5rem;font-size:.9rem;padding:0;margin:0;list-style-position:inside}
 .tool-guide li{border:1px solid var(--border);border-radius:10px;padding:.65rem}
 .tool-guide li::marker{font-weight:700;color:var(--accent)}
 .tool-guide [aria-current=step]{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.tool-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
-.tool-actions label{justify-content:center}
-.tool-actions button,.tool-actions select{font-weight:700;font-size:.9rem;padding:.25rem}
 .tool-status{padding:.55rem .75rem;font-size:.9rem;line-height:1.45;min-height:9em}
 .tool-status strong{font-size:1rem}
 #tool-stack [data-tool-drag],#tool-stack [data-part=disc-number]{cursor:grab;touch-action:none}
 #tool-stack.is-dragging,#tool-stack.is-dragging *{cursor:grabbing}
 #tool-stack [data-part=pick]:hover,#tool-stack [data-part=wrench]:hover{filter:drop-shadow(0 0 3px #096963)}
-#tool-drag-note{margin:0;color:var(--accent);font-weight:700;text-align:center;padding:.25rem .45rem;border-radius:6px}
-#tool-drag-note.ready{background:var(--accent);color:var(--on-accent)}
-@media(max-width:1023px){#tool-drag-note{grid-column:1/-1;width:100%;padding-inline:0}}
-@media(min-width:500px){.tool-actions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:1024px){
   #tool-view{display:none}
   .tool-work{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:1rem}
   .tool-machine .stage{grid-template-columns:640fr 470fr;width:100%;align-items:center}
   .tool-machine .stage svg{min-width:0}
 }
-@media(max-width:379px){#force-kind button{padding-inline:.35rem}.tool-actions label{gap:.25rem}}
+@media(max-width:379px){#force-kind button{padding-inline:.35rem}}
 @media(max-width:1023px){
   #tool-stage[data-view=stack]{width:min(100%,800px);aspect-ratio:1070/664}
 }
@@ -637,7 +628,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-progress:has(#tool-ready:not([hidden])) #tool-title{font-size:.825rem;font-weight:400}
 #tool-ready{font-size:1.08rem;line-height:1.3;display:block;flex-basis:100%}
 #cut-example{width:100%;max-width:310px;border:1px solid var(--border);border-radius:.5rem;margin:auto}
-#tool-disc.compare-disc{border:2px solid var(--accent);color:var(--accent)}
+#tool-disc.compare-disc{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent)}
 @media(min-width:1024px){
   .tool-work{grid-template-rows:auto 1fr;align-items:start;row-gap:.7rem}
   .tool-machine{grid-row:1/3}
@@ -649,10 +640,10 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #panel-tool .view-switch{height:auto;min-height:44px;border-radius:24px}
 #panel-tool .view-switch button{min-height:38px;border-radius:20px}
 #panel-tool .view-switch button::after{inset:-3px 0}
-.tool-options,#tool-controls,#force-controls{row-gap:.45rem}
+.tool-options,#force-controls{row-gap:.45rem}
 #force-controls{min-height:44px}
 @media(min-width:600px) and (max-width:899px){
-  #tool-intro,#force-panel>.guide{min-height:2.9em}
+  #force-panel>.guide{min-height:2.9em}
 }
 #tool-hints{font-weight:700;min-width:7em}
 #tool-hints[aria-pressed=true]{border-color:#a01b60;color:#951157;background:#fff2f8}
@@ -690,21 +681,19 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 }
 @media(min-width:1024px){
   #force-view{display:none}
-  #tool-controls{justify-content:flex-start}
 }
 @media(max-width:1023px){
-  #tool-dummies,#tool-controls,#force-controls{justify-content:center}
+  #tool-dummies,#force-controls{justify-content:center}
 }
 @media(max-width:599px){
   .tool-options{display:grid;justify-items:center;justify-content:center}
   #tool-dummies{row-gap:.25rem}
   #force-controls{display:grid;grid-template-columns:1fr auto;justify-items:stretch}
-  #force-caption,#tool-view,#force-view{grid-column:1/-1;justify-self:center}
+  #force-caption,#force-view{grid-column:1/-1;justify-self:center}
   #force-caption{min-height:44px;display:flex;align-items:center}
-  #tool-controls button{font-size:.84rem;padding-inline:.38rem}
   #force-phase button{white-space:normal;line-height:1.25}
-  #tool-intro,#force-panel>.guide{min-height:2.9em}
-  :lang(en) #tool-intro,:lang(en) #force-panel>.guide{min-height:4.35em}
+  #force-panel>.guide{min-height:2.9em}
+  :lang(en) #force-panel>.guide{min-height:4.35em}
   #tool-dummies{font-size:.8125rem;gap:.35rem}
   #tool-dummies .view-switch button{padding-inline:.35rem}
   #tool-dummies>b{font-size:.8125rem}
@@ -748,20 +737,83 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .practice-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-top:.45rem}
 #pick-panel .tool-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:.7rem}
 #pick-panel .tool-machine,#pick-panel .tool-status,#pick-panel .tool-guide{grid-column:1;grid-row:auto}
-#pick-panel .tool-machine{gap:.55rem}
+/* The same controls stay above both drawings. The live drag cue has its own row. */
+#pick-panel .tool-machine{gap:0;container-type:inline-size}
+#tool-controls{
+  display:grid;grid-template-columns:10.5rem minmax(0,1fr);align-items:center;gap:.4rem .6rem;
+  padding:.65rem .75rem .4rem;background:var(--soft);border:1px solid var(--border);
+  border-radius:10px 10px 0 0;font-size:.9rem
+}
+#tool-tension{font-weight:700;border:2px solid var(--accent);padding:.2rem;line-height:1.15}
+#tool-tension[aria-pressed=false]{color:var(--accent)}
+#tool-view{justify-self:end}
+.tool-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem}
+.tool-actions label{flex-wrap:nowrap;justify-content:center;font-weight:700}
+.tool-actions button,.tool-actions select{font-weight:700;font-size:inherit;padding:.2rem;line-height:1.2}
+#tool-disc{width:4rem}
+#tool-drag-note{grid-column:1/-1;text-align:center;color:var(--accent);font-weight:700;line-height:1.45;padding:.12rem;border-radius:6px}
+#tool-drag-note.ready{background:var(--accent);color:var(--on-accent)}
+#pick-panel #tool-stage{margin:-1px 0 0;border-radius:0 0 10px 10px}
+@media(max-width:1023px){
+  #pick-panel .tool-work{width:min(100%,800px);justify-self:center}
+  .tool-actions{grid-column:1/-1}
+  #pick-panel #tool-stage[data-view=front]{width:min(100%,514px)}
+}
+@media(max-width:599px){
+  #tool-controls{grid-template-columns:minmax(0,1fr) auto;gap:.4rem;padding:.45rem .45rem .3rem}
+  #tool-tension{font-size:.85rem}
+  .tool-actions{gap:.4rem}
+  .tool-actions label{gap:.25rem}
+  #tool-disc{width:3rem}
+}
+@container (max-width:25rem){
+  .tool-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tool-drag-note{font-size:.82rem}
+}
+@media(max-width:359px){
+  #tool-controls{padding-inline:.3rem;column-gap:.25rem}
+  #tool-tension{font-size:.8rem;padding-inline:.125rem}
+}
+/* Extra rows when larger text leaves too little space for adjacent controls. */
+@container (max-width:36rem){
+  .tool-actions{grid-column:1/-1}
+  #tool-controls{grid-template-columns:minmax(0,1fr) auto}
+  #tool-disc{width:3rem}
+}
+@container (max-width:17rem){
+  #tool-controls{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+  #tool-view{justify-self:stretch}
+  #tool-view button{flex:1 1 auto;white-space:normal;line-height:1.2}
+  #tool-drag-note{min-height:calc(2lh + .24rem)}
+  .tool-actions label{flex-wrap:wrap;align-content:center}
+}
+@container (max-width:12rem){
+  #tool-view{flex-direction:column}
+  #panel-tool #tool-view button{min-height:44px;text-wrap:balance}
+  #tool-view button::after{inset:0}
+  #tool-tension{min-height:max(44px,calc(2lh + .4rem + 4px))}
+  #tool-drag-note{min-height:calc(3lh + .24rem);text-wrap:balance}
+  .tool-actions{grid-auto-rows:1fr}
+}
 #pick-panel .tool-guide:has(#tool-steps[hidden]){display:none}
 #tool-steps ol{grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr))}
 #tool-steps li{line-height:1.55}
-#tool-status {min-height:8.3em}
+#tool-status{min-height:7.25rem}
+@media(max-width:899px){
+  #tool-intro{min-height:2.9em}
+  #tool-status{min-height:8.75rem}
+}
+@media(max-width:599px){
+  :lang(en) #tool-intro{min-height:4.35em}
+}
+@media(max-width:419px){
+  #tool-status{min-height:10.125rem}
+}
 #tool-turn[aria-disabled=true]:not(:disabled){background:var(--soft);color:var(--accent);border-color:var(--accent);cursor:progress;font-variant-numeric:tabular-nums}
 #tool-stage[aria-busy=true]{pointer-events:none}
 @media(min-width:1024px){
   .keyway-study{justify-self:center;width:100%;max-width:500px}
   #pick-panel .tool-machine .stage{grid-template-columns:1070fr 470fr;width:100%}
-  #pick-panel .tool-guide,#pick-panel .tool-status{width:min(100%,920px);justify-self:center}
-  #pick-panel .tool-actions{width:min(100%,860px);justify-self:center}
-  #tool-controls{justify-content:center}
-  #tool-status{min-height:7.25rem}
 }
 @media(max-width:599px){
   .kit-lesson,.practice-head{padding-top:.75rem}
@@ -786,8 +838,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(max-width:599px){
   #tool-settings{width:100%}
   #settings-caption{display:block;margin:.2rem 0 0;font-size:.82rem}
-  #tool-controls{justify-content:center}
-  #tool-drag-note{order:1}
 }
 
 /* The first step is a workbench. Changing a view never changes the lock. */

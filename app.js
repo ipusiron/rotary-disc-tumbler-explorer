@@ -238,6 +238,7 @@
   function toolPanel() {
     return `<div class="card flow">
       <div class="tool-row tool-options">${toolGroup('tool-kind',U('道具','Tool'),toolKinds)}
+        <p class="guide" id="tool-reset-note">${U('「破錠」に切り替えると、9枚のディスクは元の位置に戻ります。','Switching to Forced entry resets all nine discs.')}</p>
       </div>
       <section id="force-choice" class="kit-lesson" aria-labelledby="force-heading" hidden>
         <h2 id="force-heading"><span>1</span>${U('道具を選んで立体で見よう','Choose a tool to explore in 3D')}</h2>
@@ -306,18 +307,18 @@
         <p class="guide" id="tool-intro"></p>
         <div class="tool-work">
           <div class="tool-machine">
-            <div class="tool-row" id="tool-controls">
+            <div id="tool-controls">
               <button type="button" id="tool-tension" aria-pressed="false"></button>
               ${toolGroup('tool-view',U('見る方向','View'),VIEWS)}
+              <div class="tool-actions">
+                <label>${U('番号','Disc')}<select id="tool-disc">${Array.from({length:C.COUNT},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label>
+                ${button('tool-push','1段押す','Push once','primary')}
+                ${button('tool-next','次の1枚','Next disc')}
+                ${button('tool-turn','内筒を回す','Turn plug')}
+              </div>
               <p id="tool-drag-note" class="guide"></p>
             </div>
             <div class="stage" id="tool-stage" data-view="stack">${svg('tool-stack','stage-stack')}${svg('tool-front','stage-front')}</div>
-            <div class="tool-actions">
-              <label>${U('番号','Disc')}<select id="tool-disc">${Array.from({length:C.COUNT},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label>
-              ${button('tool-push','1段押す','Push once','primary')}
-              ${button('tool-next','次の1枚','Next disc')}
-              ${button('tool-turn','内筒を回す','Turn plug')}
-            </div>
           </div>
           <div id="tool-status" class="status tool-status" aria-live="polite" aria-atomic="true">
             <div class="tool-progress"><span id="tool-ready"></span><strong id="tool-title"></strong></div>
@@ -837,7 +838,7 @@
         b.setAttribute('aria-checked', String(id === value));
       }
     }
-    $('pick-lesson').hidden = $('pick-panel').hidden = $('tool-dummies').hidden = force;
+    $('tool-reset-note').hidden = $('pick-lesson').hidden = $('pick-panel').hidden = $('tool-dummies').hidden = force;
     $('force-choice').hidden = !force;
     $('force-observe').hidden = $('force-panel').hidden = !force || tool.force<0;
     if (force) return renderForce();
@@ -853,9 +854,10 @@
     setText('wrench-state',tool.wrenchVisible?'ON':'OFF');
     $('wrench-toggle').setAttribute('aria-pressed',String(tool.wrenchVisible));
     const m = C.sampleTool(tool.mech);
-    setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + (tension ? U('「破錠」に切り替えると、9枚は元の位置に戻ります。','Switching to Forced entry resets all nine discs.') : simple ? U('この模型の切り欠きはB溝だけです。9枚のB溝をバーの真上にそろえましょう。','Each disc has just one cut, B. Line up all nine cuts over the bar.') :
-      trap ? U('2枚のディスクに半切り欠きがあります。手応えとバーの動きを見比べてください。','Two discs have half cuts. Compare the feedback with how far the bar moves.') :
-      U('「全部」では、段差に応じてB溝の手前にA溝、先にC溝、またはその両方が付きます。','With “All” selected, the step determines whether a disc has A before B, C after B, or both.')));
+    const intro = simple ? U('9枚とも切り欠きはB溝だけです。','Each disc has only groove B.') :
+      trap ? U('2枚に半切り欠きがあります。','Two discs have half cuts.') :
+      U('段差によってダミーの溝の数が変わります。','The step determines which dummy grooves appear.');
+    setText('tool-intro', U('ばねの力と摩擦を省いた模型です。','This model omits spring force and friction. ') + intro);
     $('step-a').hidden = simple;
     $('step-trap').hidden = !trap;
     setText('step-tension',U('レンチで内筒を少し回します。','Apply tension to hold the discs in place.'));
@@ -883,7 +885,6 @@
       const forward=toolMotion.to>toolMotion.from;
       $('tool-push').disabled=$('tool-next').disabled=true;
       $('compare-cuts').hidden=$('tool-ready').hidden=true;
-      $('tool-drag-note').hidden=!wide.matches && tool.view==='front';
       $('tool-drag-note').classList.remove('ready');
       $('tool-status').classList.remove('warn');
       setText('tool-drag-note',U('正面図のバーに注目 ↓','Watch the bar in the front view ↓'));
@@ -917,9 +918,10 @@
     // Do not give away a deceptive cut before the comparison.
     if(cue && cut) cue.cut=trap && !tool.revealed && !m.open && (cut==='B'||cut==='half') ? 'B?' : cut;
     const note=$('tool-drag-note');
-    note.hidden=m.open || (!wide.matches && tool.view==='front');
     note.classList.remove('ready');
-    setText('tool-drag-note',!tension ? U('レンチの柄を上へドラッグ ↑','Drag the wrench handle up ↑') :
+    setText('tool-drag-note',m.open ? U('内筒が回りました。','The plug has turned.') :
+      !wide.matches && tool.view==='front' ? U('正面からバーの動きを見てみましょう。','Watch the bar in the front view.') :
+      !tension ? U('レンチの柄を上へドラッグ ↑','Drag the wrench handle up ↑') :
       m.apparent===C.COUNT && !tried ? U('レンチの柄を上へドラッグして回す ↑','Drag the wrench handle up to turn ↑') :
       U('先端をドラッグ　↔ 番号選択　↑ 1段押す','Drag tip  ↔ Select  ↑ Push once'));
     drawTools(m,cue,tool.selected);
@@ -1041,7 +1043,7 @@
       move(d,e);
       if (!d.ready) return select(d.index);
       tool.selected=d.index;
-      act(d.action,true);
+      act(d.action);
     });
     for(const name of ['pointercancel','lostpointercapture']) on('tool-stack',name,e=>{
       if(belongs(e)) cancelToolDrag();
@@ -1054,9 +1056,9 @@
     on('tool-settings','toggle',e=>{state.open.toolSettings=e.target.open;});
     function reset(mode) {
       finishToolTurn();
-      tool.mech = C.createToolState(mode); tool.selected = 0; tool.view = 'stack'; tool.revealed = false;
+      tool.mech = C.createToolState(mode); tool.selected = 0; tool.revealed = false;
     }
-    function act(action,fromDrag=false) {
+    function act(action) {
       if (toolMotion) return;
       const from=C.sampleTool(tool.mech).angle;
       tool.mech = C.updateTool(tool.mech,action,tool.selected);
@@ -1066,20 +1068,13 @@
       if (action==='turn' && tool.mech.tension) startToolTurn(from,m);
       if (m.open || m.blocked || toolMotion) tool.view = 'front';
       renderTool();
-      if (action==='turn' && (toolMotion || m.open || m.blocked)) {
-        $('tool-stage').scrollIntoView({block:'start'});
-      } else if (!fromDrag && action==='tension' && tool.mech.tension) {
-        $('tool-controls').scrollIntoView({block:'start'});
-      }
     }
     function select(index) { if(toolMotion)return; tool.selected = index; renderTool(); }
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
       if (tool.kind === id.slice(10)) return;
-      const view=tool.view;
       endDamageDrag();
       tool.kind = id.slice(10); tool.force = -1; tool.phase = 0;
       reset(tool.mech.mode);
-      tool.view=view;
       renderTool();
     });
     on('wrench-toggle','click',()=>{

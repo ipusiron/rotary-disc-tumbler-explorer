@@ -132,6 +132,17 @@ def capture_example(page, panel, name, path):
     page.screenshot(path=path, full_page=True, clip=region)
 
 
+def tool_positions(page):
+    """Include viewport coordinates to catch forced scrolling as well as reflow."""
+    return page.evaluate("""() => {
+      const elements = document.querySelectorAll('#tool-controls, #tool-controls button, #tool-disc, #tool-stage');
+      return Object.fromEntries(Array.from(elements, el => {
+        const {x, y, width, height} = el.getBoundingClientRect();
+        return [el.id, [x, y, width, height]];
+      }));
+    }""")
+
+
 def capture(browser, engine, args, width, lang, theme):
     target = args.url
     query = dict(parse_qsl(target.query), lang=lang)
@@ -174,15 +185,23 @@ def capture(browser, engine, args, width, lang, theme):
                 capture_example(page, panel, name, folder / f'screenshot{TABS.index(name)+1}.png')
             else:
                 page.screenshot(path=folder / (name + '.png'), full_page=name != 'help')
-        if name == 'tool' and width < 1024:
+        if name == 'tool':
             tension = page.locator('#tool-tension')
-            tension.click()
-            expect(tension).to_have_attribute('aria-pressed', 'true')
-            fixed = tabs.bounding_box()
-            controls = page.locator('#tool-controls').bounding_box()
-            if controls['y'] < fixed['y'] + fixed['height']:
-                result['overlaps'].append('Tabs cover tool controls after applying tension')
-            tension.click()
+            controls = page.locator('#tool-controls')
+            controls.evaluate("e => e.scrollIntoView({block:'center'})")
+            # Measure from the painted position after the test scroll, before any input.
+            page.evaluate("""() => new Promise(resolve =>
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))""")
+            before = tool_positions(page)
+            for pressed in ('true', 'false'):
+                tension.click()
+                expect(tension).to_have_attribute('aria-pressed', pressed)
+                fixed = tabs.bounding_box()
+                if controls.bounding_box()['y'] < fixed['y'] + fixed['height']:
+                    result['overlaps'].append('Tabs cover tool controls after changing tension')
+                for key, box in tool_positions(page).items():
+                    if any(abs(value - start_value) >= 1 for value, start_value in zip(box, before[key])):
+                        result['overlaps'].append(f'{key} moved after changing tension to {pressed}')
             page.evaluate('window.scrollTo(0, 0)')
         if name == 'help':
             page.keyboard.press('Escape')
