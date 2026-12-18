@@ -1160,3 +1160,22 @@ test('side and front drill views mark the same part for each option',()=>{
     }
   }
 });
+
+test('the two hatched strips span the bar and stay on their own parts in section',()=>{
+  const svg=new Node('svg');
+  D.renderForceSide(svg,2,2,'ja','Title','Description');
+  const bar=svg.parts('section-bar')[0];
+  const tip=svg.parts('bar-loss')[0].childNodes[0];
+  const wall=svg.parts('housing-loss')[0].childNodes[0];
+  const bottom=r=>num(r,'y')+num(r,'height');
+  for (const area of [tip,wall]) {
+    assert.equal(num(area,'x'),num(bar,'x'));
+    assert.equal(num(area,'width'),num(bar,'width'));
+    assert.match(area.getAttribute('fill'),/^url\(#loss-/);
+  }
+  assert.ok(num(tip,'y')>num(bar,'y'));
+  assert.equal(bottom(tip),bottom(bar));
+  assert.ok(num(wall,'y')>bottom(bar));
+  assert.ok(num(wall,'height')>=num(bar,'height'));
+  assert.ok(bottom(wall)<317);
+});

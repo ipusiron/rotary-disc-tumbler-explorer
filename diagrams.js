@@ -1021,8 +1021,15 @@
   function heading(g,x,y,label) {
     text(g,x,y,label,{'font-size':26,'font-weight':700,fill:C.muted});
   }
-  function damage(g,d) {
-    metalPath(g,d,'#ffebd5','#b64712',3).setAttribute('stroke-dasharray','6 4');
+  function lossHatch(svg) {
+    const id='loss-'+(++titleSequence);
+    const pattern=el(el(svg,'defs'),'pattern',{id,patternUnits:'userSpaceOnUse',width:13,height:13});
+    el(pattern,'rect',{width:13,height:13,fill:'#ffcd92'});
+    el(pattern,'path',{d:'M-2 15L15 -2M-2 2L2 -2M11 15L15 11',stroke:'#dc6c22','stroke-width':2.5});
+    return 'url(#'+id+')';
+  }
+  function damage(g,d,fill='#ffebd5') {
+    metalPath(g,d,fill,'#b64712',3).setAttribute('stroke-dasharray','6 4');
   }
   function torque(g,x,y) {
     const path=el(g,'g',{transform:`translate(${x} ${y})`});
@@ -1073,8 +1080,8 @@
     if(kind===2) {
       metalPath(g,'M-28 99L0 128L28 99',m.hollow);
       metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
-      damage(onPhase(g,'housing-loss','2'),'M19 109L34 94L60 111L27 135Z');
-      damage(onPhase(g,'bar-loss','1'),'M-18 89H18V101L0 119L-18 101Z');
+      damage(onPhase(g,'housing-loss','2'),'M19 109L34 94L60 111L27 135Z',m.loss);
+      damage(onPhase(g,'bar-loss','1'),'M-18 89H18V101L0 119L-18 101Z',m.loss);
     }
   }
 
@@ -1101,13 +1108,21 @@
     });
     for(const y of [151,206])metalPath(body,`M27 ${y}H256v8H27Z`,m.steel);
     metalPath(body,'M-1 190H27V203H-1Z',m.hollow);
-    metalPath(body,'M30 245H247V267H30Z',m.green,C.barEdge,2);
+    const bar={x:30,width:217};
+    el(body,'rect',{...bar,y:245,height:22,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
     if(!saw) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
-      heading(g,121,354,en?'Bar':'バー');
-      shine(g,'M113 346H86V260',C.barEdge,3);
-      oval(g,86,258,5,5,'#fff',C.barEdge,2);
+      if (kind===2) {
+        heading(g,-127,260,en?'Bar':'バー');
+        shine(g,'M-62 251H45','#fff',6);
+        shine(g,'M-62 251H45',C.barEdge,3);
+        oval(g,45,251,4,4,'#fff',C.barEdge,2);
+      } else {
+        heading(g,121,354,en?'Bar':'バー');
+        shine(g,'M113 346H86V260',C.barEdge,3);
+        oval(g,86,258,5,5,'#fff',C.barEdge,2);
+      }
     }
     if(kind===0){
       // A rotation about the horizontal axis projects as a narrow arc here.
@@ -1128,8 +1143,10 @@
       const loose=onPhase(g,'loose-label','2');
       heading(loose,-213,353,en?'Plug':'内筒');
     } else {
-      damage(onPhase(g,'housing-loss','2'),'M157 275H227V300H157Z');
-      damage(onPhase(g,'bar-loss','1'),'M157 245H227V267H157Z');
+      // Both strips span the row of discs. Keep the bar's upper half visible.
+      const strip={...bar,fill:m.loss,stroke:'#b64712','stroke-width':3,'stroke-dasharray':'6 4'};
+      el(onPhase(g,'housing-loss','2'),'rect',{...strip,y:279,height:31});
+      el(onPhase(g,'bar-loss','1'),'rect',{...strip,y:256,height:11});
     }
   }
   function attachmentSide(svg,m,kind) {
@@ -1192,6 +1209,7 @@
       reset(svg,w,664,title,desc);
       const m=finishes(svg);
       heading(svg,16,34,front?(en?'Lock · front':'錠前を正面から'):(en?'Lock · side section':'錠前を真横から（断面）'));
+      if(kind===2)m.loss=lossHatch(svg);
       if(front)faceLock(svg,m,kind);
       else sideLock(svg,m,kind,en);
       el(svg,'rect',{x:0,y:373,width:w,height:291,fill:'#f3f7f8'});
