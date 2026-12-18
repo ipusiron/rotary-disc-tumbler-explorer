@@ -85,6 +85,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 ### Learn
 
 - Read 18 cards in four groups covering the parts of a lock, tools and damage, key differs and names, and further study.
+- Card 04 shows where key A leaves the bar blocked. Card 07 uses the same close-up as the key tab to show how the bar moves when you turn key B.
 - Explore parts diagrams, a table of grooves by step, comparisons with other locks, references, and links to related tools.
 
 ### Quiz

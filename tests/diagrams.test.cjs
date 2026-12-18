@@ -1017,3 +1017,91 @@ test('the lesson shows two wires and inward return arrows in the front view', ()
   const tips = svg.parts('spring-return').map(e=>e.getAttribute('points').split(' ').map(p=>Number(p.split(',')[0])));
   assert.ok(tips[0][3] > tips[0][0] && tips[1][3] < tips[1][0]);
 });
+
+function lesson(kind,lang='ja') {
+  const svg=new Node('svg');
+  D.renderLearning(svg,kind,lang);
+  return svg;
+}
+
+test('the lesson and the front view share the poses of discs 7/8 with key B and the two positions of the bar', () => {
+  const steps=lesson('steps');
+  for (const name of ['before-insertion','aligned-cut','disc-section','key-section','tumbler-spring','backup-pin','axis-rod']) {
+    assert.equal(steps.parts(name).length,2,name);
+  }
+  [6,7].forEach((selected,i)=>{
+    const model=draw('renderFront',{selected});
+    assert.equal(num(steps.parts('disc-section')[i],'data-index'),selected);
+    for (const [part,attr] of [['disc-front','d'],['disc-turning','transform'],['key-section','width'],['key-section','x']]) {
+      assert.equal(steps.parts(part)[i].getAttribute(attr),model.parts(part)[0].getAttribute(attr));
+    }
+    assert.equal(num(steps.parts('disc-turning')[i],'data-swing'),i===0?-15:-3);
+  });
+  const cam=lesson('cam');
+  [0,C.BAR_WEDGE].forEach((angle,i)=>{
+    const front=draw('renderFront',{angle,selected:0});
+    for (const name of ['bar-front','bar-groove-front']) {
+      assert.deepEqual(polygon(cam.parts(name)[i]),polygon(front.parts(name)[0]));
+    }
+    assert.equal(num(cam.parts('bar-front')[i],'data-drop'),i ? C.BAR_TRAVEL : 0);
+  });
+});
+
+test('the side lessons keep the correct blocker, the contacts and the reverse order of the clicks', () => {
+  const side=lesson('bar'), underside=lesson('sides'), clicks=lesson('clicks');
+  for (const svg of [side,clicks]) {
+    assert.equal(svg.parts('spacer-side').length,C.COUNT-1);
+    assert.equal(svg.parts('bar-spring-side').length,2);
+    assert.equal(svg.parts('bar-side').length,1);
+    assert.equal(svg.parts('lesson-slot').length,1);
+    assert.equal(svg.parts('disc-arm').length,C.COUNT);
+    assert.deepEqual(svg.parts('lesson-number').map(e=>e.getAttribute('data-side')),[...C.LOCK.sides]);
+  }
+  assert.equal(side.parts('disc-cut').length,C.COUNT-1);
+  assert.deepEqual(side.all().filter(e=>e.getAttribute('data-blocked')==='true').map(e=>num(e,'data-disc')),[5]);
+  assert.equal(underside.parts('key-contact').length,C.COUNT);
+  assert.equal(underside.parts('key-blade')[0].getAttribute('d'),draw('renderStack').parts('key-blade')[0].getAttribute('d'));
+  assert.deepEqual(clicks.parts('lesson-number').map(e=>num(e,'data-click')),[9,8,7,6,5,4,3,2,1]);
+  assert.equal(num(clicks.parts('lesson-pick')[0],'data-index'),8);
+  assert.equal(clicks.parts('pick').length,1);
+});
+
+test('the enlarged grooves and keys compare the dimensions used in the model', () => {
+  const grooves=lesson('grooves'), keys=lesson('edges');
+  assert.deepEqual(grooves.parts('groove-section').map(e=>num(e,'data-depth')),[C.DUMMY_DEPTH,C.CUT_DEPTH,C.DUMMY_DEPTH]);
+  assert.deepEqual(keys.parts('key-lens').map(e=>e.getAttribute('data-edge')),['L','0','R']);
+  assert.equal(keys.parts('key-blade').length,6);
+  assert.equal(keys.parts('key-bow-hole').length,6);
+  const flats=keys.parts('key-lens').map(lens=>lens.parts('key-edge-flat').length);
+  assert.deepEqual(flats,[1,2,1]);
+});
+
+test('pin stacks and round discs distinguish the blocked and released sections', () => {
+  const pins=lesson('pins'), discs=lesson('detainer');
+  for(const part of ['pin-spring','driver-pin','key-pin'])assert.equal(pins.parts(part).length,10);
+  assert.equal(pins.parts('blocking-pin').length,1);
+  for(const group of pins.all().filter(e=>e.getAttribute('data-pin-state'))) {
+    const shear=num(group.parts('pin-shear')[0],'y1');
+    const off=group.all().filter(e=>e.getAttribute('data-pin') && num(e,'data-split')!==shear);
+    assert.deepEqual(off.map(e=>num(e,'data-pin')),group.getAttribute('data-pin-state')==='blocked'?[2]:[]);
+  }
+  assert.equal(discs.parts('detainer-sidebar').length,2);
+  assert.deepEqual(discs.all().filter(e=>e.getAttribute('data-gate-angle')).map(e=>num(e,'data-gate-angle')),[-54,0]);
+});
+
+test('all lesson SVG references are local and unique, and no draggable key controls leak into the diagrams', () => {
+  const used=new Set();
+  for (const lang of ['ja','en']) for (const name of D.LEARNING_FIGURES) {
+    const svg=lesson(name,lang);
+    const ids=new Set();
+    for(const el of svg.all()) {
+      const id=el.getAttribute('id');
+      if (id) {assert.ok(!used.has(id),id);used.add(id);ids.add(id);}
+      for (const attr of ['data-handle','data-key-drag','tabindex','data-key-interactive']) assert.equal(el.getAttribute(attr),null,name+' '+attr);
+    }
+    for(const el of svg.all()) for(const value of el.attrs.values()) {
+      const match=value.match(/^url\(#(.+)\)$/);
+      if(match)assert.ok(ids.has(match[1]),name+' '+value);
+    }
+  }
+});
