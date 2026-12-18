@@ -92,3 +92,11 @@ test('the spring question reviews the return of both discs on card 03, and the b
       : /left disc swings counterclockwise.*to the right.*right disc swings clockwise.*to the left/);
   }
 });
+
+test('lesson 04 moves from the bolt in the door to the separate bar in the cylinder', () => {
+  for(const lang of ['ja','en']){
+    const card=cardsOf(T.learning(lang))[3][0];
+    assert.deepEqual([...card.matchAll(/data-example="([a-z]+)"/g)].map(m=>m[1]),['door','bar']);
+    assert.match(card,lang==='ja'?/上から見る.*受け金具.*横から見る.*ロッキングバー/:/from above.*strike plate.*from the side.*locking bar/);
+  }
+});

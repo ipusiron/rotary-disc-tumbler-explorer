@@ -15,7 +15,7 @@ Why does a key stop turning when just one cut is off?
 Rotary Disc Tumbler Explorer lets you look inside a rotary disc tumbler lock.
 When the right key slides in, nine discs swing until their cuts line up over a single locking bar.
 As the key starts to turn, the bar moves into the cuts and frees the plug.
-The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut.
+The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut. In lesson 04, compare the door seen from above with the side view of the cylinder.
 
 Move the key in the drawing to find the disc that blocks the bar.
 You can also move the discs one at a time with tools, count distinct key patterns, read 18 lessons, and try a 20-question quiz.
@@ -117,6 +117,8 @@ Press “Turn back” and try “Key off at one disc.” The key stops at about 
 These angles apply to this model. The dial shows the rotation as seen from the keyhole.
 
 Drag the model to inspect the contact point from another side. “Reset view” leaves the key at its current angle.
+
+Disc 1 is closest to the keyhole. When the discs overlap, the numbers run from nearest to farthest in your view. If you see “Entry (far)”, disc 4 is closest to you.
 Switching keys returns the angle to 0°.
 
 ### Change one cut on a key
@@ -274,7 +276,7 @@ With “Some traps,” a half cut feels like B. It has the same width but only h
 ### Can I compare the security of real locks by counting key patterns?
 
 The count alone cannot tell you how secure a lock is. The model assumes that every depth is available at every position.
-One widely used lock in Japan has a published figure of about 150 million key differs. Its counting method is different, and the details have not been published. Key counts alone cannot tell you which lock resists attack better.
+One widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.
 
 ## 🧪 Tests
 

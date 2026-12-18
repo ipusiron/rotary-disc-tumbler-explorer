@@ -358,7 +358,12 @@
       if (disc.aligned) el(group, 'rect', { x: x - w, y: n(cutTop), width: A.stripW, height: n(armBottom - cutTop), fill: C.chamber, 'data-part': 'disc-cut' });
       if (disc.aligned) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
       // The mark of a disc that holds up the bar, beside the lower end of its arm, above the bar.
-      if (blocked) crossBadge(group, x + w + 9, cutTop - 3, 9, 'blocking-mark');
+      if (blocked && state.lesson) {
+        // The card reduces the entire section. Keep the cross on the
+        // blocked arm, clear of its neighbours and the bar beneath.
+        const mark = el(group,'g',{transform:'translate('+x+' '+(cutTop-13)+') scale(1.8)'});
+        crossBadge(mark,0,0,9,'blocking-mark');
+      } else if (blocked) crossBadge(group, x + w + 9, cutTop - 3, 9, 'blocking-mark');
     });
     // The line of the cuts, through the middle of the gaps.
     if (m.bar) add(line(svg, spanX, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), spanX + spanW, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), { stroke: C.bar, 'stroke-width': 2, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'data-part': 'bar-line' }));
@@ -1432,7 +1437,7 @@
     const stop=kind==='bar'?c.stopAngle(c.sample(key,1)):null;
     const source=document.createElementNS(NS,'svg');
     renderStack(source,{key,insertion:clicks?0:1,angle:stop?stop.angle:0,
-      markSelected:false,showBlockers:!!stop,hideTurnNote:true,lang:en?'en':'ja'});
+      markSelected:false,showBlockers:!!stop,lesson:true,hideTurnNote:true,lang:en?'en':'ja'});
 
     // Show the whole bow from below. In the section, shorten the handle
     // outside the lock to leave room for all nine columns and the two coils.
@@ -1603,14 +1608,63 @@
     }
   }
 
-  const LEARNING_FIGURES = Object.freeze(['pins','parts','spring','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
+  // Plan section through a closed door. The deadbolt crosses the gap
+  // into the strike. The cylinder sits across the door thickness.
+  function lessonDoor(g,m,label) {
+    const detail = (name,d,fill,edge=ink,weight=1.4) => {
+      const path=metalPath(g,d,fill,edge,weight);
+      path.setAttribute('data-part','door-'+name);
+    };
+    const wood = '#edc694', edge = '#83572f';
+    detail('leaf','M8 42 H202 V126 H8 Z',wood,edge);
+    detail('frame','M230 36 H332 V133 H230 V110 H285 V59 H230 Z','#e2b77f',edge);
+    for(const [x,y,w] of [[12,49,182],[14,57,34],[10,73,40],[14,96,33],[13,119,60],
+        [237,43,90],[245,52,80],[289,70,37],[290,94,38],[238,119,86],[239,127,88]]){
+      shine(g,'M'+x+' '+y+' q'+(w*.3)+' -3 '+(w*.55)+' 0 t'+(w*.45)+' 0','#bb8751',1);
+    }
+    // The pocket in the jamb is open toward the door. The case contains
+    // the drive, so the cylinder does not look like an end of the bolt.
+    detail('pocket','M227 59 H285 V110 H227 Z',m.hollow);
+    detail('strike','M222 42 H230 V56 H288 V113 H230 V128 H222 V104 H277 V65 H222 Z',m.face);
+    detail('case','M55 54 H202 V116 H55 Q51 116 51 112 V58 Q51 54 55 54 Z',m.face);
+    detail('lining','M58 60 H201 V110 H58 Z','#52646c');
+    detail('guide','M142 64 H202 V105 H142 Z',m.black);
+    detail('plate','M201 43 H210 V69 H200 V100 H210 V125 H201 Z',m.steel);
+    detail('bolt','M155 72 H264 L269 76 V93 L264 97 H155 Z',m.brass,'#6f451b',1.8);
+    shine(g,'M160 75 H262 L266 78','#fff1bc',1.4);
+    shine(g,'M157 94 H261 L266 91','#97602f',1.5);
+    detail('tail','M93 77 H153 V92 H93 Z',m.steel);
+    detail('cylinder','M83 74 Q83 68 89 68 H124 Q130 68 130 74 V144 H83 Z',m.steel);
+    detail('plug','M94 76 H119 V142 H94 Z',m.brass);
+    detail('keyway','M103 92 H110 V146 H103 Z',m.black);
+    detail('collar','M73 127 H140 V135 L134 145 H79 L73 135 Z',m.face);
+    detail('face','M81 138 H132 V147 H81 Z',m.steel);
+    detail('opening','M98 143 H115 V148 H98 Z',m.black);
+    for(const [x,y] of [[65,67],[65,103],[187,62],[187,108]]){
+      oval(g,x,y,3,3,m.face,ink,.9);
+      shine(g,'M'+(x-1.5)+' '+(y+1.5)+'l3 -3',ink,1);
+    }
+    const leader = (x,from,to) => {
+      line(g,x,from,x,to,{stroke:'#fff','stroke-width':4});
+      line(g,x,from,x,to,{stroke:ink,'stroke-width':1.6});
+      oval(g,x,to,3.4,3.4,ink,'#fff',1.2);
+    };
+    leader(33,28,61); label(33,21,'扉','Door');
+    leader(181,28,84); label(181,21,'かんぬき','Deadbolt','#774414');
+    leader(301,28,54); label(301,21,'枠','Frame');
+    leader(86,161,132); label(86,180,'シリンダー','Cylinder');
+    leader(256,161,110); label(256,180,'受け金具','Strike plate');
+  }
+
+  const LEARNING_FIGURES = Object.freeze(['pins','parts','spring','door','bar','steps','sides','cam','grooves','clicks','edges','detainer']);
   function renderLearning(svg, kind, lang) {
     const en = lang === 'en';
     reset(svg, 340, 190, svg.getAttribute('aria-label') || kind);
     const m = finishes(svg,true);
     const g = el(svg,'g',{'data-part':'lesson-' + kind});
     const label = (x,y,ja,english,fill=C.text) => text(g,x,y,en ? english : ja,{'text-anchor':'middle','font-size':17,'font-weight':700,fill});
-    if (kind === 'pins') lessonPins(g,m,label);
+    if (kind === 'door') lessonDoor(g,m,label);
+    else if (kind === 'pins') lessonPins(g,m,label);
     else if (kind === 'parts') lessonParts(g,m,label);
     else if (kind === 'spring' || kind === 'steps') lessonPair(g,m,label,kind === 'spring');
     else if (kind === 'bar' || kind === 'sides' || kind === 'clicks') lessonStack(g,m,label,kind,en);

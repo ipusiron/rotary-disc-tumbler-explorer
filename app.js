@@ -493,22 +493,22 @@
         <div class="group-editor">
           <fieldset>
             <legend id="group-label"></legend>
-            <div class="group-pairs">${pairs}</div>
+            <div class="group-pairs" id="group-pairs">${pairs}</div>
             <p class="small" id="group-chain"></p>
           </fieldset>
+          <div class="group-results" role="status" aria-atomic="true">
+            <div class="group-totals" id="group-totals">
+              <div>${U('通常の鍵違い数','Original count')}<b id="group-original"></b></div>
+              <div>${U('板が区別できる数','Distinct patterns')}<strong id="group-total"></strong></div>
+            </div>
+            <p id="group-change"></p>
+            <p id="group-rule"></p>
+            <p id="group-product"></p>
+          </div>
           <div class="group-demo">
             <div class="group-pieces">${shapes}</div>
             <p id="group-names"></p>
           </div>
-        </div>
-        <div class="group-results" role="status" aria-atomic="true">
-          <p id="group-rule"></p>
-          <p id="group-product"></p>
-          <div class="group-totals">
-            <div>${U('通常の鍵違い数','Original count')}<b id="group-original"></b></div>
-            <div>${U('まとめた後の鍵違い数','After grouping')}<strong id="group-total"></strong></div>
-          </div>
-          <p id="group-change"></p>
         </div>
         <p class="small" id="group-saved" hidden>${U('上の設定で範囲外になった板や段差は、計算から外しています。範囲を戻すと設定も戻ります。','Groups outside the selected range are ignored. They return when you restore those discs or depths.')}</p>
         <p class="small">${U('上で数えた鍵の形は減りません。ここで減るのは、板が区別できる組み合わせです。この計算は模型の例です。','The number of physical key shapes stays the same. This example counts the patterns the model can distinguish.')}</p>
@@ -559,7 +559,7 @@
         <p class="aha"><b class="aha-label">${U('なるほど','Aha')}</b><span id="count-single"></span><span id="count-aha"></span></p>
       </div>
       <p class="guide">${U('左右を選べると、枚数を増やさずに鍵の種類を増やせます。その分、組み立てるときに段差と左右の両方を確かめる必要があります。','Choosing a side for each disc gives more key shapes without adding discs. It also means checking both the depth and the side of every disc during assembly.')}</p>
-      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。模型とは別の数え方で、計算方法は公表されていません。鍵違いが多いほど壊しにくいとは限りません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. Its counting method differs and the details have not been published. More key patterns do not necessarily mean better resistance to forced entry.')}</p>
+      <p class="small">${U('ここではどの位置でも自由に段差を選べると仮定しています。国内で広く使われている製品の公称値は約1億5千万通りです。この模型とは別の数え方です。参照した資料では、計算の条件までは公表されていません。鍵違いが多いほど壊しにくいとは限りません。','This model allows every depth at every position. A widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. More key patterns do not necessarily mean better resistance to forced entry.')}</p>
       ${countExtension()}
     </div>`;
   }
@@ -613,6 +613,23 @@
     $('group-saved').hidden=!joins.some((r,i)=>r.some((v,j)=>v && (i>=discs || j+1>=steps)));
   }
 
+  // After a deliberate action on a small screen, reveal just the missing
+  // portion. Keep the control on screen, even on a short landscape display.
+  const compact = matchMedia('(max-width: 759px)');
+  function showResult(control, result, start=control) {
+    if (!compact.matches) return;
+    const top = document.querySelector('.tabs').getBoundingClientRect().bottom + 6;
+    const bottom = window.innerHeight - 8;
+    const first = start.getBoundingClientRect().top;
+    const last = result.getBoundingClientRect().bottom;
+    const current = control.getBoundingClientRect();
+    const keep = last-first <= bottom-top ? first : current.top;
+    const delta = last>bottom ? Math.min(last-bottom,keep-top)
+      : first<top && keep===first ? Math.max(first-top,last-bottom) : 0;
+    if (delta>0) window.scrollBy(0,Math.ceil(delta));
+    else if (delta<0 && last<=bottom) window.scrollBy(0,Math.floor(delta));
+  }
+
   function bindGroups() {
     const count=state.count;
     on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
@@ -624,7 +641,15 @@
     for(let i=1;i<=C.MAX_DEPTH;i++){
       on('join-'+i,'change',e=>{
         if(i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
+        // The introductory example can disappear or return above the editor.
+        // Keep the same pair under the user's finger for a second tap.
+        const pair = $('join-label-'+i);
+        const top = compact.matches ? pair.getBoundingClientRect().top : null;
         renderGroups();
+        if (top !== null) {
+          const shift = pair.getBoundingClientRect().top - top;
+          if (Math.abs(shift) >= 1) window.scrollBy(0,shift);
+        }
       });
     }
     on('group-reset','click',()=>{
@@ -733,6 +758,8 @@
         renderQuiz();
         const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':record.wrong.length>1?'.quiz-again':'.quiz-wrong');
         setText('quiz-feedback-'+q,hint.textContent);
+        const choice=$('quiz-opt-'+q+'-'+j);
+        showResult(choice,record.right?$('quiz-next'):$('quiz-review-'+q),$('quiz-q-'+q));
       });
       on('quiz-review-'+q,'click',event=>{
         event.preventDefault();
@@ -844,7 +871,7 @@
         </div>
         <div class="card disc-card">
           <h2 class="disc-head"><span class="disc-step" aria-hidden="true">2</span>${U('ディスクの<wbr>部分の<wbr>名前','The parts of a disc')}</h2>
-          <p class="guide">${U('名前を押すと、下の図と上の立体の両方で、その部分に色が付きます。もう一度押すと元に戻ります。','Press a name to color that part in the drawing below and in the solid above. Press it again to clear it.')}</p>
+          <p class="guide">${U('名前を押すと、下の図と①の立体の両方で、その部分に色が付きます。もう一度押すと元に戻ります。','Press a name to color that part in the drawing below and in the 3D model in step 1. Press it again to clear it.')}</p>
           <div class="figure figure-parts">${svg('disc-parts')}</div>
           <div class="part-list">${PART_NAMES.map(([id,ja,en,noteJa,noteEn],i)=>`<button type="button" id="part-${id}" class="part-button" aria-pressed="false"><span class="part-name">${NUMBERS[i]} ${U(ja,en)}</span><span class="part-note">${U(noteJa,noteEn)}</span></button>`).join('')}</div>
           <p class="small">${U('図は左のディスクです。右のディスクは左右が逆で、口が左、鍵が押す面が右にあります。','The drawing shows a left disc. A right disc is its mirror image: its mouth opens to the left and the face the key pushes is on the right.')}</p>
@@ -877,7 +904,7 @@
           </div>
           <p id="stack-status" class="status stack-status" role="status" aria-atomic="true"></p>
           <p class="small" id="stack-detail">${U('灰青の仕切板には鍵や棒が通る穴があり、下端のくぼみをバーが通ります。この立体では板の間隔を広げ、反対側の軸が通る空間を見せるために板の肩を一部切り取って描いています。','The gray-blue spacers have openings for the key and rods and a notch for the bar. This cutaway spreads the four discs apart and cuts away part of each shoulder to show the space around the opposite pivot rod.')}</p>
-          <p class="small" id="stack-hint">${U('入口から奥へ<span class="nowrap">1〜4番</span>です。角度計は鍵を正面から見た図です。立体はドラッグか矢印キーで視点を変えられます。','Disc 1 is at the entrance and disc 4 is at the back. The dial shows the key from the front. Drag the model or use the arrow keys to change the view.')}</p>
+          <p class="small" id="stack-hint">${U('入口から奥へ<span class="nowrap">1〜4番</span>です。ドラッグか矢印キーで回せます。板が重なると、番号は手前から奥の順に並びます。角度計は鍵を正面から見た図です。','Disc 1 is at the entrance and disc 4 is at the back. Drag or use the arrow keys to rotate. When the discs overlap, the numbers run from nearest to farthest. The dial shows the key from the front.')}</p>
           <div class="legend"><span class="left">${U('青：左のディスク','Blue: left disc')}</span><span class="right">${U('橙：右のディスク','Orange: right disc')}</span><span class="bar">${U('青緑：ロッキングバー','Teal: locking bar')}</span><span class="key">${U('金：鍵','Gold: key')}</span><span class="spacer">${U('灰青：仕切板','Gray-blue: spacers')}</span><span class="rod">${U('濃い灰：回転軸の棒とバックアップピン','Dark gray: pivot rods and backup pin')}</span><span class="cut-mark">${U('赤紫の縁取り：切り欠き','Magenta outline: cut')}</span></div>
         </div>
       </section>
@@ -1302,9 +1329,13 @@
       finishStackTurn(true);
       state.disc.stackKey = key;
       renderDiscTab();
+      showResult($('stack-key-switch'),$('stack-status'));
     });
     on('stack-reset', 'click', () => tweenTo('stackQ', DV.STACK_START));
-    on('stack-turn', 'click', turnStack);
+    on('stack-turn', 'click', () => {
+      turnStack();
+      showResult($('stack-turn'),$('stack-status'),$('stack-key-switch'));
+    });
     bindOrbit('disc-solid', 'q', DV.PRESETS.oblique);
     bindOrbit('disc-stack', 'stackQ', DV.STACK_START);
   }

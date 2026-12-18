@@ -409,3 +409,34 @@ test('cutaway leaves the opposite pivot rod clear through the full swing without
     assert.equal(inside,false);
   }
 });
+
+test('four separate numbers and the entry stay readable as the stack turns', () => {
+  const modes = new Set();
+  for (const axis of [[0,1,0],[1,0,0],[0,0,1]]) for (let i=0; i<36; i++) {
+    const q = V.turn(V.STACK_START,axis,i*10);
+    const svg = draw('renderStack',{q,lang:i%2?'en':'ja',key:'wrong',angle:7});
+    const mode = svg.parts('stack-index')[0].getAttribute('data-order');
+    modes.add(mode);
+    assert.equal(svg.parts('stack-entry').length,1);
+    const numbers = svg.parts('stack-number');
+    assert.deepEqual(numbers.map(n=>num(n,'data-disc')),[1,2,3,4]);
+    const centers = numbers.map(n=>n.childNodes[0]);
+    for (const a of centers) {
+      assert.ok(num(a,'cx')>=20 && num(a,'cx')<=460);
+      assert.ok(num(a,'cy')>=-28 && num(a,'cy')<=320);
+      for (const b of centers) if (a!==b) {
+        assert.ok(Math.hypot(num(a,'cx')-num(b,'cx'),num(a,'cy')-num(b,'cy'))>40);
+      }
+    }
+    assert.equal(svg.parts('stack-guide').length,mode==='depth'?0:4);
+  }
+  assert.deepEqual([...modes].sort(),['depth','horizontal','vertical']);
+});
+
+test('the rear discs do not get pointers through the front disc after a quarter turn', () => {
+  const q = V.turn(V.STACK_START,[0,1,0],90);
+  const svg = draw('renderStack',{q,key:'fit',lang:'en',angle:90});
+  assert.equal(svg.parts('stack-guide').length,0);
+  assert.equal(svg.parts('stack-entry')[0].textContent,'Entry (far)');
+  assert.equal(svg.parts('stack-near')[0].textContent,'Near');
+});

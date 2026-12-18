@@ -198,6 +198,14 @@ html{scrollbar-gutter:stable}
 @media(max-width:359px){.stack-reading{gap:.1rem;font-size:.8125rem}.stack-reading svg{width:26px}.stack-actions button{font-size:.8125rem}}
 .stack-status{display:block;min-height:calc(4*1.5em + 1rem);padding:.5rem .7rem;font-size:.875rem;line-height:1.5}
 @media(min-width:600px){.disc-card{padding:1rem 1.3rem;gap:.75rem}.part-list{grid-template-columns:repeat(2,minmax(0,1fr))}.stack-status{min-height:calc(2*1.5em + 1rem)}#panel-disc{width:100%;max-width:760px;justify-self:center}}
+/* Keep the model and the part being named in sight together on wide screens. */
+@media(min-width:1080px){
+  #panel-disc{max-width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #panel-disc>.disc-card:nth-child(-n+2){grid-row:span 5;grid-template-rows:subgrid;align-items:start}
+  #panel-disc>.disc-card:first-child .preset-row{grid-row:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-self:center}
+  #panel-disc>.disc-card:first-child .preset-row button{min-height:56px}
+  #panel-disc>.disc-card:nth-child(n+3){grid-column:1/-1;width:100%;max-width:760px;justify-self:center}
+}
 @media(forced-colors:active){
 button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio][aria-checked=true]{forced-color-adjust:none;background:Highlight;border-color:Highlight;color:HighlightText}
 .actions button[aria-disabled=true]{opacity:1;border-style:dashed;color:GrayText}
@@ -327,6 +335,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .group-pairs{justify-content:start;margin:.55rem 0}
 .group-pairs label{display:flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;cursor:pointer;border-radius:.5rem;border:1px solid var(--border);padding:.4rem .6rem}
 .group-pairs label:has(input:checked){background:var(--soft);color:var(--accent);border-color:var(--accent);font-weight:700}
+.group-pairs label,.stack-switch,.stack-actions button,.quiz-option{scroll-margin-block:4rem 1rem}
 .group-pairs input{width:1.1rem;height:1.1rem;accent-color:var(--accent);margin:0}
 .group-pairs label:focus-within{outline:3px solid var(--focus);outline-offset:1px}
 .group-demo{gap:.5rem;text-align:center}
@@ -346,10 +355,19 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #group-product{font-weight:700}
 @media(min-width:850px){.group-editor{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.25rem;padding:1rem}}
 @media(max-width:759px){.group-discs{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:760px){
+  .group-results{grid-column:1/-1;order:1}
+  #group-rule{order:-2}
+  #group-product{order:-1}
+}
 @media(max-width:499px){
   .group-lab,.group-discs button,.group-editor .small{font-size:.85rem}
   .group-discs{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .group-totals{grid-template-columns:1fr}
+  .group-totals{gap:.3rem}
+  .group-totals>div{min-width:0;font-size:.8rem;line-height:1.3}
+  #group-total,#group-original{font-size:clamp(.94rem,4.8vw,1.2rem);overflow-wrap:anywhere}
+  .group-results{gap:.35rem}
+  .group-editor,.group-lab{gap:.5rem}
   .group-pairs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .group-editor,.group-results{padding:.6rem}
   .group-heading h3,#group-product{font-size:.875rem}
@@ -363,6 +381,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 @media(min-width:700px){.cards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1050px){.cards-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .theory-card{box-shadow:none;align-content:start;align-self:start;gap:.7rem}
+.theory-card h4{margin:0;font-size:.94rem;line-height:1.45;color:var(--accent)}
 .theory-card h3{word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .kicker{font-size:.875rem;letter-spacing:.08em;color:var(--muted)}
 .theory-card svg{width:100%;height:auto;max-width:420px;justify-self:center;background:#fff;border:1px solid var(--border);border-radius:8px}

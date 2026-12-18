@@ -392,6 +392,75 @@
     });
     return solid;
   }
+  // Point at the edge facing the labels. Clip to a strip along the
+  // projected disc so that even an open C gets a tip close to its own
+  // number. In an edge-on view the entire rim fits inside this strip.
+  function rimPoint(rim,center,nx,ny,limit) {
+    const along = p => (p[0]-center[0])*ny-(p[1]-center[1])*nx;
+    const toward = p => p[0]*nx+p[1]*ny;
+    let best = null;
+    const consider = p => { if (!best || toward(p)>toward(best)) best = p; };
+    let a = rim[rim.length-1], u = along(a);
+    for (const b of rim) {
+      const v = along(b);
+      if (Math.abs(v)<=limit) consider(b);
+      for (const edge of [-limit,limit]) {
+        if ((v-edge)*(u-edge) >= 0) continue;
+        const t = (edge-u)/(v-u);
+        consider([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]);
+      }
+      a = b;
+      u = v;
+    }
+    return best || rim[0];
+  }
+
+  // Keep the index outside the swept silhouette. Looking down the
+  // shaft, the nearer discs obscure the others. Show depth order instead.
+  function stackIndex(svg,cam,discs,rims,scale,axis,blocked,en) {
+    const [x,y,z] = axis, row = -23;
+    const end = Math.hypot(x,y) < .72;
+    const middle = end ? (z>0 ? 270 : 210) : 240;
+    const vertical = !end && Math.abs(y)>Math.abs(x);
+    const direction = end ? (z>0 ? -1 : 1) : Math.sign(vertical ? -y : x);
+    const pitch = end ? 48 : Math.max(48,6*scale*Math.abs(vertical?y:x));
+    const mode = end ? 'depth' : vertical ? 'vertical' : 'horizontal';
+    const rail = el(svg,'g',{'data-part':'stack-index','data-order':mode,'pointer-events':'none'});
+    const title = (part,words,cx,cy,anchor='middle') => {
+      const t = el(rail,'text',{x:r3(cx),y:r3(cy+7),'data-part':part,
+        'font-size':21,'font-weight':700,fill:COLOR.text,'text-anchor':anchor});
+      t.textContent=words;
+    };
+    const entry = en?'Entry':'入口';
+    if (end) {
+      title(z>0?'stack-entry':'stack-near',z>0?(en?'Entry (near)':'入口・手前'):(en?'Near':'手前'),middle-104,row,'end');
+      title(z>0?'stack-far':'stack-entry',z>0?(en?'Far':'奥'):(en?'Entry (far)':'入口・奥'),middle+104,row,'start');
+    }
+    discs.forEach((d,i)=>{
+      const offset = (2.5-d.index)*pitch*direction;
+      const cx = vertical ? 37 : middle+offset;
+      const cy = vertical ? 170+offset : row;
+      const hit = blocked && !d.aligned;
+      const ink = hit?COLOR.blocked:d.side==='L'?COLOR.leftEdge:COLOR.rightEdge;
+      if (!end) {
+        const center = cam.point([0,0,d.z]);
+        const len = Math.hypot(x,y);
+        const nx = (vertical ? -Math.abs(y) : -y*Math.sign(x))/len;
+        const ny = (vertical ? -x*Math.sign(y) : -Math.abs(x))/len;
+        const [tx,ty] = rimPoint(rims[i],center,nx,ny,2*scale*len);
+        const attrs = {x1:r3(cx),y1:r3(cy),x2:r3(tx),y2:r3(ty),'stroke-linecap':'round'};
+        el(rail,'line',{...attrs,stroke:COLOR.bg,'stroke-width':4});
+        el(rail,'line',{...attrs,stroke:ink,'stroke-width':1.8,'data-part':'stack-guide'});
+        el(rail,'circle',{cx:r3(tx),cy:r3(ty),r:3.6,fill:ink,stroke:COLOR.bg,'stroke-width':1.3});
+        if(d.index===1){
+          if(vertical) title('stack-entry',entry,cx,cy+direction*43);
+          else title('stack-entry',entry,cx+direction*30,cy,direction<0?'end':'start');
+        }
+      }
+      badge(rail,cx,cy,20,String(d.index),{'data-part':'stack-number','data-disc':d.index},ink,hit);
+    });
+  }
+
   function renderStack(svg, state) {
     const c = core(), en = state.lang === 'en', name = state.key === 'wrong' ? 'wrong' : 'fit';
     const q = validQuaternion(state.q) ? unit(state.q) : STACK_START.slice();
@@ -404,18 +473,20 @@
       name === 'wrong' ? (en ? 'The cut on disc 3 is out of line with the locking bar.' : '3番のディスクの切り欠きがバーからずれています。') :
       drop === 1 ? (en ? 'The bar is inside all four cuts.' : 'バーが4枚の切り欠きに入っています。') :
         (en ? 'All four cuts line up with the locking bar.' : '4枚の切り欠きがロッキングバーとそろっています。'));
+    // The index has its own margin. Leave the original camera and the
+    // center of rotation unchanged, including in the head-on view.
+    svg.setAttribute('viewBox','0 -48 480 388');
     svg.setAttribute('data-key', name);
     svg.setAttribute('data-view', same(q, STACK_START) ? 'start' : 'custom');
     svg.setAttribute('data-angle', angle);
     // Turn clockwise about the key's own axis before applying the user's view.
-    // Numbers stay over their discs in the original frame of reference.
-    // Keep both ends inside the drawing even when the key points up the
-    // screen. Bound the swept radius so turning never changes the zoom.
-    const zY = Math.abs(rotate([0, 0, 1], q)[1]), radialY = Math.sqrt(Math.max(0, 1 - zY * zY));
-    const extent = Math.max(STACK.bow * zY + Math.hypot(5, KEY.thick) * radialY,
-      STACK.bar[1] * zY + (c.DISC_BOTTOM + c.BAR_GAP + c.BAR_SIZE) * radialY);
-    const scale = Math.min(10.2, 166 / extent);
-    const labels = camera(q, 238, 170, scale);
+    // Leave a row above the mechanism for numbers and an unobstructed
+    // margin below the teeth, including the mark for the mismatched disc.
+    const axis = rotate([0,0,1],q);
+    const zY = Math.abs(axis[1]), radialY = Math.sqrt(Math.max(0,1-zY*zY));
+    const extent = Math.max(STACK.bow*zY + Math.hypot(5,KEY.thick)*radialY,
+      STACK.bar[1]*zY + (c.DISC_BOTTOM+c.BAR_GAP+c.BAR_SIZE)*radialY);
+    const scale = Math.min(10.2,166/extent);
     const cam = camera(multiply(q, axisAngle([0, 0, 1], -angle * DEG)), 238, 170, scale);
     // The pieces along the key, cut where anything begins or ends, so that
     // the pieces never overlap along the key: then the slab nearer the viewer
@@ -459,6 +530,7 @@
       drawPlate(g, prism(barSection, STACK.bar[0], STACK.bar[1], RGB.bar, 'bar'), cam, { edge: COLOR.barEdge, capStroke: 1, opacity: BAR_OPACITY });
     };
     if (!fromBelow) drawBar();
+    const rims = [];
     for (const slab of order) {
       const discIndex = STACK.z.findIndex(z => Math.abs(z - slab.mid) < t);
       const spacerIndex = STACK.spacers.findIndex(z => Math.abs(z - slab.mid) < ts);
@@ -491,6 +563,7 @@
         const d = discs[discIndex];
         const g = el(scene, 'g', { 'data-part': 'stack-disc', 'data-disc': d.index, 'data-side': d.side, 'data-angle': r3(d.angle), 'data-pose': r3(d.pose), 'data-aligned': String(d.aligned) });
         const pose = stackCutaway(d.side, d.step, d.depth);
+        rims[discIndex] = pose.points.map(([x,y])=>cam.point([x,y,d.z]));
         drawPlate(g, plate(pose, slab.z0, slab.z1, RGB[d.side], 'face'), cam, { edge: d.side === 'L' ? COLOR.leftEdge : COLOR.rightEdge, capStroke: 1.1, sheen: gloss, outline: CUT_OUTLINE }, () => through(g));
       } else if (spacerIndex >= 0) {
         const g = el(scene, 'g', { 'data-part': 'stack-spacer', 'data-spacer': spacerIndex + 1 });
@@ -498,22 +571,7 @@
       } else through();
     }
     if (fromBelow) drawBar();
-    // The numbers of the discs above them, where they do not crowd; the
-    // disc that holds up the bar is marked below the bar.
-    const placed = [];
-    discs.forEach(d => {
-      const p = labels.point([0, 12.2, d.z]);
-      if (placed.some(o => Math.hypot(o[0] - p[0], o[1] - p[1]) < 38) || p[1] > 320 || p[1] < 20 || p[0] < 20 || p[0] > 460) return;
-      placed.push(p);
-      const hit = blocked && !d.aligned;
-      if (d.index === 1 && same(q, STACK_START)) {
-        const label = el(svg,'text',{x:r3(p[0]+27),y:r3(p[1]+7),'data-part':'stack-entry',
-          'font-size':21,'font-weight':700,fill:COLOR.text,stroke:COLOR.bg,'stroke-width':4,
-          'paint-order':'stroke','pointer-events':'none'});
-        label.textContent = en ? 'Entry' : '入口';
-      }
-      badge(svg, p[0], p[1], 20, String(d.index), { 'data-part': 'stack-number', 'data-disc': d.index }, hit ? COLOR.blocked : d.side === 'L' ? COLOR.left : COLOR.right, hit);
-    });
+    stackIndex(svg,cam,discs,rims,scale,axis,blocked,en);
     discs.filter(d => !d.aligned).forEach(d => {
       if (blocked) {
         const contact = cam.point([0, -c.DISC_BOTTOM, d.z + (toward ? t : -t)]);

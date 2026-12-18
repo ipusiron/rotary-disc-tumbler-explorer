@@ -896,7 +896,7 @@ test('a supplied model draws the tools and leaves ordinary key views alone', () 
 });
 
 test('each learning figure has its own drawing in both languages', () => {
-  assert.equal(D.LEARNING_FIGURES.length,11);
+  assert.equal(D.LEARNING_FIGURES.length,12);
   for (const kind of D.LEARNING_FIGURES) for (const lang of ['ja','en']) {
     const svg=new Node('svg');
     D.renderLearning(svg,kind,lang);
@@ -1120,5 +1120,19 @@ test('turn notes, accessible descriptions and close-ups follow the bar switch', 
       assert.match(desc,/外した|ありません|removed|absent/);
       assert.doesNotMatch(desc,/lies along|lies at the bottom|横たわり/);
     }
+  }
+});
+
+test('the door has a separate cylinder and a bolt extending across the gap into the strike', () => {
+  for(const lang of ['ja','en']){
+    const svg=lesson('door',lang);
+    for(const name of ['leaf','frame','cylinder','bolt','strike','pocket']) assert.equal(svg.parts('door-'+name).length,1);
+    const box=name=>{
+      const nums=svg.parts('door-'+name)[0].getAttribute('d').match(/[0-9]+/g).map(Number);
+      return [Math.min(nums[0],nums[2]),Math.max(nums[0],nums[2])];
+    };
+    const leaf=box('leaf'), frame=box('frame'), bolt=box('bolt');
+    assert.ok(leaf[1]<frame[0] && bolt[0]<leaf[1] && bolt[1]>frame[0] && bolt[1]<frame[1]);
+    assert.equal(svg.parts('bar-side').length,0);
   }
 });

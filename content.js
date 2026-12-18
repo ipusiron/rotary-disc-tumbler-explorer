@@ -158,7 +158,7 @@
         '鍵を抜いたときの動き。青い左のディスクの背は右へ、橙の右のディスクの背は左へ戻る。',
         null, '点線は鍵を差したときの位置です。赤紫の針金がタンブラーバネです。バーを押すコイルバネとは別の部品です。'],
       ['1本のバーが|内筒を止める', 'bar',
-        ['扉を枠に留めるのは閂（かんぬき）です。図の青緑のロッキングバーは、シリンダーの中で内筒の回転を止める別の部品です。',
+        ['青緑のロッキングバーはシリンダーの中にあります。内筒の回転を止める部品です。',
           'バーは内筒と外筒の境目に沿って、手前から奥まで延びています。下の部分が外筒の溝に入っている間は、内筒が回りません。',
           'バーは9枚のディスクにまたがっています。8枚の切り欠きがそろっても、残り1枚の縁に当たると、バーは外筒の溝から抜け出せません。'],
         '鍵Aを差すと、9枚の下を通るバーが5番のディスクに当たる', null,
@@ -223,7 +223,7 @@
         '', ['段差を5種類にした模型の理論値', ['選べる側', '9枚分の鍵違い数'], [
           ['片側だけ', '5⁹＝1,953,125通り'],
           ['左右', '9⁹＝387,420,489通り']
-        ]], '国内で広く使われている製品の公称値（公表された数）は約1億5千万通りです。この模型とは別の数え方で、計算方法は公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
+        ]], '国内で広く使われている製品の公称値（公表された数）は約1億5千万通りです。この模型とは別の数え方です。参照した資料では、計算の条件までは公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
       ['「ディスク」は|どんな部品？', '',
         ['この教材では、C字のディスクが軸を中心に振れる錠前をロータリーディスクタンブラー錠と呼びます。「ロータリー」は回転を表します。'],
         '', ['英語のdisc tumblerが指す部品の例', ['部品', '動き'], [
@@ -265,7 +265,7 @@
         'When you remove the key, the back of the blue left disc moves right and the back of the orange right disc moves left.',
         null, 'The dashed outline shows the position with the key in. The magenta wire is the tumbler spring. Separate coil springs push the locking bar.'],
       ['How one bar blocks the plug', 'bar',
-        ['A bolt holds the door shut against its frame. The teal locking bar in the diagram is a separate part inside the cylinder. It stops the plug from turning.',
+        ['The teal locking bar is a separate part inside the cylinder. It stops the plug from turning.',
           'It lies along the shear line, from the front of the plug to the back. As long as its lower edge sits in the groove in the housing, the plug cannot turn.',
           'One bar spans all nine discs. Even if eight cuts line up, the edge of the ninth disc can keep the bar from leaving the groove.'],
         'With key A in the plug, the bar under all nine discs meets disc 5.', null,
@@ -331,7 +331,7 @@
         '', ['Five steps in this model', ['Edges available', 'Patterns for nine discs'], [
           ['One edge', '5⁹ = 1,953,125'],
           ['Either edge', '9⁹ = 387,420,489']
-        ]], 'A widely used lock in Japan has a published figure of about 150 million. It uses a different counting method. The details of that method are unpublished. Key counts alone cannot tell you which lock resists attack better.'],
+        ]], 'A widely used lock in Japan has a published figure of about 150 million. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.'],
       ['What does “disc” mean?', '',
         ['Here, a rotary disc tumbler lock has C-shaped discs that swing around pivots. “Rotary” refers to that turning motion.'],
         '', ['Two uses of “disc tumbler” in English', ['Part', 'Motion'], [
@@ -400,6 +400,16 @@
       ).join('') + '</tbody>' + end;
   }
 
+  function doorContext(en) {
+    const alt = en ? 'The cylinder extends through the face of the door. The deadbolt projects from the edge into the strike plate in the frame.'
+      : '扉の表面にシリンダーがあります。扉の端から出たかんぬきの先が、枠にある受け金具の穴に入っています。';
+    return '<h4>' + (en ? 'Locked door from above' : '施錠した扉を上から見る') + '</h4>' +
+      '<svg class="theory-svg" data-example="door" role="img" aria-label="' + escape(alt) + '"></svg>' +
+      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. Now look inside the cylinder, where the key goes.'
+        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。次に、鍵を差すシリンダーの中を見てみましょう。') + '</p>' +
+      '<h4>' + (en ? 'Inside the cylinder from the side' : 'シリンダーの中を横から見る') + '</h4>';
+  }
+
   function learning(lang) {
     const language = lang === 'en' ? 'en' : 'ja';
     const en = language === 'en';
@@ -409,6 +419,7 @@
       return '<article class="card theory-card" id="theory-' + number + '" tabindex="-1">' +
         '<h3><span class="kicker">' + number + '</span> ' + breakable(card[0]) + '</h3>' +
         '<a class="quiz-back" id="theory-back-' + number + '" href="#panel-quiz" hidden></a>' +
+        (card[1] === 'bar' ? doorContext(en) : '') +
         (card[1] ? '<svg class="theory-svg" data-example="' + escape(card[1]) + '" role="img" aria-label="' + escape(card[3]) + '"></svg>' : '') +
         card[2].flatMap(pieces).map(paragraph => '<p>' + escape(paragraph) + '</p>').join('') +
         (card[4] ? table(card[4], number === '17') : '') +
