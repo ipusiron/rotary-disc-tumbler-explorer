@@ -814,20 +814,24 @@
     bindToolDrag(stack,act,select);
   }
 
-  // A short piece of the blade at one disc. Its colored edge follows
-  // the same depth scale as the full key. The uncut piece is shown once.
-  function cutPicture(side, depth) {
-    const inset = (C.keyEdge(0) - C.keyEdge(depth)) * 5;
-    const x = 3 + inset;
-    return `<svg viewBox="0 0 50 62" aria-hidden="true">
-        <g transform="${side === 'R' ? 'translate(50 0) scale(-1 1)' : 'translate(0 0)'}">
-          <path d="M3 2H47V60H3V48L${x} 38V24L3 14Z" fill="#edc76b" stroke="#6f5010" stroke-width="1.6" stroke-linejoin="round"/>
-          <path d="M42 4V58" stroke="#fff0b3" stroke-width="3"/>
-          <path d="M25 4V58" stroke="#947126" stroke-dasharray="3 3"/>
-          ${depth ? `<path d="M3 14V48" stroke="#687980" stroke-dasharray="2 2"/>
-          <path d="M3 14L${x} 24V38L3 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/>` : ''}
+  // Zoom in on just the edge being compared. Depth zero shows both
+  // straight edges together, since there is only one uncut shape.
+  function cutPicture(side, depth, prefix='count') {
+    const clip=prefix+'-lens-'+side+depth;
+    const x=12+(C.keyEdge(0)-C.keyEdge(depth))*12;
+    return `<svg viewBox="0 0 60 60" aria-hidden="true">
+      <defs><clipPath id="${clip}"><circle cx="30" cy="30" r="28"/></clipPath></defs>
+      <circle cx="30" cy="30" r="28" fill="#fff"/>
+      <g clip-path="url(#${clip})">
+        <g transform="${side==='R'?'translate(60 0) scale(-1 1)':'translate(0 0)'}">
+          <path d="M12 0H${depth?65:48}V60H12V49L${x} 38V22L12 11Z" fill="#edc76b" stroke="#6f5010" stroke-width="1.6"/>
+          <path d="M${depth?51:39} 0V60" stroke="#fff0b3" stroke-width="3"/>
+          ${depth ? `<path d="M12 11V49" stroke="#687980" stroke-dasharray="3 3" stroke-width="1.8"/>
+          <path d="M12 11L${x} 22V38L12 49" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/>` : ''}
         </g>
-      </svg>`;
+      </g>
+      <circle cx="30" cy="30" r="28" fill="none" stroke="currentColor" stroke-width="2"/>
+    </svg>`;
   }
 
   function countCut(side, depth) {
@@ -843,7 +847,7 @@
       <input id="join-${i+1}" type="checkbox">${U(i+'と'+(i+1),i+' &amp; '+(i+1))}
     </label>`).join('');
     const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
-      id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i)}<b>${i}</b></span>`).join('');
+      id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i,'group')}<b>${i}</b></span>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
       <summary>${U('発展　ディスクが段差の違いを見分けられないと？','Explore further · What if a disc accepts more than one depth?')}</summary>
       <div class="group-lab">
@@ -895,16 +899,16 @@
       <p class="guide">${U('この模型には、ディスクを1枚ずつ入れる「部屋」が9つあります。まず、1部屋だけを見てみましょう。','This lock has nine slots, each with room for one disc. Start with just one slot.')}</p>
       <div class="count-lesson">
         <h3><span>1</span>${U('ディスクは鍵のどこに当たる？','Where does the disc touch the key?')}</h3>
-        <p>${U('金色の部分が鍵です。鍵の左右の端を「縁（ふち）」と呼びます。C字のディスクは、鍵を奥まで差すと、左右どちらか一方の縁に当たります。','The gold piece is the key. Its two long sides are the left and right edges. With the key fully inserted, the C-shaped disc touches just one edge.')}</p>
+        <p>${U('鍵の左右の端を「縁（ふち）」と呼びます。鍵全体の図で小さな丸を探して、隣の拡大図と見比べましょう。','The two long sides of the key are its edges. Find the ring on the full key. The magnifier beside it shows that part of the edge in detail.')}</p>
         <div class="count-diagrams">
           ${figure('L',U('左のディスク','Left disc'))}
           ${figure('R',U('右のディスク','Right disc'))}
         </div>
-        <p class="edge-takeaway">${U('青は鍵の左の縁、オレンジは右の縁です。縁にある刻みの深さを「段差」と呼びます。','Blue marks the left edge of the key and orange marks the right. The disc reads the depth of the cut on the edge it touches.')}</p>
+        <p class="edge-takeaway">${U('C字のディスクが当たるのは、鍵の左の縁（青）か右の縁（オレンジ）のどちらか一方です。点線は刻む前の縁です。','Blue dots mark the left edge and orange dots mark the right. The C-shaped disc touches only one edge. The dashed line shows where that edge was before cutting.')}</p>
       </div>
       <div class="count-lesson">
         <h3><span>2</span>${U('1部屋分の鍵の形を数えよう','Count the shapes at one slot')}</h3>
-        <p>${U('ここではディスクが当たる縁だけを刻みます。数字が大きいほど刻みが深くなります。段差0はどちらの縁も刻まない形です。','In this model, only the edge the disc reads can have a cut. Larger numbers mean deeper cuts. Zero means both edges are uncut.')}</p>
+        <p>${U('ここでは、ディスクが当たる側だけを刻みます。刻みの深さを「段差」と呼びます。段差0は左右とも刻まない形です。数字が大きいほど、点線から深く刻みます。','Compare the magnified edges. Only the edge the disc reads can have a cut here. Larger numbers mean deeper cuts. Zero means both edges are uncut.')}</p>
         <div class="count-controls">
           <div class="count-sizes">
             <label>${U('段差の数','Depths')}<select id="count-steps">${Array.from({length:C.MAX_DEPTH},(_,i)=>`<option value="${i+2}">${i+2} (0–${i+1})</option>`).join('')}</select></label>

@@ -1496,21 +1496,26 @@
     }
   }
 
-  // Show the same point on the blade twice: edge-on in the complete disc,
-  // and on the broad face in the orientation used by the shape choices.
+  // The illustrated fifth slot is the same in the key, lens and disc.
   function renderCountEdge(svg,{lang,side,depth=2}) {
     const c=core(), en=lang==='en', left=side==='L';
     const color=left?'#185789':'#984506';
     const name=en?(left?'Left edge of key':'Right edge of key'):(left?'鍵の左の縁':'鍵の右の縁');
-    reset(svg,390,290,name,en?
-      'The colored dots show the same edge in the front section and on the flat face of the key.':
-      '鍵の縁がディスクに当たる位置を、正面と平らな面から見た図に同じ色の丸で示します。');
-    const metal=finishes(svg,true);
-    const key=c.keyFromCuts(Array.from({length:c.COUNT},()=>({side,depth})));
-    const lock={sides:Array(c.COUNT).fill(side),steps:Array(c.COUNT).fill(depth)};
+    reset(svg,390,264,name,en?
+      'The ring on the full key marks the edge shown in the magnifier. The matching dot on the front section is where the disc touches the key.':
+      '鍵全体の丸で囲んだ縁を中央で拡大しています。正面の断面にも、ディスクが鍵に当たる位置に同じ色の点があります。');
+    const metal=finishes(svg,true),slot=4,pos=c.POSITIONS[slot];
+    // Leave both neighbors uncut so the highlighted slopes are easy to read.
+    // The other cuts give the full key its familiar silhouette in both examples.
+    const steps=c.LOCK.steps.slice(),sides=c.LOCK.sides.slice();
+    steps[slot-1]=steps[slot+1]=0;
+    steps[slot]=depth;
+    sides[slot]=side;
+    const key=c.keyFromCuts(steps.map((value,i)=>({side:sides[i],depth:value})));
+    const lock={sides,steps};
     const m=model({key,lock,insertion:1,bar:false});
-    const disc=m.sample.discs[0];
-    const x=119,y=138,unit=8.6,radius=unit*12.6;
+    const disc=m.sample.discs[slot];
+    const x=298,y=132,unit=6.65,radius=unit*12.6;
     const clipId='count-plug-'+(++titleSequence);
     const clip=el(el(svg,'defs'),'clipPath',{id:clipId});
     el(clip,'circle',{cx:x,cy:y,r:radius});
@@ -1532,40 +1537,69 @@
       part(id).setAttribute('stroke',ink);
       part(id).setAttribute('stroke-width',1.3);
     }
-    // The centerline of the face and the keyhole center stay fixed as the
-    // depth changes. Only the edge against the disc moves inward.
-    const px=309, k=11, dir=-c.sign(side);
-    const outer=px+dir*k*c.KEY.half,inner=px+k*c.keyEdgeX(side,depth),other=2*px-outer;
-    const profile=[[outer,y-42],[inner,y-16],[inner,y+16],[outer,y+42]];
-    const blade=[[other,y-70],[outer,y-70],...profile,[outer,y+70],[other,y+70]];
-    const face=el(svg,'g',{'data-part':'count-flat-face'});
-    el(face,'polygon',{points:points(blade),fill:'#edc76b',stroke:C.keyEdge,'stroke-width':2,'stroke-linejoin':'round'});
-    line(face,other+dir*8,y-67,other+dir*8,y+67,{stroke:'#fff3c3','stroke-width':5});
-    line(face,px,y-68,px,y+68,{stroke:'#947126','stroke-dasharray':'5 4'});
-    el(face,'rect',{x:n(Math.min(inner,other)),y:n(y-k*c.KEY.thick),width:n(Math.abs(inner-other)),height:n(2*k*c.KEY.thick),
-      fill:metal.brass,stroke:C.keyEdge,'stroke-width':1.2,'data-part':'count-key-band'});
-    if(depth)line(face,outer,y-42,outer,y+42,{stroke:'#687980','stroke-dasharray':'4 5'});
-    el(face,'polyline',{points:points(profile),fill:'none',stroke:color,'stroke-width':5,'stroke-linejoin':'round','data-part':'count-edge-profile'});
-    const dot=(cx,cy)=>{
-      oval(svg,n(cx),cy,7,7,color,'#fff',2);
-      oval(svg,n(cx),cy,2,2,'#fff','none',0);
+    // The lens uses the same outline as the full key. In this projection
+    // the tip is up, and the left edge lies on the viewer's left.
+    const keyX=40,keyY=91,scale=1,lensX=146,lensY=132,r=61,zoom=5.4;
+    const sign=c.sign(side), edge=-sign*(KEY_HALF-depth*KEY_STEP);
+    const focus=keyX+edge*scale, focusR=r*scale/zoom;
+    const flatKey=(parent,cx,cy,size)=>{
+      const g=el(parent,'g',{transform:'translate('+n(cx)+' '+cy+') rotate(-90) scale(1 -1)'});
+      const body=keyShape(g,key,-pos*size,0,size,{small:true});
+      body.querySelector('[data-part="key-blade"]').setAttribute('fill','#edc76b');
+      // Reflections along the flat face and the rim of the bow.
+      const h=(pos-c.TIP+10)*size, t=(pos-2)*size;
+      line(g,h,-2*size,t,-2*size,{stroke:'#fff1bd','stroke-width':3*size});
+      line(g,h,.4*size,t,.4*size,{stroke:'#c69332','stroke-width':1.2*size});
+      el(g,'rect',{x:(-pos-58)*size,y:-21*size,width:42*size,height:42*size,rx:7*size,
+        fill:'none',stroke:'#aa7729','stroke-width':1.3*size});
+      line(g,(-pos-36)*size,-14*size,(-pos-36)*size,14*size,{stroke:'#fff1bd','stroke-width':3*size});
+      line(g,(-pos-30)*size,-14*size,(-pos-30)*size,14*size,{stroke:'#fff1bd','stroke-width':3*size});
     };
+    // Draw the two common tangents behind the glass and the smaller ring.
+    const dx=lensX-focus,dy=lensY-keyY;
+    const angle=Math.atan2(dy,dx), spread=Math.acos((focusR-r)/Math.hypot(dx,dy));
+    const rays=[angle-spread,angle+spread].map(a=>[
+      [focus+focusR*Math.cos(a),keyY+focusR*Math.sin(a)],
+      [lensX+r*Math.cos(a),lensY+r*Math.sin(a)]
+    ]);
+    const guide=el(svg,'g',{'data-part':'count-zoom-guide'});
+    el(guide,'polygon',{points:points([...rays[0],...rays[1].slice().reverse()]),fill:color,opacity:.09});
+    for(const [a,b] of rays)line(guide,...a,...b,{stroke:color,'stroke-width':1.6});
+    const full=el(svg,'g',{'data-part':'count-whole-key','data-slot':slot+1});
+    flatKey(full,keyX,keyY,scale);
+    oval(full,focus,keyY,focusR,focusR,'none','#fff',5);
+    oval(full,focus,keyY,focusR,focusR,'none',color,2.5).setAttribute('data-part','count-source-ring');
+    oval(full,focus,keyY,3.6,3.6,color,'#fff',1.4);
+
+    const lensId='count-lens-'+(++titleSequence);
+    const lensClip=el(el(svg,'defs'),'clipPath',{id:lensId});
+    el(lensClip,'circle',{cx:lensX,cy:lensY,r});
+    oval(svg,lensX,lensY,r+3,r+3,'#fff','#fff',1);
+    const face=el(svg,'g',{'data-part':'count-flat-face','clip-path':'url(#'+lensId+')'});
+    oval(face,lensX,lensY,r,r,left?'#edf6ff':'#fff4e6','none',0);
+    const px=lensX-edge*zoom, inner=lensX, outer=px-sign*KEY_HALF*zoom, other=2*px-outer;
+    flatKey(face,px,lensY,zoom);
+    const flat=c.CUT_FLAT*zoom, ramp=(c.POSITIONS[slot+1]-pos-c.CUT_FLAT)*zoom;
+    const profile=[[outer,lensY-ramp],[inner,lensY-flat],[inner,lensY+flat],[outer,lensY+ramp]];
+    el(face,'rect',{x:n(Math.min(inner,other)),y:lensY-5,width:n(Math.abs(inner-other)),height:10,
+      fill:color,'fill-opacity':.13,'data-part':'count-key-band'});
+    if(depth)line(face,outer,lensY-ramp,outer,lensY+ramp,{stroke:'#687980','stroke-dasharray':'4 5'});
+    el(face,'polyline',{points:points(profile),fill:'none',stroke:color,'stroke-width':5,'stroke-linejoin':'round','data-part':'count-edge-profile'});
+    oval(svg,lensX,lensY,r,r,'none',color,3).setAttribute('data-part','count-lens-ring');
     const contact=x+unit*c.keyEdgeX(side,depth);
-    const leaders=[
-      [contact,left?'M215 39 L150 107 H'+n(contact+14):'M198 39 L'+n(contact-14)+' 107'],
-      [inner,'M309 39 V89']
-    ];
-    for(const [tip,path] of leaders){
-      const d=path+' L'+n(tip)+' '+y;
+    for (const [tx,ty,start] of [[inner,lensY,185],[contact,y,249]]) {
+      const d='M'+start+' 37 L'+n(tx)+' '+(ty-28)+' V'+ty;
       shine(svg,d,'#fff',5);
       shine(svg,d,color,2.3);
-      dot(tip,y);
+      oval(svg,n(tx),ty,7,7,color,'#fff',2);
+      oval(svg,n(tx),ty,2,2,'#fff','none',0);
     }
-    el(svg,'rect',{x:157,y:4,width:185,height:36,rx:9,fill:color});
-    const center={'text-anchor':'middle','font-weight':700,'font-size':19};
-    text(svg,249.5,29,name,{...center,fill:'#fff','data-part':'count-edge-name'});
-    text(svg,x,272,en?'Front section':'正面から見た断面',center);
-    text(svg,px,272,en?'Flat face':'鍵の平らな面',center);
+    el(svg,'rect',{x:119,y:4,width:196,height:35,rx:9,fill:color});
+    const center={'text-anchor':'middle','font-weight':700,'font-size':18};
+    text(svg,217,28,name,{...center,fill:'#fff','data-part':'count-edge-name'});
+    text(svg,45,248,en?'Full key':'鍵全体',center);
+    text(svg,lensX,248,en?'Zoom':'縁を拡大',{...center,fill:color,'data-part':'count-zoom-label'});
+    text(svg,x,248,en?'Front section':'正面から見た断面',center);
   }
 
   // Use the same front section as the key tab, without its callouts.

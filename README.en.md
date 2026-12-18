@@ -40,7 +40,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 *Move one disc at a time to see how far the bar can enter a shallow groove or a deep cut.*
 
-![Left cuts, an uncut edge, and right cuts in How many keys?](assets/en/screenshot4.png)
+![Full keys with magnified edges, matching contact points on the C-shaped discs, and cut depths](assets/en/screenshot4.png)
 
 *Four shapes on the left, one uncut shape, and four on the right give nine choices at one position.*
 
@@ -182,8 +182,8 @@ A damaged keyway or a missing plug does not tell you whether the door bolt has r
 
 ### Count distinct key shapes
 
-Each of the nine slots can hold one disc. In “How many keys?” find the dot where the disc touches the key.
-Find the same dot on the flat face of the key. Blue marks the left edge and orange marks the right.
+Each of the nine slots can hold one disc. In “How many keys?” find the small ring on the full key. The magnifier shows the edge inside that ring.
+Blue marks the left edge and orange marks the right. The dashed line shows the uncut edge. In the front section, the matching dot marks where the C-shaped disc touches the key.
 
 Choose 5 depths and “Either side.” There are four cuts on the left and four on the right.
 Depth 0 leaves both edges uncut. Count that shape just once to get 4 + 1 + 4 = 9 shapes.

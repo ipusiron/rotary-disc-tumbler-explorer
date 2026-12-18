@@ -1346,3 +1346,41 @@ test('key counting keeps the same highlighted left or right edge in both project
     }
   }
 });
+
+test('the count lens magnifies exactly the spot circled on the full key',()=>{
+  for(const lang of ['ja','en']) for(const side of ['L','R']) for(let depth=0;depth<=C.MAX_DEPTH;depth++){
+    const svg=draw('renderCountEdge',{lang,side,depth});
+    const full=svg.parts('count-whole-key')[0], detail=svg.parts('count-flat-face')[0];
+    const ring=svg.parts('count-source-ring')[0], lens=svg.parts('count-lens-ring')[0];
+    assert.equal(svg.parts('count-zoom-label')[0].textContent,lang==='ja'?'縁を拡大':'Zoom');
+    assert.ok(num(lens,'rx')>4*num(ring,'rx'));
+    assert.equal(full.parts('key-bow-hole').length,1);
+    assert.equal(ring.getAttribute('stroke'),lens.getAttribute('stroke'));
+    const slot=num(full,'data-slot')-1;
+    const profile=polygon(svg.parts('count-edge-profile')[0]);
+    const cuts=C.cutsOf(C.KEYS.B);
+    cuts[slot-1]=cuts[slot+1]={side:null,depth:0};
+    cuts[slot]={side,depth};
+    const ref=keyOutline(draw('renderStack',{key:C.keyFromCuts(cuts),insertion:.25}));
+    for(const [view,circle] of [[full,ring],[detail,lens]]){
+      const blade=view.parts('key-blade')[0],k=num(blade,'data-scale');
+      const transform=blade.parent.parent.getAttribute('transform');
+      assert.match(transform,/rotate\(-90\) scale\(1 -1\)$/);
+      const [x,y]=transform.match(/-?[0-9.]+/g).map(Number);
+      const offset=C.keyEdgeX(side,depth)*D.STACK.top.unit/D.STACK.sx*k;
+      assert.ok(Math.abs(x+offset-num(circle,'cx'))<.001);
+      assert.equal(y,num(circle,'cy'));
+      assert.equal(num(blade,'data-origin-x'),round3(-C.POSITIONS[slot]*k));
+      const shape=keyOutline(view);
+      assert.equal(shape.length,ref.length);
+      shape.forEach(([a,b],i)=>{
+        assert.ok(Math.abs(a-ref[i][0])<.01 && Math.abs(b-ref[i][1])<.01);
+      });
+    }
+    assert.equal(profile[1][0],num(lens,'cx'));
+    assert.equal((profile[1][1]+profile[2][1])/2,num(lens,'cy'));
+    const refId=detail.getAttribute('clip-path').slice(5,-1);
+    const clip=svg.all().find(e=>e.tag==='clipPath'&&e.getAttribute('id')===refId);
+    assert.equal(num(clip.childNodes[0],'r'),num(lens,'rx'));
+  }
+});
