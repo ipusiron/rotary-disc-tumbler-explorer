@@ -265,6 +265,15 @@ The diagrams illustrate the principle. The calculator below groups adjacent dept
 Initially, only slot 1 groups depths 1 and 2 together. This gives four groups per edge. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
 Each of the other eight slots still has nine choices. The total is 7 × 9⁸ = 301,327,047 patterns.
 
+In slot 1, keep “1 & 2” selected and also select “3 & 4.”
+Below the settings, the model shows three possible left discs for that slot, one for each group [0], [1, 2], and [3, 4].
+Each drawing shows a different disc. In the [1, 2] drawing, switch between depths 1 and 2.
+The depth of the cut on the key and the angle of the disc change. The bar fits into the same opening at either depth.
+
+The drawings show only left discs. With “Either side” selected, the right edge also has three groups.
+Both edges share [0], so slot 1 has 3 + 3 − 1 = 5 choices.
+The other eight slots still have nine choices each, giving 5 × 9⁸ = 215,233,605 patterns.
+
 For a smaller example, select “Clear all groups,” set both Depths and Discs to 2 and choose “Either side.”
 
 1. Both discs distinguish 0 from 1, giving 3 × 3 = 9 patterns.

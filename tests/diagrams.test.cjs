@@ -1893,3 +1893,75 @@ test('the saw and drill use the same slide and dial with synchronized, reversibl
     assert.equal(handle.getAttribute('transform'),'rotate(0)');
   }
 });
+
+// Exercise all fifteen contiguous groups and all thirty-five key positions.
+function visitGroupDiscs(check) {
+  const svg=new Node('svg');
+  for(const lang of ['ja','en']) for(let low=0;low<=C.MAX_DEPTH;low++){
+    for(let high=low;high<=C.MAX_DEPTH;high++){
+      const group=Array.from({length:high-low+1},(_,i)=>low+i);
+      for(const depth of group){
+        D.renderGroupDisc(svg,group,depth,lang);
+        const id=lang+' ['+group+'] depth '+depth;
+        const panels=svg.parts('gate-view');
+        assert.equal(panels.length,1,id);
+        const [panel]=panels;
+        assert.equal(num(panel,'data-key-depth'),depth,id);
+        assert.equal(num(panel,'data-angle'),C.poseAngle('L',depth),id);
+        assert.equal(panel.parts('gate-floor').length,2,id);
+        const [lens]=panel.parts('gate-lens');
+        assert.equal(lens.parts('gate-floor').length,1,id);
+        for(const view of [panel,lens]){
+          const frame=view.querySelector(':scope > rect');
+          const [bar]=view.parts('bar-front'), [floor]=view.parts('gate-floor');
+          const ends=[1,2].map(i=>[num(floor,'x'+i),num(floor,'y'+i)]);
+          check({low,high,depth,frame,bar,floor,ends,view,zoom:view===lens,id:id+(view===lens?' detail':' overview')});
+        }
+      }
+    }
+  }
+}
+
+test('every grouped cut fits both frames and clears the full top edge of the bar',()=>{
+  visitGroupDiscs(({frame,bar,floor,ends,zoom,id})=>{
+    const radius=num(floor,'stroke-width')/2;
+    for(const [x,y] of ends){
+      assert.ok(x-radius>=num(frame,'x') && x+radius<=num(frame,'x')+num(frame,'width'),id+' x='+x);
+      assert.ok(y-radius>=num(frame,'y') && y+radius<=num(frame,'y')+num(frame,'height'),id+' y='+y);
+    }
+    const [[x1,y1],[x2,y2]]=ends;
+    const top=polygon(bar).slice(5,7);
+    assert.equal((top[0][0]+top[1][0])/2,90,id);
+    // A sloping floor need only clear the bar where they overlap.
+    // At full size check the outlines, and in the lens include both strokes.
+    const margin=zoom?radius+num(bar,'stroke-width')/2:0;
+    for(const [x,y] of top){
+      assert.ok(x1<x && x<x2,id);
+      const floorY=y1+(x-x1)*(y2-y1)/(x2-x1);
+      assert.ok(y-floorY>margin,id+' gap='+(y-floorY));
+    }
+  });
+});
+
+test('the two walls of a grouped cut rotate with the same left disc at every depth',()=>{
+  visitGroupDiscs(({low,high,depth,bar,ends,view,zoom,id})=>{
+    const scale=zoom?18:6;
+    const yOrigin=polygon(bar)[5][1]+C.barSection(1)[5][1]*scale;
+    const [plate]=view.parts(zoom?'gate-detail':'gate-disc');
+    const rim=plate.getAttribute('d').slice(1,-1).split(' ').map(p=>p.split(',').map(Number));
+    // The left wall belongs to the highest depth, the right to the lowest.
+    // Undo the rotation and compare both ends of each wall in disc space.
+    const k=rim.findIndex(([x,y])=>x===ends[0][0] && y===ends[0][1]);
+    assert.ok(k>0,id);
+    assert.deepEqual(rim.slice(k,k+2),ends,id);
+    for(const [step,offset,at] of [[high,0,k-1],[low,2,k+1]]){
+      const ref=C.discShape('L',step);
+      for(let j=0;j<2;j++){
+        const [x,y]=rim[at+j];
+        const point=C.rotateAbout([(x-90)/scale,(yOrigin-y)/scale],C.DISC.pivot,-C.poseAngle('L',depth));
+        const [a,b]=ref.points[ref.parts.indexOf('cut')+offset+j];
+        assert.ok(Math.hypot(point[0]-a,point[1]-b)<.0002,id+' wall '+step);
+      }
+    }
+  });
+});

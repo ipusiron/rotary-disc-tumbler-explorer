@@ -79,6 +79,7 @@ function boot(lang, options = {}) {
   context.RotaryDiagrams = {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
     renderToolFace() {}, renderKit() {}, renderCountEdge() {}, renderGatePair() {}, renderGateDepths() {},
+    renderGroupDisc(svg,group,depth,lang) { svg.dataset.example={group:Array.from(group),depth,lang}; },
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderGrooveProfile() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
     damageTravel:context.RotaryDiagrams.damageTravel,
@@ -2040,5 +2041,79 @@ for(const lang of ['ja','en']){
       assert.equal(page.elements.get('cut-demo').hidden,false);
       assert.equal(page.elements.get('force-comparison').hidden,true);
     }
+  });
+}
+
+for (const lang of ['ja','en']) {
+  test(lang+' · each group has a different candidate and changing keys only tilts that candidate',()=>{
+    const page=boot(lang),el=id=>page.elements.get(id);
+    click(page,'tab-count');
+    const join=(i,v)=>page.listeners.get('join-'+i+':change')({target:{checked:v}});
+    const model=i=>el('candidate-disc-'+i).dataset.example;
+    const candidates=()=>Array.from({length:5},(_,i)=>i).filter(i=>!el('candidate-'+i).hidden).map(model);
+    join(4,true);
+    assert.deepEqual(candidates(),[
+      {group:[0],depth:0,lang},{group:[1,2],depth:1,lang},{group:[3,4],depth:3,lang}
+    ]);
+    assert.equal(text(page,'group-total'),'215,233,605');
+    assert.equal(el('group-shape-0').tabIndex,-1);
+    const fixed=model(0),last=model(2);
+    click(page,'group-shape-2');
+    assert.equal(model(0),fixed);
+    assert.equal(model(2),last);
+    assert.equal(model(1).depth,2);
+    assert.equal(el('group-shape-2').tabIndex,0);
+    assert.equal(el('group-shape-1').tabIndex,-1);
+    const keyboard=(d,key)=>page.listeners.get('group-shape-'+d+':keydown')({key,preventDefault(){}});
+    keyboard(3,'End');
+    assert.equal(model(2).depth,4);
+    keyboard(2,'ArrowRight');
+    assert.deepEqual(candidates().map(v=>v.depth),[0,2,4]);
+    assert.equal(text(page,'group-total'),'215,233,605');
+    click(page,'group-disc-2');
+    assert.equal(candidates().length,5);
+    click(page,'group-disc-1');
+    assert.deepEqual(candidates().map(v=>v.depth),[0,2,4]);
+    click(page,'count-one');
+    assert.equal(text(page,'group-total'),'1,171,875');
+    click(page,'group-reset');
+    assert.deepEqual(candidates().map(v=>v.group),[[0],[1],[2],[3],[4]]);
+    join(2,true);join(4,true);
+    assert.deepEqual(candidates().map(v=>v.depth),[0,1,3]);
+  });
+
+  test(lang+' · the list of candidates follows every split, depth limit and empty slot',()=>{
+    const page=boot(lang),el=id=>page.elements.get(id);
+    click(page,'tab-count');
+    const set=(id,value)=>page.listeners.get(id+':change')({target:{value:String(value)}});
+    for(let mask=0;mask<16;mask++){
+      for(let i=1;i<5;i++)page.listeners.get('join-'+i+':change')({target:{checked:Boolean(mask & (1<<(i-1)))}});
+      for(let n=2;n<=5;n++){
+        set('count-steps',n);
+        const keys=[[0]];
+        for(let i=1;i<n;i++){
+          if(mask & (1<<(i-1)))keys.at(-1).push(i);
+          else keys.push([i]);
+        }
+        for(let i=0;i<5;i++){
+          assert.equal(el('candidate-'+i).hidden,i>=keys.length);
+          assert.equal(el('group-shape-'+i).hidden,i>=n);
+          if(i>=keys.length)continue;
+          const data=el('candidate-disc-'+i).dataset.example;
+          assert.deepEqual(data.group,keys[i]);
+          assert.ok(keys[i].includes(data.depth));
+          assert.equal(keys[i].filter(d=>el('group-shape-'+d).tabIndex===0).length,keys[i].length>1?1:0);
+        }
+      }
+    }
+    click(page,'group-shape-4');
+    set('count-steps',3);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,0);
+    set('count-steps',5);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,4);
+    set('count-discs',0);
+    assert.equal(el('group-experiment').hidden,true);
+    set('count-discs',9);
+    assert.equal(el('candidate-disc-0').dataset.example.depth,4);
   });
 }

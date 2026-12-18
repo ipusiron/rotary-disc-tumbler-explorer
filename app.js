@@ -44,6 +44,7 @@
     quiz:T.quiz('ja').map(()=>({wrong:[],right:false,first:false})), q:0, quizBack:null, quizMode:'all', beforeReset:null,
     count: {
       steps:C.MAX_DEPTH+1,discs:C.COUNT,both:true,selected:0,empty:Array(C.COUNT).fill(false),
+      trials:Array.from({length:C.COUNT},()=>Array.from({length:C.MAX_DEPTH+1},(_,d)=>d)),
       joins:Array.from({length:C.COUNT},(_,i)=>Array.from({length:C.MAX_DEPTH},(_,j)=>i===0 && j===1))
     },
     // The tab "How a disc works": how the solid disc and the four discs are
@@ -1449,8 +1450,14 @@
     const pairs=Array.from({length:C.MAX_DEPTH},(_,i)=>`<label id="join-label-${i+1}">
       <input id="join-${i+1}" type="checkbox">${U(i+'と'+(i+1),i+' &amp; '+(i+1))}
     </label>`).join('');
-    const shapes=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<span class="group-shape"
-      id="group-shape-${i}" aria-hidden="true">${cutPicture('L',i,'group')}<b>${i}</b></span>`).join('');
+    const candidates=Array.from({length:C.MAX_DEPTH+1},(_,i)=>`<figure class="group-candidate" id="candidate-${i}" hidden>
+      <figcaption id="candidate-label-${i}"></figcaption>
+      ${svg('candidate-disc-'+i)}
+      <span id="candidate-key-${i}" class="candidate-key"></span>
+      <div id="candidate-choices-${i}" class="group-pieces">
+        <span class="group-shape" id="group-shape-${i}" tabindex="-1">${cutPicture('L',i,'group')}<b>${i}</b></span>
+      </div>
+    </figure>`).join('');
     return `<details id="count-advanced"${state.open.groups?' open':''}>
       <summary>${U('形の違う2本の鍵で、同じ錠が開く？','Can two different keys open the same lock?')}</summary>
       <div class="group-lab">
@@ -1487,12 +1494,15 @@
           <div class="group-editor">
             <fieldset>
               <legend id="group-label"></legend>
-              <div class="group-pairs" id="group-pairs">${pairs}</div>
+              <div class="group-pairs" role="toolbar" aria-labelledby="group-label" id="group-pairs">${pairs}</div>
               <p class="small" id="group-chain"></p>
+              <p id="group-names"></p>
             </fieldset>
             <div class="group-demo">
-              <div class="group-pieces">${shapes}</div>
-              <p id="group-names"></p>
+              <h3 id="candidate-title"></h3>
+              <p id="candidate-action"></p>
+              <div class="group-candidates" id="group-candidates">${candidates}</div>
+              <p id="candidate-note" class="small"></p>
             </div>
             <div class="group-results" role="status" aria-atomic="true">
               <p id="group-rule"></p>
@@ -1605,6 +1615,59 @@
     </div>`;
   }
 
+  function renderCandidates(groups) {
+    const {selected,steps,both,trials}=state.count;
+    const trial=trials[selected];
+    $('group-candidates').dataset.size=String(groups.length);
+    setText('candidate-title',U(`${selected+1}番の候補（左のディスク）`,`Left discs for slot ${selected+1}`));
+    const multiple=groups.length!==steps;
+    setText('candidate-action',multiple?
+      U('図の下で鍵を切り替えてみましょう。同じ組なら、ディスクの傾きが変わっても同じ切り欠きにバーが入ります。','Switch keys within a group. The disc tilts, but the bar still fits the same cut.'):
+      U('今は段差ごとに別のディスクです。上で段差をまとめると、切り欠きが広がります。','Each depth has its own disc. Group two depths above to see a wider cut.'));
+    setText('candidate-note',U('下の枠は切り欠きとバーの3倍拡大図です。','The lower panels show the cut and bar at 3× magnification.')+
+      (both?U('右の縁を読む場合も同じ組に分けます。',' The same groups apply to the right edge.'):''));
+    for(let i=0;i<=C.MAX_DEPTH;i++){
+      $('candidate-'+i).hidden=i>=groups.length;
+      $('group-shape-'+i).hidden=i>=steps;
+    }
+    for(const [index,group] of groups.entries()){
+      const first=group[0], selectable=group.length>1;
+      const depth=group.includes(trial[first])?trial[first]:first;
+      const label='['+group.join(U('・',', '))+']';
+      const box=$('candidate-choices-'+index);
+      setText('candidate-label-'+index,label);
+      setText('candidate-key-'+index,U('段差'+depth,'Depth '+depth));
+      box.setAttribute('role',selectable?'listbox':'group');
+      box.setAttribute('aria-label',U(label+'の鍵', 'Keys for '+label));
+      if(selectable)box.setAttribute('aria-orientation','horizontal');
+      else box.removeAttribute('aria-orientation');
+      // Keep each key and its listeners when boundaries change. Put the
+      // choices in depth order even after joining and splitting a group.
+      if(group.some(d=>$('group-shape-'+d).parentElement!==box)){
+        for(const d of group)box.append($('group-shape-'+d));
+      }
+      for(const d of group){
+        const key=$('group-shape-'+d);
+        key.tabIndex=selectable && d===depth?0:-1;
+        if(selectable){
+          key.setAttribute('role','option');
+          key.setAttribute('aria-selected',String(d===depth));
+          key.setAttribute('aria-label',U('段差'+d,'Depth '+d));
+        }else{
+          key.removeAttribute('role');
+          key.removeAttribute('aria-selected');
+          key.removeAttribute('aria-label');
+        }
+      }
+      const plate=$('candidate-disc-'+index);
+      const frame=group.join(',')+':'+depth+':'+state.lang;
+      if(plate.dataset.frame!==frame){
+        D.renderGroupDisc(plate,group,depth,state.lang);
+        plate.dataset.frame=frame;
+      }
+    }
+  }
+
   function renderGroups() {
     const {discs,steps,both,joins,empty}=state.count;
     if(empty[state.count.selected] || state.count.selected<0)state.count.selected=empty.indexOf(false);
@@ -1633,18 +1696,15 @@
     setText('group-label',U(`${n}番で同じ組にする段差を選ぶ`,`Select depths to group in slot ${n}`));
     $('group-example').hidden=selected!==0 || empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
-    for(let i=0;i<=C.MAX_DEPTH;i++){
-      if(i>0){
-        $('join-label-'+i).hidden=i>=steps;
-        $('join-'+i).checked=row[i-1];
-      }
-      const shape=$('group-shape-'+i);
-      shape.hidden=i>=steps;
-      shape.classList.toggle('join-left',i>0 && row[i-1]);
-      shape.classList.toggle('join-right',i+1<steps && row[i]);
+    const stop=Math.min(Number($('group-pairs').dataset.stop)||1,steps-1);
+    for(let i=1;i<=C.MAX_DEPTH;i++){
+      $('join-label-'+i).hidden=i>=steps;
+      $('join-'+i).checked=row[i-1];
+      $('join-'+i).tabIndex=i===stop?0:-1;
     }
+    renderCandidates(current);
     setText('group-chain',steps>2 ?
-      U('「0と1」と「1と2」を選ぶと、0・1・2が1組になります。','Group 0 with 1 and 1 with 2 to count all three together.') :
+      U('隣り合う項目を続けて選ぶと、3つ以上の段差を1組にできます。','Select consecutive pairs to put three or more depths in one group.') :
       U('選ぶと、段差0と1を区別しません。','Select the pair to count both depths as one.'));
     const names=current.map(group=>'['+group.join(U('・',', '))+']').join(' ');
     setText('group-names',names+U(`　${size}組`,size===1?' · 1 group':` · ${size} groups`));
@@ -1697,8 +1757,16 @@
     on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
     const ids=count.joins.map((_,i)=>'group-disc-'+(i+1));
     // Empty slots can be anywhere, so keyboard navigation must skip gaps.
+    // The introductory example above the editor may appear or disappear.
+    // Keep the control in place while the diagrams and totals change.
+    function refreshAt(id){
+      const target=$(id), top=target.getBoundingClientRect().top;
+      renderGroups();
+      const shift=target.getBoundingClientRect().top-top;
+      if(Math.abs(shift)>=1)window.scrollBy(0,shift);
+    }
     function choose(i){
-      if(!count.empty[i]){count.selected=i;renderGroups();}
+      if(!count.empty[i]){count.selected=i;refreshAt(ids[i]);}
     }
     ids.forEach((id,i)=>{
       on(id,'click',()=>choose(i));
@@ -1714,23 +1782,48 @@
         $(available[dest]).focus();
       });
     });
+    function tryDepth(d,event){
+      const {steps,selected,joins,trials}=count;
+      if(d>=steps || selected<0)return;
+      const row=joins[selected];
+      let first=d,last=d;
+      while(first>0 && row[first-1])first--;
+      while(last+1<steps && row[last])last++;
+      if(first===last)return;
+      const next=event?{Home:first,End:last,ArrowLeft:Math.max(d-1,first),ArrowRight:Math.min(d+1,last),
+        ArrowUp:Math.max(d-1,first),ArrowDown:Math.min(d+1,last),' ':d,Enter:d}[event.key]:d;
+      if(!Number.isInteger(next))return;
+      if(event)event.preventDefault();
+      trials[selected][first]=next;
+      renderGroups();
+      $('group-shape-'+next).focus({preventScroll:true});
+    }
+    for(let i=0;i<=C.MAX_DEPTH;i++){
+      on('group-shape-'+i,'click',()=>tryDepth(i));
+      on('group-shape-'+i,'keydown',e=>tryDepth(i,e));
+    }
     for(let i=1;i<=C.MAX_DEPTH;i++){
+      on('join-'+i,'focus',()=>{
+        $('group-pairs').dataset.stop=String(i);
+        for(let j=1;j<count.steps;j++)$('join-'+j).tabIndex=i===j?0:-1;
+      });
+      on('join-'+i,'keydown',e=>{
+        const last=count.steps-1;
+        const next={Home:1,End:last,ArrowLeft:i===1?last:i-1,ArrowRight:i===last?1:i+1,
+          ArrowUp:i===1?last:i-1,ArrowDown:i===last?1:i+1}[e.key];
+        if(!Number.isInteger(next))return;
+        e.preventDefault();
+        $('join-'+next).focus();
+      });
       on('join-'+i,'change',e=>{
         if(count.selected>=0 && i<count.steps) count.joins[count.selected][i-1]=e.target.checked;
-        // The introductory example can disappear or return above the editor.
-        // Keep the same pair under the user's finger for a second tap.
-        const pair = $('join-label-'+i);
-        const top = compact.matches ? pair.getBoundingClientRect().top : null;
-        renderGroups();
-        if (top !== null) {
-          const shift = pair.getBoundingClientRect().top - top;
-          if (Math.abs(shift) >= 1) window.scrollBy(0,shift);
-        }
+        refreshAt('join-label-'+i);
       });
     }
     on('group-reset','click',()=>{
       count.joins.forEach(row=>row.fill(false));
-      renderGroups();
+      count.trials.forEach(row=>row.forEach((_,d)=>{row[d]=d;}));
+      refreshAt('group-reset');
     });
   }
 
