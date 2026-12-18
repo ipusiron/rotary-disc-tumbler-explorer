@@ -878,3 +878,22 @@ test('number drags only select, clamp at both ends and never push',()=>{
   assert.equal(draw().selected,0);
   assert.ok(draw().model.discs.every(d=>d.depth===5));
 });
+
+test('drill options identify the bar first and the housing groove wall second',()=>{
+  for (const lang of ['ja','en']) {
+    const page=boot(lang);
+    for (const id of ['tab-tool','tool-kind-force','force-kind-2']) click(page,id);
+    const options=lang==='ja' ? [
+      ['バーの破壊',/バーの先/],['外筒（バーを受ける溝の壁）の破壊',/溝の壁/]
+    ] : [
+      ['Bar damage',/end of the bar/],['Housing damage (groove wall)',/groove wall/]
+    ];
+    options.forEach(([label,part],i)=>{
+      const id='force-phase-'+(i+1);
+      assert.equal(text(page,id),label);
+      click(page,id);
+      assert.match(text(page,'force-title'),part);
+      assert.match(text(page,'force-body'),part);
+    });
+  }
+});

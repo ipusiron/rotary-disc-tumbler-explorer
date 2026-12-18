@@ -524,6 +524,9 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #force-panel .status strong{color:var(--accent)}
 #force-phase{justify-self:stretch}
 #force-phase button{flex:1;padding-inline:.35rem}
+#force-phase[data-kind="2"] button{flex:1 0 auto;height:auto}
+#force-phase[data-kind="2"] #force-phase-2{flex:2 1 auto;white-space:normal;line-height:1.25;text-wrap:balance}
+#force-phase[data-kind="2"] #force-phase-2:lang(ja){word-break:keep-all}
 #force-figure,#pick-kit{width:100%;max-width:500px;justify-self:center;border:1px solid var(--border);border-radius:10px}
 #force-stage [data-show]{opacity:0}
 #force-stage [data-phase="0"] [data-show~="0"],

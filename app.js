@@ -193,13 +193,13 @@
       {
         name:U('ガイド付きドリル','Guided drill'),
         feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
-        caption:U('外筒の溝とバーに注目','Check the groove and bar'),
-        labels:[U('損傷前','Intact'),U('外筒の欠け','Housing'),U('バーの欠け','Bar')],
-        titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('外筒の溝が欠けた例です','Example of damage to the housing'),U('バーの先が欠けた例です','Example of damage to the bar')],
+        caption:U('バーと外筒の溝に注目','Check the bar and groove'),
+        labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
+        titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('バーの先が壊れています','The end of the bar is broken'),U('バーを受ける溝の壁が壊れています','The groove wall in the housing is broken')],
         bodies:[
-          U('緑のロッキングバーが外筒の溝に引っかかり、内筒の回転を止めています。外筒とバーの損傷例を別々に見てみましょう。','The green locking bar sits in a groove in the housing and keeps the plug from turning. Compare two separate examples of damage.'),
-          U('橙色で囲んだ部分が削れ、バーを受け止めていた溝の壁が失われています。バーの形は変わっていません。','The orange outline shows where part of the groove wall is missing. The bar itself is intact.'),
-          U('こちらは別の例です。橙色で囲んだ部分が削れ、バーの先が外筒の溝に届かなくなりました。','In this separate example, the end of the bar is missing. The bar no longer reaches the groove in the housing.')
+          U('緑のロッキングバーが外筒の溝に引っかかり、内筒の回転を止めています。バーと外筒のどちらが壊れたか、2つの例を見比べましょう。','The green locking bar sits in a groove in the housing and keeps the plug from turning. Compare the two examples to see which part is damaged.'),
+          U('橙色で囲んだ部分が削れ、バーの先が外筒の溝に届かなくなりました。外筒の溝は元のままです。','The orange outline shows the missing end of the bar. The bar no longer reaches the groove in the housing. The groove itself is intact.'),
+          U('橙色で囲んだ部分が削れ、外筒の溝の壁がバーを受け止められなくなりました。バーの形は変わっていません。','The orange outline shows where part of the groove wall is missing. The wall can no longer stop the bar. The bar itself is intact.')
         ],
         why:U('硬い板で刃の進みを妨げ、部品を守る設計もあります。','Some designs use a hard plate to resist drilling and protect the parts inside.')
       }
@@ -207,7 +207,14 @@
     const data=examples[force];
     for(const [id,value] of [['name',data.name],['caption',data.caption],['feature',data.feature],
       ['title',data.titles[phase]],['body',data.bodies[phase]],['aha',data.why]]) setText('force-'+id,value);
+    $('force-phase').dataset.kind=String(force);
     data.labels.forEach((label,i)=>setText('force-phase-'+i,label));
+    // Keep the verb together when the wall label wraps on a phone.
+    const wall=$('force-phase-2'), lineBreak=wall.textContent.indexOf('溝の壁');
+    if (lineBreak>0 && wall.childNodes.length===1) {
+      const tail=wall.firstChild.splitText(lineBreak);
+      wall.insertBefore(document.createElement('wbr'),tail);
+    }
     const instrument=$('force-figure');
     if(instrument.getAttribute('data-kind')!==String(force)){
       D.renderForce(instrument,force,state.lang);

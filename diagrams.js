@@ -1073,8 +1073,8 @@
     if(kind===2) {
       metalPath(g,'M-28 99L0 128L28 99',m.hollow);
       metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
-      damage(onPhase(g,'housing-loss','1'),'M19 109L34 94L60 111L27 135Z');
-      damage(onPhase(g,'bar-loss','2'),'M-18 89H18V101L0 119L-18 101Z');
+      damage(onPhase(g,'housing-loss','2'),'M19 109L34 94L60 111L27 135Z');
+      damage(onPhase(g,'bar-loss','1'),'M-18 89H18V101L0 119L-18 101Z');
     }
   }
 
@@ -1128,8 +1128,8 @@
       const loose=onPhase(g,'loose-label','2');
       heading(loose,-213,353,en?'Plug':'内筒');
     } else {
-      damage(onPhase(g,'housing-loss','1'),'M157 275H227V300H157Z');
-      damage(onPhase(g,'bar-loss','2'),'M157 245H227V267H157Z');
+      damage(onPhase(g,'housing-loss','2'),'M157 275H227V300H157Z');
+      damage(onPhase(g,'bar-loss','1'),'M157 245H227V267H157Z');
     }
   }
   function attachmentSide(svg,m,kind) {

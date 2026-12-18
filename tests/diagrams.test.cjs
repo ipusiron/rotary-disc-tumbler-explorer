@@ -1149,3 +1149,14 @@ test('tool hit areas follow the moving grip, shaft, tip and wrench above the dis
   assert.match(frame({kind:'wrench',lift:1}).parts('wrench')[0].getAttribute('transform'),/^rotate/);
   assert.equal(draw('renderStack',{}).all().some(n=>n.dataset.toolDrag),false);
 });
+
+test('side and front drill views mark the same part for each option',()=>{
+  for (const render of [D.renderForceSide,D.renderDamage]) {
+    const svg=new Node('svg');
+    for (const phase of [0,1,2,0]) {
+      render(svg,2,phase,'ja','Title','Description');
+      const visible=svg.all().filter(n=>n.dataset.show===svg.dataset.phase).map(n=>n.dataset.part);
+      assert.deepEqual(visible,[[],['bar-loss'],['housing-loss']][phase]);
+    }
+  }
+});

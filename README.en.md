@@ -161,7 +161,7 @@ Choose a tool, then use the buttons under the model to compare examples. Choose 
 
 - Twist shows the direction of torque and one possible form of keyway deformation.
 - Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
-- Drill shows two independent examples. One affects the groove in the housing. The other affects the end of the locking bar.
+- Select Drill to compare two independent examples. “Bar damage” shows a broken locking bar tip. “Housing damage (groove wall)” shows a broken wall of the groove that holds the bar.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 
