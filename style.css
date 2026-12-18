@@ -384,7 +384,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .theory-card h4{margin:0;font-size:.94rem;line-height:1.45;color:var(--accent)}
 .theory-card h3{word-break:keep-all;overflow-wrap:anywhere;line-height:1.35}
 .kicker{font-size:.875rem;letter-spacing:.08em;color:var(--muted)}
-.theory-card svg{width:100%;height:auto;max-width:420px;justify-self:center;background:#fff;border:1px solid var(--border);border-radius:8px}
+.theory-card .theory-svg{width:100%;height:auto;max-width:420px;justify-self:center;background:#fff;border:1px solid var(--border);border-radius:8px}
 .theory-card p{line-height:1.65}
 .theory-card p a,.quiz-review{display:inline-block;padding:.75rem .2rem;margin:-.75rem -.2rem}
 .table-wrap{min-width:0;overflow-x:auto}
@@ -393,8 +393,6 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .card-table th,.card-table td{border:1px solid var(--border);padding:.3rem .4rem;text-align:left;vertical-align:top}
 .card-table thead th{background:var(--soft)}
 .card-table tbody th{font-weight:700}
-.other-tools{display:grid;gap:.2rem;margin:0;padding-left:1.2rem}
-.other-tools a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 .reference-links{display:flex;flex-wrap:wrap;gap:.25rem 1rem}
 .reference-links a,.reference-links .reference-book{min-height:44px;display:inline-flex;align-items:center}
 .theory-group,.theory-card{min-width:0;grid-template-columns:minmax(0,1fr)}
@@ -414,12 +412,18 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .survey-row meter::-webkit-meter-optimum-value{background:var(--accent);border-radius:1rem}
 .survey-row meter::-moz-meter-bar{background:var(--accent);border-radius:1rem}
 #theory-13 .note h4{margin-bottom:.25rem}
-.other-tools{padding:0;list-style:none}
-.other-tools a{border:1px solid var(--border);border-radius:.5rem;padding:.3rem .6rem;text-decoration:none;font-size:.9rem}
-.other-tools a:hover{background:var(--soft)}
+.other-tools{display:grid;gap:.5rem;min-width:0;margin:0;padding:0;list-style:none}
+.other-tools li{min-width:0}
+.other-tools a{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:.2rem;min-height:44px;height:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:.5rem;text-decoration:none;font-size:.9rem;line-height:1.4;font-weight:700;scroll-margin-top:5rem}
+.other-tools .tool-action{display:inline-flex;align-items:center;gap:.35rem;font-size:.8125rem;font-weight:500;color:var(--muted)}
+.other-tools .tool-action svg{flex:none;color:var(--accent)}
+.other-tools a:is(:hover,:focus-visible){background:var(--soft);border-color:var(--accent)}
+.other-tools a:is(:hover,:focus-visible) .tool-action{color:var(--accent);text-decoration:underline;text-underline-offset:.16em}
+@media(min-width:600px){#theory-17 .other-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1050px){#theory-17 .other-tools{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .reference-links{display:grid;gap:.2rem;font-size:.9rem}
 .reference-links a{display:block;align-content:center}
-@media(min-width:700px){#theory-07,#theory-17,#theory-18{grid-column:1 / -1}#theory-17 .other-tools{display:flex;flex-wrap:wrap;gap:.5rem}#theory-07,#theory-18{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#theory-07 h3,#theory-07 .quiz-back,#theory-18 h3,#theory-18 .quiz-back{grid-column:1/-1}#theory-07 svg,#theory-18 svg{grid-row:span 5}}
+@media(min-width:700px){#theory-07,#theory-17,#theory-18{grid-column:1 / -1}#theory-07,#theory-18{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#theory-07 h3,#theory-07 .quiz-back,#theory-18 h3,#theory-18 .quiz-back{grid-column:1/-1}#theory-07 .theory-svg,#theory-18 .theory-svg{grid-row:span 5}}
 @media(min-width:1050px){#theory-14,#theory-15,#theory-16{align-self:stretch}#theory-17 .card-table{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}#theory-17 .card-table caption{grid-column:1/-1}#theory-17 tbody{display:table;width:100%;border-collapse:collapse}}
 
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

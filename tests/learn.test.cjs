@@ -113,3 +113,22 @@ for (const lang of ['ja','en']) {
     assert.equal(T.quiz(lang).filter(q=>q.card==='13').length,1);
   });
 }
+
+for (const lang of ['ja','en']) {
+  test('tool links name their destination and announce a new tab on the button: ' + lang, () => {
+    const html = T.learning(lang), cards = cardsOf(html);
+    const notice = lang==='ja' ? '新しいタブで開く' : 'Open in a new tab';
+    const groups = [[1,[133]],[17,[133,134,135,136]],[18,[134]]];
+    assert.equal(html.split(notice).length-1,6);
+    for (const [number,days] of groups) {
+      const links = [...cards[number-1][0].matchAll(/<a href="https:\/\/ipusiron\.github\.io\/[^"]+"[^>]*>(.*?)<\/a>/g)];
+      assert.equal(links.length,days.length);
+      links.forEach(([link,body],i)=>{
+        assert.match(link,/target="_blank" rel="noopener noreferrer"/);
+        assert.ok(textOf(body).trim().startsWith('Day'+days[i]+' '));
+        assert.ok(textOf(body).trim().endsWith(notice));
+        assert.match(body,/<svg [^>]*aria-hidden="true"[^>]*focusable="false"/);
+      });
+    }
+  });
+}

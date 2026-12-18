@@ -382,8 +382,13 @@
     ['https://www.npa.go.jp/comment/result/seianki3/pckokuji.pdf', '国家公安委員会「指定建物錠の防犯性能の表示に関する基準」告示の試案（PDF）', 'National Public Safety Commission of Japan, Draft notice on security ratings (PDF)']
   ];
 
-  function external(url, label) {
-    return '<a href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + escape(label) + '</a>';
+  function external(url, label, action) {
+    const icon = '<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+      '<path d="M8 4H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4M11 2h7v7M18 2 9 11"/></svg>';
+    const body = action
+      ? '<span lang="en">' + escape(label) + '</span><span class="tool-action">' + escape(action) + icon + '</span>'
+      : escape(label);
+    return '<a href="' + escape(url) + '" target="_blank" rel="noopener noreferrer">' + body + '</a>';
   }
   function table(data, compare) {
     const [caption, head, rows] = data;
@@ -448,7 +453,7 @@
         (card[4] ? table(card[4], number === '17') : '') +
         (card[5] ? '<p class="small">' + escape(card[5]) + '</p>' : '') +
         (number === '13' ? ratingContext(en) : '') +
-        (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1]) + '</li>').join('') + '</ul>' : '') +
+        (tools.length ? '<ul class="other-tools">' + tools.map(tool => '<li>' + external(tool[0], tool[1], en ? 'Open in a new tab' : '新しいタブで開く') + '</li>').join('') + '</ul>' : '') +
         '</article>';
     });
     let first = 0;
