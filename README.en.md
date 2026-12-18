@@ -205,6 +205,9 @@ For the drill, first choose “Bar” or “Groove wall” under “Damage examp
 2. Drag the magenta dot along the arc in the front view.
 3. When the motion pauses, release the dot. Compare the side and front views, then drag the dot again.
 
+In the drill simulation, the gold guide stops inside the keyway while the bit continues forward and the hatched area in the side view grows.
+For the hole saw, compare the position of the gold guide with the rim of the cup around it.
+
 You can also use the button below the drawings to advance one stage at a time.
 Move the slider back to review a scene. “Reset motion” resets only the simulation.
 
