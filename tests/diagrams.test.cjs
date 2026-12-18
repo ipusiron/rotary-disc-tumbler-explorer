@@ -1557,3 +1557,42 @@ test('the two guide thumbnails have flat ends and the ring has two section marks
   }
   assert.equal(side.parts('loose-label')[0].dataset.show,'2');
 });
+
+test('hole saw scrubs the ring, then moves the plug, and reverses both in place',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  function show(phase,value){
+    D.renderForceSide(side,1,phase,'ja','Title','Body',value);
+    D.renderDamage(front,1,phase,'ja','Title','Body',value);
+    for(const svg of [side,front])assert.equal(svg.dataset.position,String(value));
+  }
+  show(1,-50);
+  const plug=side.parts('moving-plug')[0];
+  const ring=front.parts('cut-ring')[0];
+  assert.match(ring.getAttribute('clip-path'),/^url\(#ring-progress-/);
+  assert.equal(front.parts('spinning-rim')[0].getAttribute('transform'),'rotate(180)');
+  assert.equal(plug.getAttribute('transform'),'translate(0 0)');
+  show(2,50);
+  assert.equal(side.parts('moving-plug')[0],plug);
+  assert.equal(front.parts('cut-ring')[0],ring);
+  assert.equal(front.dataset.separating,'true');
+  assert.equal(front.parts('damage-caption')[0].textContent,'分離の途中');
+  assert.equal(plug.getAttribute('transform'),'translate(-137.5 0)');
+  show(2,100);
+  assert.equal(front.dataset.separating,undefined);
+  assert.equal(plug.getAttribute('transform'),'translate(-275 0)');
+  show(0,-100);
+  assert.equal(plug.getAttribute('transform'),'translate(0 0)');
+  assert.equal(side.parts('damage-caption')[0].textContent,'');
+});
+
+test('drill examples scale a strip in section and a circle in the front view',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  for(const [phase,value,part] of [[1,-25,'bar-loss'],[2,25,'housing-loss']]){
+    D.renderForceSide(side,2,phase,'en','Title','Body',value);
+    D.renderDamage(front,2,phase,'en','Title','Body',value);
+    assert.match(side.parts(part)[0].getAttribute('transform'),/scale\(0\.25 1\)/);
+    assert.match(front.parts(part)[0].getAttribute('transform'),/scale\(0\.25 0\.25\)/);
+    assert.equal(front.parts('damage-caption')[0].textContent,'Cutting');
+    assert.equal(front.parts('damage-carrier').length,1);
+  }
+});

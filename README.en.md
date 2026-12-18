@@ -188,10 +188,12 @@ You can also step through the motion with the buttons. Move the slider back to r
 
 Choose “Compare another outcome” to see a bent keyway. Switch to “Intact” to compare the shape of the opening. “Reset motion” resets only the simulation above.
 
-The hole saw and drill open directly in the comparison view. The lock is above the tool. On narrow screens, use “Side” and “Front” above the drawing to switch views.
+For the hole saw and drill, drag the tool in the lower half of either drawing. Release it to pause and inspect the lock above.
 
-- For the hole saw, choose “Plug out.” As the plug clears the housing in the side view, the opening appears in the front view.
-- The drill illustrations show two separate examples of damage. Compare the hatched areas on the bar and on the wall of the groove in the housing.
+- Drag the saw right to the middle to complete the orange ring. Continue to the right to see the plug separate and the opening appear in the front view. Drag left to rewind.
+- The drill starts in the center with the lock intact. Drag left to see damage to the bar or right to see damage to the groove wall in the housing. These are separate examples. Return to the center and compare the hatched areas.
+
+Use the buttons above the drawing to jump to a scene, or focus the slider below and use the arrow keys to step through it. On narrow screens, switching between “Side” and “Front” preserves your place. The position of the tool controls playback.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 

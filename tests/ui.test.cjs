@@ -77,6 +77,7 @@ function boot(lang, options = {}) {
     renderToolFace() {}, renderKit() {}, renderCountEdge() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
+    damageTravel:context.RotaryDiagrams.damageTravel,
     renderTurnDemo(side,front,scene) { drawn.push(scene); }
   };
   // The drawings of the disc tab: the real geometry, with the drawing
@@ -1563,3 +1564,54 @@ test('the slide cue ends when rotation begins and returns on rewind',()=>{
     assert.equal(page.elements.get('turn-demo').dataset.slide,String(value<=40));
   }
 });
+
+for(const lang of ['ja','en']) {
+  test(lang+' · hole saw and drill stay in sync across views, keyboard and pointer input',()=>{
+    const page=boot(lang,{rect:id=>({left:0,top:0,width:id==='force-model'?470:640,height:664})});
+    const el=id=>page.elements.get('force-'+id);
+    const choose=id=>click(page,'force-'+id);
+    const position=()=>Number(el('progress').value);
+    const at=(id,type,clientX,pointerId=1)=>page.listeners.get('force-'+id+':pointer'+type)({
+      clientX,pointerId,button:0,preventDefault(){},target:{closest(){return true;}}
+    });
+    for(const id of ['tab-tool','tool-kind-force','force-kind-1'])click(page,id);
+    assert.equal(position(),-100);
+    at('side','down',120);at('side','move',175,2);
+    assert.equal(position(),-100);
+    at('side','move',175);
+    assert.equal(position(),-50);
+    at('side','cancel',175);
+    assert.equal(position(),-100);
+    at('side','down',130);at('side','up',241);
+    assert.equal(position(),0);
+    assert.equal(el('phase-1').tabIndex,0);
+    choose('view-front');
+    at('model','down',220);at('model','up',272.5);
+    assert.equal(position(),50);
+    assert.equal(el('phase').dataset.partial,'true');
+    assert.match(text(page,'force-title'),lang==='ja'?/途中/:/sliding/);
+    choose('view-stack');
+    assert.equal(position(),50);
+    choose('phase-2');
+    assert.equal(position(),100);
+    assert.equal(el('phase').dataset.partial,'false');
+    choose('kind-2');
+    assert.equal(position(),0);
+    const key=(n,key)=>page.listeners.get('force-phase-'+n+':keydown')({key,preventDefault(){}});
+    key(0,'ArrowLeft');
+    assert.equal(position(),-100);
+    key(1,'ArrowRight');
+    assert.equal(position(),0);
+    page.listeners.get('force-progress:input')({target:{value:'47'}});
+    assert.equal(el('phase-2').tabIndex,0);
+    assert.match(text(page,'force-title'),lang==='ja'?/外筒/:/groove/);
+    at('side','down',300);at('side','up',200);
+    assert.ok(position()<0);
+    assert.equal(el('phase-1').tabIndex,0);
+    assert.match(text(page,'force-title'),lang==='ja'?/バー/:/bar/);
+    choose('kind-0');
+    assert.equal(el('playback').hidden,true);
+    choose('kind-2');
+    assert.equal(position(),0);
+  });
+}

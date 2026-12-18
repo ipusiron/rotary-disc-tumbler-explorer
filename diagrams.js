@@ -1451,16 +1451,18 @@
     } else {
       for(const [r,finish] of [[99,m.face],[93,m.black],[80,m.hollow]])oval(g,0,0,r,r,finish);
       if(kind===1){
+        const rim=layer(g,'spinning-rim');
         for(let i=0;i<18;i++){
-          const tooth=el(g,'g',{transform:'rotate('+(20*i)+')'});
+          const tooth=el(rim,'g',{transform:'rotate('+(20*i)+')'});
           metalPath(tooth,'M-13 -98L6 -100L13 -92L-9 -86Z',m.face);
           shine(tooth,'M-10 -96L5 -98','#fff',1.8);
         }
       } else {
         const tip=el(g,'g',{'data-part':'bit-end',transform:`translate(0 ${bitY})`});
         oval(tip,0,0,bitRadius,bitRadius,m.steel);
-        metalPath(tip,'M-17 -3L-3 -17L2 1L17 3L3 17L-2 -1Z',m.hollow);
-        shine(tip,'M-16 -3L-2 -1L3 16M16 3L2 1L-3 -16','#f6fbfb',1.4);
+        const bit=layer(tip,'spinning-bit');
+        metalPath(bit,'M-17 -3L-3 -17L2 1L17 3L3 17L-2 -1Z',m.hollow);
+        shine(bit,'M-16 -3L-2 -1L3 16M16 3L2 1L-3 -16','#f6fbfb',1.4);
       }
       const y=guideCenterY(kind);
       const guide=el(g,'g',{'data-part':'guide-end',transform:'translate(0 '+y+')'});
@@ -1471,9 +1473,84 @@
     }
   }
 
-  function projection(svg,kind,phase,lang,title,desc,front) {
+  // Horizontal movement is a playback control. It has no physical scale.
+  // The plug, guides and shell keep their original local coordinates.
+  const damageDrawings=new WeakMap();
+  const travel=front=>front?210:220;
+  function buildScrubber(svg,kind,front) {
+    const w=front?470:640;
+    const part=name=>svg.querySelector(`[data-part="${name}"]`);
+    const carrier=layer(svg,'damage-carrier');
+    const drawing=part(front?'attachment-end':'attachment-side');
+    const tool=el(carrier,'g',{transform:front?'translate(0 -2)':'translate(95 140) scale(.72)'});
+    tool.appendChild(drawing);
+    const grip=el(carrier,'g',{transform:`translate(${w/2} 638)`});
+    const left=metalPath(grip,'M-34 0L-21 -10V10Z','#096963','#096963');
+    const right=metalPath(grip,'M34 0L21 -10V10Z','#096963','#096963');
+    shine(grip,'M-8 -9V9M0 -9V9M8 -9V9','#096963',4);
+    el(svg,'rect',{x:0,y:418,width:w,height:246,fill:'transparent','data-damage-drag':front?'front':'side'});
+    const caption=text(svg,w-16,34,'',{'data-part':'damage-caption','font-weight':700,
+      'text-anchor':'end','font-size':25,fill:'#974008'});
+    const view={carrier,caption,left,right};
+    if(kind===1) {
+      view.plug=part('moving-plug');
+      view.rim=part('spinning-rim');
+      const id='ring-progress-'+(++titleSequence);
+      const mask=el(el(svg,'defs'),'clipPath',{id,clipPathUnits:'userSpaceOnUse'});
+      view.reveal=front?el(mask,'path',{}):el(mask,'rect',{x:-3,y:100,height:200});
+      view.ring=part('cut-ring');
+      view.ring.setAttribute('clip-path','url(#'+id+')');
+    } else {
+      view.bit=part('spinning-bit');
+      view.loss=bores.map(b=>part(b.part));
+    }
+    damageDrawings.set(svg,view);
+    return view;
+  }
+  function drawScrubber(svg,kind,front,value,en) {
+    const view=damageDrawings.get(svg)||buildScrubber(svg,kind,front);
+    const partial=value!==0 && Math.abs(value)!==100;
+    const label=kind===1 && value>0 ? (en?'Separating':'分離の途中') : (en?'Cutting':'削っている途中');
+    view.caption.setAttribute('opacity',partial?1:0);
+    const caption=partial?label:'';
+    if(view.caption.textContent!==caption)view.caption.textContent=caption;
+    view.left.setAttribute('opacity',value===-100 ? .2 : 1);
+    view.right.setAttribute('opacity',value===100 ? .2 : 1);
+    const x=n(value*travel(front)/200);
+    view.carrier.setAttribute('transform',`translate(${x} 0)`);
+    svg.setAttribute('data-position',value);
+    if(kind===1) {
+      const cut=Math.min(1,(value+100)/100),out=Math.max(0,value)/100;
+      if(front) {
+        // Reveal the existing dashed ring without altering its outline.
+        const a=2*Math.PI*cut;
+        const path=cut===1?'M-120 -120H120V120H-120Z':
+          `M0 0V-120A120 120 0 ${cut>.5?1:0} 1 ${n(Math.sin(a)*120)} ${n(-Math.cos(a)*120)}Z`;
+        view.reveal.setAttribute('d',path);
+        view.rim.setAttribute('transform',`rotate(${n(cut*360)})`);
+      } else {
+        view.reveal.setAttribute('width',n(34*cut));
+        view.plug.setAttribute('transform',`translate(${n(-275*out)} 0)`);
+      }
+      // Until the plug clears the housing, it still covers the opening.
+      if(out>0 && out<.96)svg.setAttribute('data-separating','true');
+      else svg.removeAttribute('data-separating');
+    } else {
+      const amount=Math.abs(value)/100;
+      if(front)view.bit.setAttribute('transform',`rotate(${n(360*amount)})`);
+      for(const [i,b] of bores.entries()){
+        const k=(i===0?value<0:value>0)?amount:1;
+        const x=front?b.cx:sectionBarShape.x,y=front?b.cy:0;
+        view.loss[i].setAttribute('transform',`translate(${x} ${y}) scale(${k} ${front?k:1}) translate(${-x} ${-y})`);
+      }
+    }
+  }
+  function projection(svg,kind,phase,lang,title,desc,front,value) {
     const key=kind+'-'+lang, en=lang==='en';
     if(svg.getAttribute('data-scene')!==key) {
+      damageDrawings.delete(svg);
+      svg.removeAttribute('data-position');
+      svg.removeAttribute('data-separating');
       const w=front?470:640;
       reset(svg,w,664,title,desc);
       const m=finishes(svg);
@@ -1489,14 +1566,15 @@
       svg.setAttribute('data-scene',key);
     }
     svg.setAttribute('data-phase',phase);
-    svg.childNodes[0].textContent=title;
+    if(kind>0 && value!==undefined)drawScrubber(svg,kind,front,value,en);
+    if(svg.childNodes[0].textContent!==title)svg.childNodes[0].textContent=title;
     svg.childNodes[1].textContent=(front ? (en?'Front. ':'正面。') : (en?'Side. ':'真横。'))+desc;
   }
-  function renderDamage(svg,kind,phase,lang,title,desc) {
-    projection(svg,kind,phase,lang,title,desc,true);
+  function renderDamage(svg,kind,phase,lang,title,desc,value) {
+    projection(svg,kind,phase,lang,title,desc,true,value);
   }
-  function renderForceSide(svg,kind,phase,lang,title,desc) {
-    projection(svg,kind,phase,lang,title,desc,false);
+  function renderForceSide(svg,kind,phase,lang,title,desc,value) {
+    projection(svg,kind,phase,lang,title,desc,false,value);
   }
   // An enlarged profile: both grooves use exactly the same scale.
   function cutOutline(x,y,bottom,r,half,top) {
@@ -2091,5 +2169,5 @@
     else if (kind === 'detainer') lessonDetainer(g,m,label);
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

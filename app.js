@@ -87,7 +87,7 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   const forceKinds = [['0','強制回転具','Turning tool'],['1','ホールソー','Hole saw'],['2','ドリル','Drill']];
@@ -342,6 +342,10 @@
               </div>
               ${toolGroup('force-phase',U('損傷の比較','Compare damage'),forcePhases)}
               <div class="stage" id="force-stage" data-view="stack">${svg('force-side','stage-stack')}${svg('force-model','stage-front')}</div>
+              <div id="force-playback" hidden>
+                <input type="range" min="-100" max="100" step="1" value="0" id="force-progress" list="force-stops" aria-label="${U('損傷の変化を追う','Review the damage')}" aria-describedby="force-caption">
+                <datalist id="force-stops"><option value="-100"></option><option value="0"></option><option value="100"></option></datalist>
+              </div>
             </div>
             <div class="status tool-status" aria-live="polite" aria-atomic="true">
               <strong id="force-title"></strong><p id="force-body"></p>
@@ -479,6 +483,92 @@
     }
   }
 
+  // The saw follows one sequence. The two drill examples branch from
+  // an intact centre, never from each other. Buttons jump to the landmarks.
+  const damageMarks=kind=>kind===2?[0,-100,100]:[-100,0,100];
+  const damageOrder=()=> (tool.force===2?[1,0,2]:[0,1,2]).map(i=>'force-phase-'+i);
+  function damageScene(kind,value) {
+    const phase=kind===1 ? (value===-100?0:value<=0?1:2) : (value===0?0:value<0?1:2);
+    const percent=phase===0?0:kind===1 && phase===1?value+100:Math.abs(value);
+    return {phase,percent,partial:percent>0 && percent<100};
+  }
+  let damageDrag=null;
+  function seekDamage(value) {
+    if(tool.force<1)return;
+    const next=clamp(Math.round(value),-100,100);
+    if(next===tool.damage)return;
+    tool.damage=next;
+    tool.phase=damageScene(tool.force,next).phase;
+    $('force-stage').dataset.scrub='true';
+    renderForce();
+  }
+  function endDamageDrag(restore=true) {
+    const d=damageDrag;
+    if(!d)return;
+    damageDrag=null;
+    if(d.svg.hasPointerCapture(d.id))d.svg.releasePointerCapture(d.id);
+    if(restore && d.kind===tool.force)seekDamage(d.start);
+  }
+  function bindDamage() {
+    on('force-progress','input',e=>{
+      const v=Number(e.target.value);
+      endDamageDrag();
+      seekDamage(v);
+    });
+    for(const id of ['force-side','force-model']){
+      const svg=$(id),front=id==='force-model';
+      on(id,'pointerdown',e=>{
+        if(tool.force<1 || damageDrag || e.button!==0 || e.isPrimary===false ||
+           !e.target.closest('[data-damage-drag]'))return;
+        const width=svg.getBoundingClientRect().width;
+        if(!width)return;
+        e.preventDefault();
+        const travel=width*D.damageTravel(front)/(front?470:640);
+        damageDrag={svg,id:e.pointerId,kind:tool.force,x:e.clientX,start:tool.damage,travel};
+        svg.setPointerCapture(e.pointerId);
+      });
+      function move(e) {
+        const d=damageDrag;
+        if(!d || d.svg!==svg || d.id!==e.pointerId)return;
+        const dx=e.clientX-d.x;
+        if(!d.moved && Math.abs(dx)<3)return;
+        d.moved=true;
+        const v=d.start+dx*200/d.travel;
+        seekDamage(Math.abs(v)<5?0:v>96?100:v< -96?-100:v);
+      }
+      on(id,'pointermove',move);
+      on(id,'pointerup',e=>{
+        if(damageDrag?.svg!==svg || damageDrag.id!==e.pointerId)return;
+        move(e);endDamageDrag(false);
+      });
+      for(const name of ['pointercancel','lostpointercapture'])on(id,name,e=>{
+        if(damageDrag?.svg===svg && damageDrag.id===e.pointerId)endDamageDrag();
+      });
+    }
+  }
+  function showDamageProgress(data) {
+    const saw=tool.force===1;
+    const {phase,percent,partial}=damageScene(tool.force,tool.damage);
+    $('force-phase').dataset.partial=String(partial);
+    const label=saw ? (phase===2?U('内筒の分離','Separation'):U('輪','Ring')) :
+      (phase===1?U('バー','Bar'):U('外筒','Housing'));
+    const position=phase===0 ? data.labels[0] : label+' '+percent+'%';
+    const slider=$('force-progress');
+    slider.value=String(tool.damage);
+    slider.setAttribute('aria-valuetext',position);
+    if(!partial)return;
+    if(saw && phase===2) {
+      data.titles[phase]=U('内筒が外れる途中です','The plug is sliding out');
+      data.bodies[phase]=U('横の図で内筒が左へ動きます。外筒から抜けると、正面に空洞が見えます。','In the side view, the plug moves left. The opening appears in the front view as the plug clears the housing.');
+    } else if(saw) {
+      data.titles[phase]=U('輪ができる途中です','A ring is forming');
+      data.bodies[phase]=U('横の図では上下の2か所に、正面の図では輪に沿って、オレンジ色の跡が広がります。','Watch the two orange marks grow in the side view and the arc extend in the front view.');
+    } else {
+      data.titles[phase]=phase===1?U('バーの先が削れています','The end of the bar is being cut'):U('外筒の溝の壁が削れています','The groove wall is being cut');
+      data.bodies[phase]=U('正面の円と横の帯は、同じ部分を別の角度から見たものです。中央に戻すと損傷前の図になります。','The circle and the strip show the same area from different angles. Return to the center to see the intact lock.');
+    }
+  }
+
   // Opening the bent-keyway example should not change the view chosen
   // in the other comparisons or the picking simulator.
   const forceView=()=>tool.force===0?tool.compareView:tool.view;
@@ -490,10 +580,11 @@
       if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
     }
     if (force<0) return;
-    setText('damage-action',force===0 ? U('道具を動かして内筒を見よう','Move the tool and watch the plug') : U('損傷前と見比べよう','Compare the damage with the intact lock'));
+    setText('damage-action',force===0 ? U('道具を動かして内筒を見よう','Move the tool and watch the plug') : U('道具をドラッグして変化を見よう','Drag the tool to see what changes'));
     $('turn-demo').hidden=force!==0;
     $('force-comparison').hidden=force===0 && !tool.compare;
-    if(force===0) renderTurn();
+    $('force-playback').hidden=force===0;
+    if(force===0) { $('force-phase').dataset.partial='false'; renderTurn(); }
     showSpecimen('force-canvas',specimenKeys[force]);
     const examples=[
       {
@@ -518,7 +609,7 @@
         concept:U('金属を削るのは筒の縁に並んだ刃です。中央の金色のガイドは刃より手前に突き出しています。横から見ると、ガイドと刃の長さの違いが分かります。','Teeth around the rim cut a ring. The flat gold guide projects beyond the teeth. The side view shows how far the two parts extend.'),
         note:U('正面から見た輪を真ん中で切ると、横の断面では離れた2か所に削った跡が現れます。','A slice through the center of the ring shows two separate cuts in the side view.'),
         feature:U('筒の縁に刃が並んでいます。この模型では、中央の金色の部品が鍵の形をしたガイドです。鍵穴に収まり、筒の中心がずれるのを防ぎます。','Teeth line the rim of the cup. In this model, the gold key-shaped guide fits the keyway to keep the cup centered.'),
-        caption:U('内筒と外筒に注目','Compare the plug and housing'),
+        caption:U('下のホールソーを右へドラッグすると、輪ができて内筒が外れます。左へ動かすと戻せます。','Drag the saw to the right to see the ring form and the plug separate. Drag left to rewind.'),
         labels:[U('損傷前','Intact'),U('削れた輪','Ring cut'),U('内筒の分離','Plug out')],
         titles:[U('外筒の中に内筒が収まっています','The plug sits inside the housing'),U('内筒を留める部分が輪の形に削れました','A ring of metal has been cut away'),U('外筒を残して内筒が外れました','The plug has separated from the housing')],
         bodies:[
@@ -534,7 +625,7 @@
         concept:U('ドリルは円の内側も削ります。正面から見た橙色の円は刃が通った範囲です。同じ穴を横から切って見ると、帯の形に見えます。','The drill removes material across the circle. The orange circle marks the path of the bit from the front. A lengthwise section of the same hole looks like a strip.'),
         note:U('③の斜線は、金属が削れた範囲です。バーが壊れた場合と、バーを受ける外筒の溝の壁が壊れた場合を、別々の例として比べます。','Hatching in step 3 marks missing metal. Compare two separate examples of damage, one to the bar and one to the groove wall in the housing.'),
         feature:U('金色の部品はガイド、らせん状の溝がある部品が刃です。','The gold-colored part is a guide. The drill bit has spiral grooves.'),
-        caption:U('バーと溝のどちらが壊れた？','Which part is damaged, the bar or the groove?'),
+        caption:U('下のドリルを左右にドラッグします。左はバー、右は外筒の例です。中央に戻すと損傷前です。','Drag the drill left for damage to the bar or right for damage to the housing. Return to the center to reset.'),
         labels:[U('損傷前','Intact'),U('バーの破壊','Bar damage'),U('外筒（バーを受ける溝の壁）の破壊','Housing damage (groove wall)')],
         titles:[U('バーが内筒と外筒にまたがっています','The bar bridges the two parts'),U('バーの先が壊れています','The end of the bar is broken'),U('バーを受ける溝の壁が壊れています','The groove wall in the housing is broken')],
         bodies:[
@@ -546,19 +637,33 @@
       }
     ];
     const data=examples[force];
+    if(force>0)showDamageProgress(data);
+    const group=$('force-phase'),first=$(damageOrder()[0]);
+    if(group.firstElementChild!==first)group.insertBefore(first,group.firstElementChild);
+    for(const [id] of forcePhases) {
+      const b=$('force-phase-'+id),active=Number(id)===phase;
+      b.tabIndex=active?0:-1;
+      b.setAttribute('aria-checked',String(active));
+    }
     for(const [id,value] of [['name',data.name],['point',data.point],['concept',data.concept],['note',data.note],['caption',data.caption],['feature',data.feature],
       ['title',data.titles[phase]],['body',data.bodies[phase]],['aha',data.why]]) setText('force-'+id,value);
     $('force-phase').dataset.kind=String(force);
     data.labels.forEach((label,i)=>setText('force-phase-'+i,label));
-    // Keep the verb together when the wall label wraps on a phone.
-    const wall=$('force-phase-2'), lineBreak=wall.textContent.indexOf('溝の壁');
-    if (lineBreak>0 && wall.childNodes.length===1) {
-      const tail=wall.firstChild.splitText(lineBreak);
-      wall.insertBefore(document.createElement('wbr'),tail);
+    // In a narrow row the parenthetical explanation moves out of view.
+    // Keep the complete name available to assistive technology.
+    const wall=$('force-phase-2');
+    wall.setAttribute('aria-label',data.labels[2]);
+    const parts=force===2 && wall.childNodes.length===1 && data.labels[2].match(/^(.*?)( ?[（(].*?[）)])(.*)$/);
+    if(parts){
+      const [,start,detail,end]=parts;
+      const note=document.createElement('span');
+      note.className='wall-detail';
+      note.textContent=detail;
+      wall.replaceChildren(start,note,end);
     }
     $('force-canvas').setAttribute('aria-label',data.name+U('を回す',' · Rotate'));
-    D.renderForceSide($('force-side'),force,phase,state.lang,U('断面図　','Side section · ')+data.titles[phase],data.bodies[phase]);
-    D.renderDamage($('force-model'),force,phase,state.lang,U('正面図　','Front view · ')+data.titles[phase],data.bodies[phase]);
+    D.renderForceSide($('force-side'),force,phase,state.lang,U('断面図　','Side section · ')+data.titles[phase],data.bodies[phase],tool.damage);
+    D.renderDamage($('force-model'),force,phase,state.lang,U('正面図　','Front view · ')+data.titles[phase],data.bodies[phase],tool.damage);
   }
 
 
@@ -701,7 +806,7 @@
     endToolDrag();
     const { mode, tension, tried } = tool.mech;
     const force = tool.kind === 'force', simple = mode === 'none', trap = mode === 'trap';
-    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,forceView()],['force-kind',forceKinds,String(tool.force)],['force-phase',forcePhases,String(tool.phase)]]) {
+    for (const [name, choices, value] of [['tool-kind',toolKinds,tool.kind],['tool-groove',grooveKinds,mode],['tool-view',VIEWS,tool.view],['force-view',forceViews,forceView()],['force-kind',forceKinds,String(tool.force)]]) {
       for (const [id] of choices) {
         const b = $(name+'-'+id);
         b.tabIndex = id === (value==='-1' ? '0' : value) ? 0 : -1;
@@ -916,6 +1021,7 @@
 
   function bindTool() {
     bindTurnDemo();
+    bindDamage();
     on('tool-settings','toggle',e=>{state.open.toolSettings=e.target.open;});
     function reset(mode) {
       finishToolTurn();
@@ -941,6 +1047,7 @@
     radioKeys(toolKinds.map(([id])=>'tool-kind-'+id),id=>{
       if (tool.kind === id.slice(10)) return;
       const view=tool.view;
+      endDamageDrag();
       tool.kind = id.slice(10); tool.force = -1; tool.phase = 0;
       reset(tool.mech.mode);
       tool.view=view;
@@ -953,6 +1060,7 @@
     });
     on('tool-hints','click',()=>{tool.hints=!tool.hints; renderTool();});
     radioKeys(forceViews.map(([id])=>'force-view-'+id),id=>{
+      endDamageDrag();
       if(tool.force===0) tool.compareView=id.slice(11);
       else tool.view=id.slice(11);
       renderTool();
@@ -961,11 +1069,20 @@
       const next=Number(id.slice(11));
       if(next!==tool.force) {
         cancelTurn();
+        endDamageDrag();
         tool.force=next; tool.phase=0; tool.progress=0; tool.compare=false;
+        tool.damage=damageMarks(next)[0];
+        $('force-stage').dataset.scrub='false';
         renderTool();
       }
     });
-    radioKeys(forcePhases.map(([id])=>'force-phase-'+id),id=>{tool.phase=Number(id.slice(12)); renderTool();});
+    radioKeys(damageOrder,id=>{
+      endDamageDrag();
+      tool.phase=Number(id.slice(12));
+      tool.damage=damageMarks(tool.force)[tool.phase];
+      $('force-stage').dataset.scrub='false';
+      renderTool();
+    });
     radioKeys(grooveKinds.map(([id])=>'tool-groove-'+id),id=>{
       if (tool.mech.mode !== id.slice(12)) { reset(id.slice(12)); renderTool(); }
     });
@@ -1718,6 +1835,7 @@
   }
 
   function pause() {
+    endDamageDrag();
     cancelTurn();
     cancelToolDrag();
     finishToolTurn();
@@ -1857,12 +1975,14 @@
 
   // A group of radio buttons: a click chooses one; the arrow keys (and Home
   // and End) move to another and choose it.
-  function radioKeys(ids,choose,visibleCount=()=>ids.length) {
-    ids.forEach((id,i)=>{
+  function radioKeys(choices,choose,visibleCount) {
+    const ordered=typeof choices==='function'?choices:()=>choices;
+    ordered().forEach(id=>{
       on(id,'click',()=>choose(id));
       on(id,'keydown',e=>{
         const step=['ArrowRight','ArrowDown'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0;
-        const length=visibleCount();
+        const ids=ordered(),i=ids.indexOf(id);
+        const length=visibleCount?visibleCount():ids.length;
         const target=e.key==='Home'?0:e.key==='End'?length-1:step?(i+step+length)%length:null;
         if(target===null)return;
         e.preventDefault();
@@ -2343,12 +2463,15 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();render();}});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&keyDrag){event.preventDefault();finishKeyDrag();render();}});
   document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && damageDrag){ event.preventDefault(); endDamageDrag(); }
     if(event.key==='Escape' && (turnDrag || turnFrame)) { event.preventDefault(); cancelTurn(); }
     if(event.key==='Escape' && toolDrag) { event.preventDefault(); cancelToolDrag(); }
   });
   window.addEventListener('resize',cancelToolDrag);
   window.addEventListener('resize',cancelTurn);
   window.addEventListener('blur',cancelTurn);
+  window.addEventListener('resize',()=>endDamageDrag());
+  window.addEventListener('blur',()=>endDamageDrag());
   window.addEventListener('blur',()=>{cancelToolDrag();if(keyDrag){finishKeyDrag();render();}});
   reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion || toolMotion || turnFrame){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
