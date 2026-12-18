@@ -239,11 +239,20 @@ With no disc to check that position, both pass it equally well.
 We keep the empty slot fixed at position 9. Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
 There are still 387,420,489 possible key shapes. Choose a slot number to add or remove just that disc.
 
-#### What if a disc treats different depths alike?
+#### Can two different keys open the same lock?
 
-Choose 9 discs again and open “Explore further.” Initially, only disc 1 groups depths 1 and 2 together.
-This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
-The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
+Choose 9 discs again and open “Explore further.” Two keys that differ at one position tilt that disc to different angles.
+Compare where the teal locking bar enters the lower edge of the disc in the close-ups.
+
+- **One wide cut** accepts the bar at two nearby angles, shown here with key depths 1 and 2.
+- **Two separate deep cuts** each accept the bar at a different angle, shown here with depths 1 and 3.
+
+In both examples, the bar fits far enough into the disc. If the other eight discs line up, either key opens the lock.
+In “Open with tools,” the dummy grooves and the half cut on a trap tumbler stop the bar partway in. The half cut in this model is as wide as the full cut B but only half as deep.
+
+The diagrams illustrate the principle. The calculator below groups adjacent depths in each slot. Grouping 1 and 3 also includes 2. The lock on the other tabs stays the same.
+Initially, only slot 1 groups depths 1 and 2 together. This gives four groups per edge. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
+Each of the other eight slots still has nine choices. The total is 7 × 9⁸ = 301,327,047 patterns.
 
 For a smaller example, select “Clear all groups,” set both Depths and Discs to 2 and choose “Either side.”
 

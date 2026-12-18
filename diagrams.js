@@ -2001,6 +2001,98 @@
     }
   }
 
+  // Use the same C-shaped plate and pivot as the key tab. The two examples
+  // compare different key depths on ONE plate. They do not alter the lock.
+  function renderGatePair(svg,kind,lang) {
+    const c=core(), en=lang==='en', wide=kind==='wide', second=wide?2:3;
+    const title=wide ? (en?'One wide cut':'幅の広い切り欠きが1つ') :
+      (en?'Two separate cuts':'深い切り欠きが2つ');
+    reset(svg,360,272,title,en?
+      `The same disc at key depths 1 and ${second}. The bar enters far enough in both views. The lower panels enlarge the framed area.`:
+      `同じディスクを段差1と段差${second}で比較。下は枠の中の拡大図です。どちらもバーが必要な深さまで入ります。`);
+    const m=finishes(svg,true), pivot=c.DISC.pivot;
+    const a=c.discShape('L',second), b=c.discShape('L',1);
+    const i=a.parts.indexOf('cut'), j=b.parts.indexOf('cut');
+    // Two nearby openings overlap. Keep their outside walls and join the
+    // floors. For the separate cuts retain the intervening rim.
+    const middle=wide?[]:a.points.slice(i+2,i+4).concat(b.points.slice(j,j+2));
+    const outline=a.points.slice(0,i+2).concat(middle,b.points.slice(j+2));
+    const floors=wide?[[a.points[i+1],b.points[j+2]]]:
+      [a.points.slice(i+1,i+3),b.points.slice(j+1,j+3)];
+    line(svg,180,9,180,264,{stroke:'#c6d4d8','stroke-width':1,'stroke-dasharray':'4 4'});
+    for(const [k,depth] of [1,second].entries()){
+      const x=90+180*k, angle=c.poseAngle('L',depth);
+      const panel=el(svg,'g',{'data-part':'gate-view','data-key-depth':depth,'data-angle':angle});
+      const rotate=p=>c.rotateAbout(p,pivot,angle);
+      const label=en?'Depth '+depth:'段差'+depth;
+      text(panel,x,21,label,{'font-weight':700,'text-anchor':'middle','font-size':19});
+      // The locking bar stays on the plug centerline as the plate swings.
+      function draw(parent,scale,y,zoom) {
+        const at=([px,py])=>[n(x+px*scale),n(y-py*scale)];
+        const project=p=>at(rotate(p));
+        const path='M'+points(outline.map(project))+'Z';
+        metalPath(parent,path,m.blue,C.leftEdge,zoom?2:1.25)
+          .setAttribute('data-part',zoom?'gate-detail':'gate-disc');
+        for(const floor of floors){
+          line(parent,...project(floor[0]),...project(floor[1]),
+            {stroke:'#143c59','stroke-width':zoom?3:1.5,'data-part':'gate-floor'});
+        }
+        if(!zoom){
+          for(const hole of a.holes){
+            const center=project(hole.at);
+            oval(parent,...center,hole.r*scale,hole.r*scale,'#f6fafb',C.leftEdge,1.15);
+          }
+          oval(parent,...at(pivot),c.DISC.rod*scale,c.DISC.rod*scale,m.steel,ink,1);
+          const keyLeft=at([c.keyEdgeX('L',depth),c.KEY.thick]);
+          metalPath(parent,'M'+keyLeft.join(' ')+'H'+(x+c.KEY.half*scale)+'v'+(2*c.KEY.thick*scale)+'H'+keyLeft[0]+'Z',m.brass,C.keyEdge,1);
+        }
+        drawBarFront(parent,at,1).setAttribute('fill',m.green);
+      }
+      const unit=6, y=87, zoom=unit*5, top=170, h=96, w=166;
+      const focus=c.DISC_BOTTOM-.35;
+      const center=y+unit*focus;
+      draw(panel,unit,y,false);
+      const box={x:x-w/10,y:center-h/10,width:w/5,height:h/5,rx:2};
+      el(panel,'rect',{...box,fill:'none',stroke:'#fff','stroke-width':3});
+      el(panel,'rect',{...box,fill:'none',stroke:C.selected,'stroke-width':1.6});
+      for(const s of [-1,1])line(panel,x+s*w/10,center+h/10,x+s*w/2,top,
+        {stroke:C.stroke,'stroke-width':1.2});
+      const id='gate-lens-'+(++titleSequence);
+      const rect={x:x-w/2,y:top,width:w,height:h,rx:6};
+      const clip=el(el(panel,'defs'),'clipPath',{id});
+      el(clip,'rect',rect);
+      const lens=el(panel,'g',{'clip-path':'url(#'+id+')','data-part':'gate-lens'});
+      el(lens,'rect',{...rect,fill:'#edf4f6'});
+      draw(lens,zoom,top+h/2-focus*zoom,true);
+      el(panel,'rect',{...rect,fill:'none',stroke:C.stroke,'stroke-width':1.4});
+    }
+  }
+
+  // Each enlarged opening is shown empty, at one common scale. The dashed
+  // line is the full cut's floor, not the travel limit of the bar.
+  function renderGateDepths(svg,lang) {
+    const c=core(), en=lang==='en', scale=52, edge=70;
+    reset(svg,360,104,en?'Groove depths':'溝の深さを比べる',en?
+      'Only the full cut reaches the dashed line. The dummy groove and the half cut are shallower.':
+      '破線に届くのは本物の切り欠きだけです。ダミーの溝と半切り欠きは浅く、破線に届きません。');
+    const m=finishes(svg,true);
+    const samples=[
+      [60,c.CUT_WIDTH,c.CUT_DEPTH,en?'Full cut B':'本物のB溝'],
+      [180,DUMMY_WIDTH,c.DUMMY_DEPTH,en?'Dummy':'ダミー溝'],
+      [300,c.CUT_WIDTH,c.CUT_DEPTH/2,en?'Half cut':'半切り欠き']
+    ];
+    for(const [x,width,depth,name] of samples){
+      const half=width*scale/2, top=edge-depth*scale;
+      const group=el(svg,'g',{'data-part':'depth-sample','data-width':width,'data-depth':depth});
+      metalPath(group,cutOutline(x,5,edge,50,half,top),m.blue,C.leftEdge);
+      line(group,x-half,top,x+half,top,{stroke:depth===c.CUT_DEPTH?C.good:C.blocked,'stroke-width':4});
+      text(group,x,94,name,{'font-size':18,'text-anchor':'middle','font-weight':700});
+    }
+    const ref=edge-c.CUT_DEPTH*scale;
+    line(svg,3,ref,357,ref,{stroke:'#fff','stroke-width':2.5});
+    line(svg,3,ref,357,ref,{stroke:ink,'stroke-width':2,'stroke-dasharray':'6 4','data-part':'depth-reference'});
+  }
+
   // The illustrated fifth slot is the same in the key, lens and disc.
   function renderCountEdge(svg,{lang,side,depth=2}) {
     const c=core(), en=lang==='en', left=side==='L';
@@ -2460,5 +2552,5 @@
     else if (kind === 'detainer') lessonDetainer(g,m,label);
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderGrooveProfile, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderGatePair, renderGateDepths, renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderGrooveProfile, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

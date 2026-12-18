@@ -300,7 +300,7 @@
           <p>${U('④の「ダミーの溝」で選べる3つのパターンを比べます。図は段差2の右のディスクを正面から見たものです。下端の溝の間隔を広げ、破線で本物の切り欠き（B溝）の深さを示しています。④で「全部」を選び、6番の正面図と見比べてください。','Compare the three dummy groove settings in step 4. Each diagram shows the lower edge of a right disc at step 2, seen from the front. The grooves are spaced farther apart for clarity. The dashed line marks the depth of the full cut B. In step 4, choose “All” and compare the front view of disc 6.')}</p>
           <div class="groove-examples">${grooveExamples()}</div>
           <p class="small">${U('「全部」でも、ダミーの溝は段差によって違います。段差0・1ではA溝だけ、2・3ではA溝とC溝、4ではC溝だけです。','With “All” selected, the dummy grooves depend on the step. Steps 0 and 1 have A only, steps 2 and 3 have A and C, and step 4 has C only.')}</p>
-          <p class="kit-result">${U('半切り欠きのあるディスクを<strong>トラップタンブラー</strong>と呼びます。半切り欠きにバーが入ると、手応えはB溝に入ったときと似ています。ところが、バーの先は外筒の溝に残り、内筒は途中で止まります。','A disc with a half cut is called a <strong>trap tumbler</strong>. The half cut can feel like B, but the tip of the bar stays in the housing groove and stops the plug from turning farther.')}</p>
+          <p class="kit-result">${U('半切り欠きのあるディスクを<strong>トラップタンブラー</strong>と呼びます。半切り欠きにバーが入ると、手応えはB溝に入ったときと似ています。ところが、バーの先は外筒の溝に残り、内筒は途中で止まります。「鍵違いを数える」の発展では、2つの切り欠きがどちらも深い例と比べられます。','A disc with a half cut is called a <strong>trap tumbler</strong>. The half cut can feel like B, but the tip of the bar stays in the housing groove and stops the plug from turning farther. Compare this with the two deep cuts under “Explore further” on the “How many keys?” tab.')}</p>
         </section>
       </div>
       <div id="pick-panel">
@@ -1385,9 +1385,29 @@
     return `<details id="count-advanced"${state.open.groups?' open':''}>
       <summary>${U('形の違う2本の鍵で、同じ錠が開く？','Can two different keys open the same lock?')}</summary>
       <div class="group-lab">
-        <p>${U('元の鍵と、刻みを1か所だけ深くした鍵を比べます。この模型では、ディスクがその差を見分けられないと、どちらでも開きます。','Start with a key that opens the lock. Make a second key with just one cut a little deeper. If the disc at that position accepts both depths, both keys open the same lock in this model.')}</p>
-        <p><strong>${U('作れる鍵の種類は減りません。','You can still make just as many key shapes.')}</strong>${U('それでも、錠が区別できる鍵の種類は減ります。',' Yet the lock can tell fewer of them apart.')}</p>
-        <p id="group-example" class="note">${U('下の図では、1番のディスクだけが段差1と2を区別しません。たった1枚で、錠が区別できる鍵は何通り減るでしょうか。','In the diagram, only disc 1 treats depths 1 and 2 alike. How many fewer keys can the lock tell apart when just one disc changes?')}</p>
+        <p>${U('刻みが1か所だけ違う2本の鍵を比べます。各図の左右は、同じディスクにそれぞれの鍵を差した様子です。段差が違うと、ディスクの傾きも変わります。','Compare two keys that differ at just one position. Each pair of pictures shows the same disc at two angles, one for each key.')}</p>
+        <p>${U('下の枠は、青いディスクの下端を5倍に拡大した図です。青緑のロッキングバーが外筒の溝から抜けるまで入れば十分です。切り欠きの底に触れる必要はありません。','The 5× close-ups show the lower edge of the blue disc. The teal locking bar only needs to move far enough to clear the housing groove. It can leave a gap at the bottom of the cut.')}</p>
+        <div class="gate-pairs">
+          <figure>
+            <figcaption>${U('幅の広い切り欠きが1つ','One wide cut')}</figcaption>
+            ${svg('gate-wide')}
+            <p>${U('段差1と2では、同じ切り欠きの中でバーが入る位置が変わります。','At depths 1 and 2, the bar fits into different parts of the same opening.')}</p>
+          </figure>
+          <figure>
+            <figcaption>${U('深い切り欠きが2つ','Two separate deep cuts')}</figcaption>
+            ${svg('gate-double')}
+            <p>${U('角度がもっと離れた例です。段差1と3で別々の切り欠きにバーが入ります。','Here the angles are farther apart. Depths 1 and 3 bring different openings over the bar.')}</p>
+          </figure>
+        </div>
+        <p><strong>${U('どちらの例も、ほかの8枚がそろえば、2本の鍵で同じ錠が開きます。','In both examples, either key opens the same lock if the other eight discs line up.')}</strong></p>
+        <figure class="gate-depths">
+          <figcaption>${U('ダミーの溝とは何が違う？','How do dummy grooves differ?')}</figcaption>
+          ${svg('gate-depths')}
+          <p>${U('破線は本物の切り欠き（B溝）の深さです。「道具で開ける」のダミーの溝（A溝・C溝）やトラップの半切り欠きは浅く、バーが途中で止まります。この模型の半切り欠きは、B溝と同じ幅でも深さは半分です。','The dashed line marks the depth of the full cut B. In “Open with tools,” dummy grooves A and C and the half cut on a trap tumbler stop the bar partway in. In this model the half cut is as wide as B but only half as deep.')}</p>
+        </figure>
+        <p class="small">${U('図は仕組みを示す例です。下の計算では隣り合う段差だけをまとめます。1と3を同じ組にすると、間の2も含まれます。ほかのタブの錠前は変わりません。','The pictures illustrate the principle. The calculator below groups adjacent depths only, so grouping 1 and 3 also includes 2. The lock on the other tabs stays the same.')}</p>
+        <p><strong>${U('作れる鍵の種類が変わらなくても、錠が区別できる組み合わせは減ります。','The number of key shapes stays the same, but the lock can distinguish fewer patterns.')}</strong></p>
+        <p id="group-example" class="note">${U('最初の設定では、1番の部屋だけ段差1と2を1組にします。これだけで、全体の組み合わせは何通り減るでしょうか。','In the starting example, only slot 1 groups depths 1 and 2. How many patterns does this one change eliminate in total?')}</p>
         <p id="group-no-disc" class="note" hidden>${U('今は9部屋とも空です。④でディスクを1枚以上入れると、段差を選べます。','All slots are empty. Fit at least one disc in step 4 to explore depth groups.')}</p>
         <div id="group-experiment">
           <div class="group-heading">
@@ -1541,7 +1561,7 @@
     setText('group-original',fmt(original));
     setText('group-total',fmt(total));
     if(!discs)return;
-    setText('group-label',U(`${n}番で区別しない段差にチェック`,`Select depths to group in slot ${n}`));
+    setText('group-label',U(`${n}番で同じ組にする段差を選ぶ`,`Select depths to group in slot ${n}`));
     $('group-example').hidden=selected!==0 || empty[0] || steps<3 || !joins.every((row,i)=>row.every((joined,j)=>joined===(i===0 && j===1)));
     const row=joins[selected];
     for(let i=0;i<=C.MAX_DEPTH;i++){
@@ -1562,7 +1582,7 @@
     const rule=both ? U(`左右にそれぞれ${size}組で、合わせて${2*size}通り。段差0を含む組は左右共通なので、1つ引きます。`,`Each edge has ${size} ${size===1?'group':'groups'}, giving ${2*size} in total. Subtract one because both edges share the group containing 0.`):
       U('片側だけなので、組の数がそのまま通り数になります。','With one edge, each group counts once.');
     const expression=both ? `2 × ${size} − 1 = ${factors[selected]}` : String(size);
-    setText('group-rule',rule+U(`${n}番は${expression}通りです。`,` Disc ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
+    setText('group-rule',rule+U(`${n}番の部屋では${expression}通りです。`,` Slot ${n} contributes ${expression} ${size===1?'choice':'choices'}.`));
     $('group-product').hidden=discs===1;
     setText('group-product',factors.join(' × '));
     const changedSlots=factors.flatMap((factor,i)=>!empty[i] && factor<perPlace ? [i] : []);
@@ -1573,7 +1593,7 @@
       const i=changedSlots[0], fewer=perPlace-factors[i], rest=fmt(original/perPlace);
       setText('group-change',U(
         `${i+1}番では${perPlace}通りが${factors[i]}通りに減りました。残り${discs-1}枚の組み合わせは${rest}通りあります。どの組み合わせでも、${i+1}番で${fewer}通りずつ減ります。`,
-        `Disc ${i+1} can now tell ${factors[i]} patterns apart instead of ${perPlace}. That costs ${fewer} ${fewer===1?'pattern':'patterns'} for each of the ${rest} combinations on the other ${discs===2?'disc':'discs'}.`));
+        `Disc ${i+1} now contributes ${factors[i]} ${factors[i]===1?'choice':'choices'} instead of ${perPlace}. That costs ${fewer} ${fewer===1?'pattern':'patterns'} for each of the ${rest} combinations on the other ${discs===2?'disc':'discs'}.`));
       const loss=`${fewer} × ${rest} = ${fmt(original-total)}`;
       setText('group-loss',U(loss+'通り減少',loss+' fewer patterns'));
       return;
@@ -1602,6 +1622,8 @@
   }
 
   function bindGroups() {
+    for(const kind of ['wide','double']) D.renderGatePair($('gate-'+kind),kind,state.lang);
+    D.renderGateDepths($('gate-depths'),state.lang);
     const count=state.count;
     on('count-advanced','toggle',e=>{state.open.groups=e.target.open;});
     const ids=count.joins.map((_,i)=>'group-disc-'+(i+1));

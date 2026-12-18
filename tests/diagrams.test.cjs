@@ -1799,3 +1799,48 @@ test('the gold tip moves across the keyway, with matching front and lower projec
     }
   }
 });
+
+test('the two key depths tilt one plate over a fixed bar with one or two deep cuts',()=>{
+  for(const lang of ['ja','en']) for(const [kind,last,number] of [['wide',2,1],['double',3,2]]){
+    const svg=new Node('svg');
+    D.renderGatePair(svg,kind,lang);
+    const panels=svg.parts('gate-view');
+    assert.deepEqual(panels.map(p=>num(p,'data-key-depth')),[1,last]);
+    for(const [i,panel] of panels.entries()){
+      assert.equal(num(panel,'data-angle'),C.poseAngle('L',i?last:1));
+      const [lens]=panel.parts('gate-lens');
+      const floors=lens.parts('gate-floor');
+      assert.equal(floors.length,number);
+      const bars=panel.parts('bar-front');
+      assert.equal(bars.length,2);
+      const [bar]=lens.parts('bar-front');
+      assert.equal(num(bar,'data-drop'),C.BAR_TRAVEL);
+      const top=bar.getAttribute('points').split(' ').map(v=>v.split(',').map(Number)).slice(5,7);
+      assert.equal((top[0][0]+top[1][0])/2,90+180*i);
+      const [frame]=lens.childNodes;
+      for(const f of floors) for(const end of [1,2]) {
+        assert.ok(num(f,'x'+end)>num(frame,'x') && num(f,'x'+end)<num(frame,'x')+num(frame,'width'));
+        assert.ok(num(f,'y'+end)>num(frame,'y') && num(f,'y'+end)<num(frame,'y')+num(frame,'height'));
+      }
+      const [fit]=floors.filter(f=>num(f,'x1')<=top[0][0] && num(f,'x2')>=top[1][0]);
+      assert.ok(fit && Math.max(num(fit,'y1'),num(fit,'y2'))<top[0][1]);
+      if(number===2)assert.equal(fit,floors[1-i]);
+    }
+  }
+});
+
+test('the full cut, dummy and half cut use one scale and the correct reference line',()=>{
+  for(const lang of ['ja','en']){
+    const svg=new Node('svg');
+    D.renderGateDepths(svg,lang);
+    const samples=svg.parts('depth-sample');
+    assert.deepEqual(samples.map(s=>num(s,'data-depth')),[C.CUT_DEPTH,C.DUMMY_DEPTH,C.CUT_DEPTH/2]);
+    assert.equal(num(samples[0],'data-width'),num(samples[2],'data-width'));
+    const [ref]=svg.parts('depth-reference');
+    for(const [i,s] of samples.entries()){
+      const floor=s.all().find(c=>c.tag==='line');
+      assert.equal(num(floor,'y1')===num(ref,'y1'),i===0);
+      assert.equal(num(s,'data-depth')>=C.BAR_TRAVEL-C.BAR_GAP,i===0);
+    }
+  }
+});

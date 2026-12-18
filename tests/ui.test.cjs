@@ -78,7 +78,7 @@ function boot(lang, options = {}) {
   const drawn = [];
   context.RotaryDiagrams = {
     STACK: context.RotaryDiagrams.STACK, TOOL_SIDE_SCALE: context.RotaryDiagrams.TOOL_SIDE_SCALE,
-    renderToolFace() {}, renderKit() {}, renderCountEdge() {},
+    renderToolFace() {}, renderKit() {}, renderCountEdge() {}, renderGatePair() {}, renderGateDepths() {},
     renderStack(svg, state) { drawn.push(state); }, renderFront() {}, renderKey() {},
     renderCuts() {}, renderGrooveProfile() {}, renderForce() {}, renderForceSide() {}, renderDamage() {}, TURN_TRAVEL:context.RotaryDiagrams.TURN_TRAVEL,
     damageTravel:context.RotaryDiagrams.damageTravel,
@@ -1939,5 +1939,20 @@ test('compact guide counts only the stages present for the selected setting',()=
       until(p=>p.model.blocked);
       assert.equal(stage('trap'),'5/5');
     }
+  }
+});
+
+test('the fixed disc examples precede the adjacent-depth calculator in both languages',()=>{
+  for(const lang of ['ja','en']){
+    const page=boot(lang);
+    click(page,'tab-count');
+    const panel=page.markup().split('<details id="count-advanced">')[1].split('</details>')[0];
+    const ids=['gate-wide','gate-double','gate-depths','group-example','group-experiment'];
+    const pos=ids.map(id=>panel.indexOf('id="'+id+'"'));
+    assert.ok(pos.every((n,i)=>n>=0 && (i===0 || n>pos[i-1])));
+    assert.match(panel,lang==='ja'?/段差1と3/:/Depths 1 and 3/);
+    assert.match(panel,lang==='ja'?/同じ幅でも深さは半分/:/as wide as B but only half as deep/);
+    assert.match(panel,lang==='ja'?/隣り合う段差/:/adjacent depths/);
+    assert.equal(text(page,'group-total'),'301,327,047');
   }
 });
