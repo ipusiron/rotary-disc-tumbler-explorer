@@ -220,8 +220,8 @@ Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Groupin
 
 ### Review a missed question
 
-In “Quiz,” choose an answer. If you miss, read the hint and try again. A second miss reveals a different clue.
-For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. Once you finish, choose “See results” to review any questions you retried.
+In “Quiz,” choose an answer. A green check mark means you got it right. A red × means you got it wrong. You can choose “Next question” even after a wrong answer, or use the hint to try again. A second miss reveals a different clue.
+For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. After answering question 20, choose “See results” to see which questions you got wrong, skipped or solved after a retry. You can jump straight to the first one you got wrong.
 
 After choosing “Restart quiz,” you can select “Undo restart” until you answer another question. Reloading the page clears your results.
 

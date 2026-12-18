@@ -76,7 +76,7 @@
           '③ In the simulator, drag the lower handle up in the side view to apply tension. Slide the pick tip left or right to select a disc. Drag up and release to push once. Drag back down before releasing to cancel. In “Settings,” “Hints” toggles the directions and magenta markers. With reduced motion enabled, the plug skips the animation and goes straight to its final position',
           'In “Forced entry,” choose a tool in step 1 to reveal the explanation in step 2 and the comparison in step 3. Changing tools restores the intact view',
           'How many keys? Find where the C-shaped disc touches the key. Choose the depths and edges. In step 4, try 8 discs. The empty ninth slot accepts every depth. Open “Explore further” to group depths on individual discs',
-          'Learn and Quiz: select an answer for a hint or an explanation. Review a card and follow its return link to resume the quiz',
+          'Learn and Quiz: after a wrong answer, try again or move on. Use the return link on a review card to resume the quiz',
           'Privacy: only language and theme preferences are saved in this browser. The model and quiz run locally. Reloading clears your changes and answers',
           'Help: press Esc to close'],
         'Rules of this model: Each push reduces the depth by one, from 5 to 0. Releasing tension resets all nine discs to 5. You cannot reset a single disc. Text describes the play at B. The bar tips when three discs reach B. With Some traps, two A grooves are replaced by cuts half as deep as B.'],
@@ -122,7 +122,7 @@
           '③ シミュレーターでは、真横の図で下の柄を上へドラッグしてテンションをかける。ピックの先端を左右に動かして番号を選ぶ。上へドラッグして離すと1段。離す前に元の高さに戻すと取り消せる。「実験の設定」の「ヒント」で手順と赤紫の印をまとめて切り替える。OSの「動きを減らす」がオンのときは、内筒の回転の途中を省く',
           '「破錠」では①で道具を選ぶと、②の解説と③の比較図が出る。道具を変えると損傷前に戻る',
           '鍵違いを数える：C字のディスクが鍵のどちらの縁に当たるかを図で確認する。段差の数と刻む縁を選び、④でディスクを8枚にしてみよう。空の9番はどの段差でも通る。「発展」では、ディスクごとに区別しない段差を選べる',
-          '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら問題番号のリンクで続ける',
+          '座学と確認問題：間違えたら、ヒントを読んで選び直すか次に進む。カードで復習したら問題番号のリンクで戻る',
           '保存するのは言語と配色の設定だけです。模型の操作や解答は外部に送らず、ページを読み込むたびにリセットします',
           'ヘルプ：Escキーで閉じる'],
         'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。'],
@@ -595,7 +595,7 @@
     const en = language === 'en';
     const items = quizzes[language].map(function (question, i) {
       const number = pad(question[4]);
-      const wrong = (en ? 'Try again. ' : 'もう一度考えてみましょう。') + question[5];
+      const wrong = en ? 'Incorrect. ' : '不正解です。';
       return '<fieldset class="quiz-item" id="quiz-q-' + i + '" tabindex="-1"' + (i ? ' hidden' : '') + '>' +
         '<legend>' + (en ? 'Q' + (i + 1) + '. ' : '問' + (i + 1) + '　') + breakable(question[0]) + '</legend>' +
         '<div class="quiz-options">' + question[1].map(function (choice, j) {
@@ -607,8 +607,8 @@
         '<div class="quiz-result">' +
         '<p class="quiz-wait">' + (en ? 'Choose one answer to see the result.' : '答えを選ぶと、ここに結果が出ます。') + '</p>' +
         '<p class="quiz-right"><b>' + (en ? 'Correct. ' : '正解です。') + '</b>' + pieces(question[3]).map(escape).join(en ? ' <br>' : '<br>') + '</p>' +
-        '<p class="quiz-wrong"><span>' + escape(wrong) + '</span></p>' +
-        '<p class="quiz-again">' + escape(question[6]) + '</p>' +
+        '<p class="quiz-wrong"><span>' + escape(wrong + question[5]) + '</span></p>' +
+        '<p class="quiz-again">' + escape(wrong + question[6]) + '</p>' +
         '</div>' +
         '<a class="quiz-review" id="quiz-review-' + i + '" href="#theory-' + number + '">' + (en ? 'Read card ' + number : 'カード' + number + 'を読む') + '</a>' +
         '<p class="quiz-feedback sr-only" id="quiz-feedback-' + i + '" role="status" aria-live="polite" aria-atomic="true"></p>' +
@@ -623,11 +623,12 @@
         '<div class="card quiz">' + part + '</div></section>';
     }).join('');
     return '<p class="guide" id="quiz-title" tabindex="-1">' +
-      (en ? 'Choose one answer per question. You can try again or review a card.' : '答えを1つ選んでください。選び直したり、座学のカードで復習したりできます。') + '</p>' +
+      (en ? 'Choose one answer. If you get it wrong, you can try again or move on.' : '答えを1つ選んでください。間違えても、もう一度答えたり、次の問題に進んだりできます。') + '</p>' +
       groupHTML +
       '<div class="actions"><button type="button" id="quiz-prev">' + (en ? '← Previous' : '← 前の問題へ') +
       '</button><button type="button" class="primary" id="quiz-next"></button></div>' +
-      '<div class="card quiz-end"><div><p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p></div><button type="button" id="quiz-reset">' +
+      '<div class="card quiz-end"><div id="quiz-summary"><p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p>' +
+      '<button type="button" id="quiz-resume" hidden></button></div><button type="button" id="quiz-reset">' +
       (en ? 'Restart quiz' : '最初からやり直す') + '</button></div>';
   }
 

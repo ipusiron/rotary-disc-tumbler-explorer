@@ -1105,3 +1105,69 @@ test('closed slot selector stops at zero and distinguishes a custom eight from t
   key('Home');
   assert.equal(control.value,'9');
 });
+
+test('a wrong answer enables Next without giving credit, and returning keeps both verdicts distinct', () => {
+  const page=boot('ja');
+  const el=id=>page.elements.get(id);
+  click(page,'tab-quiz');
+  assert.equal(el('quiz-next').disabled,true);
+  click(page,'quiz-opt-0-0');
+  assert.equal(el('quiz-next').disabled,false);
+  assert.equal(text(page,'quiz-mark-0-0'),'×');
+  assert.equal(text(page,'quiz-progress-text'),'0問正解');
+  click(page,'quiz-next');
+  assert.equal(el('quiz-q-1').hidden,false);
+  assert.equal(el('quiz-next').disabled,true);
+  click(page,'quiz-prev');
+  assert.equal(el('quiz-q-0').dataset.result,'wrong');
+  click(page,'quiz-opt-0-2');
+  assert.equal(el('quiz-q-0').dataset.result,'again');
+  assert.equal(el('quiz-next').disabled,false);
+  click(page,'quiz-opt-0-1');
+  assert.equal(el('quiz-opt-0-1').dataset.mark,'correct');
+  assert.equal(text(page,'quiz-mark-0-1'),'✓');
+  assert.equal(el('quiz-opt-0-0').dataset.mark,'wrong');
+  assert.match(text(page,'quiz-score'),/初回で正解：0問.*解き直して正解：1問/);
+});
+
+test('a miss on question 20 opens results, with missed questions ahead of unanswered ones', () => {
+  const page=boot('en');
+  const el=id=>page.elements.get(id);
+  click(page,'tab-quiz');
+  page.listeners.get('quiz-index:change')({target:{value:'19'}});
+  click(page,'quiz-opt-19-1');
+  assert.equal(text(page,'quiz-next'),'See results');
+  assert.equal(el('quiz-next').disabled,false);
+  click(page,'quiz-next');
+  assert.equal(el('quiz-recap').hidden,false);
+  assert.doesNotMatch(text(page,'quiz-score'),/All solved/);
+  assert.match(text(page,'quiz-recap'),/^Incorrect \(1\): 20\nUnanswered \(19\): 1–19$/);
+  assert.doesNotMatch(text(page,'quiz-recap'),/after a retry/);
+  click(page,'quiz-resume');
+  assert.equal(el('quiz-q-19').hidden,false);
+  assert.equal(el('quiz-recap').hidden,true);
+  click(page,'quiz-opt-19-0');
+  click(page,'quiz-next');
+  assert.doesNotMatch(text(page,'quiz-recap'),/Incorrect/);
+  assert.match(text(page,'quiz-recap'),/Correct after a retry \(1\): 20/);
+  click(page,'quiz-resume');
+  assert.equal(el('quiz-q-0').hidden,false);
+  assert.equal(el('quiz-next').disabled,true);
+});
+
+test('twenty misses finish the quiz without trapping the learner or inflating the score', () => {
+  const page=boot('ja');
+  click(page,'tab-quiz');
+  const ctx=vm.createContext({});
+  vm.runInContext(read('content.js'),ctx);
+  for (const [i,{correct}] of ctx.RotaryContent.quiz('ja').entries()) {
+    click(page,'quiz-opt-'+i+'-'+((correct+1)%3));
+    click(page,'quiz-next');
+  }
+  assert.equal(text(page,'quiz-progress-text'),'0問正解');
+  assert.equal(text(page,'quiz-recap'),'不正解（20問）：問1〜20');
+  assert.equal(text(page,'quiz-resume'),'問1を解き直す');
+  click(page,'quiz-resume');
+  click(page,'quiz-opt-0-1');
+  assert.match(text(page,'quiz-score'),/初回で正解：0問.*解き直して正解：1問/);
+});

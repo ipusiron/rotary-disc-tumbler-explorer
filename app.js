@@ -1224,20 +1224,40 @@
     showPanelTop();
     $('quiz-q-'+index).focus({preventScroll:true});
   }
+  function quizNumbers(numbers) {
+    const ranges=[];
+    for (let i=0;i<numbers.length;i++) {
+      const start=numbers[i];
+      while (numbers[i+1]===numbers[i]+1) i++;
+      const end=numbers[i];
+      if (end===start) ranges.push(start);
+      else if (end===start+1) ranges.push(start,end);
+      else ranges.push(start+U('〜','–')+end);
+    }
+    return ranges.join(U('・',', '));
+  }
+  function quizReviewIndex() {
+    const missed=state.quiz.findIndex(r=>!r.right && r.wrong.length);
+    return missed!==-1 ? missed : state.quiz.findIndex(r=>!r.right);
+  }
   function bindQuiz() {
     const answers = T.quiz(state.lang);
     on('quiz-index','change',e=>showQuestion(Number(e.target.value)));
     on('quiz-prev','click',()=>showQuestion(state.q-1));
     on('quiz-next','click',()=>{
-      const remaining = state.quiz.findIndex(r=>!r.right);
+      const record=state.quiz[state.q];
+      if (!record.right && !record.wrong.length) return;
       if (state.q < answers.length-1) showQuestion(state.q+1);
-      else if (remaining !== -1) showQuestion(remaining);
       else {
         state.recap=true;
         renderQuiz();
         $('quiz-score').focus({preventScroll:true});
-        $('quiz-recap').scrollIntoView({block:'nearest'});
+        $('quiz-summary').scrollIntoView({block:'nearest'});
       }
+    });
+    on('quiz-resume','click',()=>{
+      const index=quizReviewIndex();
+      if (index!==-1) showQuestion(index);
     });
     answers.forEach((answer,q)=>{
       for(let j=0;j<3;j++) on('quiz-opt-'+q+'-'+j,'click',()=>{
@@ -1250,7 +1270,7 @@
         const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':record.wrong.length>1?'.quiz-again':'.quiz-wrong');
         setText('quiz-feedback-'+q,hint.textContent);
         const choice=$('quiz-opt-'+q+'-'+j);
-        showResult(choice,record.right?$('quiz-next'):$('quiz-review-'+q),$('quiz-q-'+q));
+        showResult(choice,$('quiz-next'),$('quiz-q-'+q));
       });
       on('quiz-review-'+q,'click',event=>{
         event.preventDefault();
@@ -1324,8 +1344,8 @@
       }
     });
     $('quiz-prev').disabled=q===0;
-    $('quiz-next').disabled=!records[q].right;
-    setText('quiz-next',q<total-1?U('次の問題へ →','Next question →'):solved===total?U('結果を見る','See results'):U('残りの問題へ','Unsolved questions'));
+    $('quiz-next').disabled=!records[q].right && !records[q].wrong.length;
+    setText('quiz-next',q<total-1?U('次の問題へ →','Next question →'):U('結果を見る','See results'));
     for(let i=1;i<=T.cardCount;i++) {
       const num=String(i).padStart(2,'0'), link=$('theory-back-'+num);
       link.hidden=state.quizBack?.card!==num;
@@ -1335,12 +1355,29 @@
     setText('quiz-score', (done?U('全問正解！','All solved! '):'')+
       U(`初回で正解：${first}問　解き直して正解：${solved-first}問`,`Correct on the first try: ${first}. After a retry: ${solved-first}.`));
     $('quiz-recap').hidden=!state.recap;
+    $('quiz-resume').hidden=!state.recap || done;
     if(state.recap){
-      const retries = state.quiz.flatMap((r,i)=>r.first?[]:[i+1]);
-      setText('quiz-recap',retries.length ?
-        U(`解き直した問題は問${retries.join('・')}です。上の「問題」で番号を選ぶと解説を読み返せます。`,
-          `Questions you retried: ${retries.join(', ')}. Choose a number at the top to revisit its explanation.`) :
+      const missed=[], pending=[], retried=[];
+      records.forEach((r,i)=>{
+        if (!r.right) (r.wrong.length ? missed : pending).push(i+1);
+        else if (!r.first) retried.push(i+1);
+      });
+      const lines=[];
+      function list(numbers,ja,en) {
+        if (!numbers.length) return;
+        const range=quizNumbers(numbers);
+        lines.push(U(`${ja}（${numbers.length}問）：問${range}`,`${en} (${numbers.length}): ${range}`));
+      }
+      list(missed,'不正解','Incorrect');
+      list(pending,'未回答','Unanswered');
+      list(retried,'解き直して正解','Correct after a retry');
+      setText('quiz-recap',lines.join('\n') ||
         U('20問とも初回で正解しました。','You answered all 20 questions correctly on the first try.'));
+      if (!done) {
+        const number=quizReviewIndex()+1;
+        setText('quiz-resume',missed.length ? U(`問${number}を解き直す`,`Retry question ${number}`)
+          : U(`問${number}に進む`,`Go to question ${number}`));
+      }
     }
     setText('quiz-reset',state.beforeReset?U('やり直しを取り消す','Undo restart'):U('最初からやり直す','Restart quiz'));
     $('quiz-reset').disabled=!state.beforeReset && !records.some(r=>r.right||r.wrong.length);
