@@ -970,12 +970,12 @@ test('the English caption and the status agree with the bar rising from below', 
   assert.doesNotMatch(page.markup(),/locking bar drops/);
 });
 
-function toolGesturePage(lang='ja') {
+function toolGesturePage(lang='ja',plane) {
   const frames=[];
   const page=boot(lang,{toolScale:.5,frames});
   click(page,'tab-tool');
   const emit=(type,x=0,y=0,kind='pick',id=1)=>{
-    const hit={dataset:{toolDrag:kind},closest:()=>({dataset:{discSelect:'4'}})};
+    const hit={dataset:{toolDrag:kind,plane},closest:()=>({dataset:{discSelect:'4'}})};
     page.listeners.get('tool-stack:'+type)({
       target:{closest:()=>hit}, isPrimary:true, button:0, buttons:1, pointerId:id,
       clientX:kind==='pick'? x*page.viewport.RotaryDiagrams.TOOL_SIDE_SCALE : x, clientY:y, preventDefault(){}
@@ -1675,3 +1675,30 @@ for(const lang of ['ja','en']) {
     assert.equal(position(),0);
   });
 }
+
+test('only the lower pick pushes, down on a left disc and up on a right disc',()=>{
+  for(const lang of ['ja','en'])for(let i=0;i<9;i++){
+    const {page,emit,draw}=toolGesturePage(lang,'below');
+    const sign=page.viewport.RotaryCore.LOCK.sides[i]==='L'?1:-1;
+    const depth=()=>draw().model.discs[i].depth;
+    click(page,'tool-tension');
+    page.listeners.get('tool-disc:change')({target:{value:String(i)}});
+    assert.ok(text(page,'tool-drag-note').endsWith(sign>0?'↓':'↑'));
+    for (const [kind,travel] of [['slide',20],['slide',-20],['pick',-sign*20],['pick',sign*8]]){
+      emit('pointerdown',0,0,kind);
+      emit('pointermove',0,travel,kind);
+      assert.equal(depth(),5);
+      emit('pointerup',0,travel,kind);
+      assert.equal(depth(),5);
+    }
+    emit('pointerdown');
+    emit('pointermove',0,sign*20);
+    assert.equal(depth(),4);
+    assert.equal(draw().gesture.previewed,true);
+    emit('pointermove',0,0);
+    assert.equal(depth(),5);
+    emit('pointerup',0,sign*20);
+    assert.equal(depth(),4);
+    assert.equal(draw().selected,i);
+  }
+});

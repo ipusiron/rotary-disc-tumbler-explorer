@@ -330,7 +330,7 @@
             <div id="tool-steps">
               <h3>${U('9枚をそろえるには','Line up all nine discs')}</h3>
               <ol>${['tension','a','b','turn','trap'].map(id=>`<li id="step-${id}"></li>`).join('')}</ol>
-              <p class="small">${U('赤紫の印が次の操作の目印です。番号の真上と真下は同じディスクです。ピックの先端か番号を左右にドラッグして選べます。ピックを上へドラッグして離すと1段押せます。','Magenta marks the next action. The same disc sits above and below each number. Drag the tip or a number sideways to select a disc. Lift the pick and release to push once.')}</p>
+              <p class="small">${U('番号の真上と真下は同じディスクです。ピックを左右に動かすと番号を選べます。真横から見ると、先端は奥や手前に動くので、高さは変わりません。下から見た図で、左のディスクなら下へ、右なら上へピックを動かして離します。','Slide the pick sideways to select the same disc in both views. From the side, the tip moves into or out of the screen. In the lower drawing, drag the pick down for a left disc or up for a right disc. Release to push once.')}</p>
             </div>
           </aside>
         </div>
@@ -923,7 +923,7 @@
       !wide.matches && tool.view==='front' ? U('正面からバーの動きを見てみましょう。','Watch the bar in the front view.') :
       !tension ? U('レンチの柄を上へドラッグ ↑','Drag the wrench handle up ↑') :
       m.apparent===C.COUNT && !tried ? U('レンチの柄を上へドラッグして回す ↑','Drag the wrench handle up to turn ↑') :
-      U('先端をドラッグ　↔ 番号選択　↑ 1段押す','Drag tip  ↔ Select  ↑ Push once'));
+      pushDirection(tool.selected));
     drawTools(m,cue,tool.selected);
   }
 
@@ -957,25 +957,35 @@
     if (endToolDrag()) renderTool();
   }
 
+  function pushDirection(index) {
+    return C.LOCK.sides[index]==='L'
+      ? U('下の図　左のディスクは下へ ↓','Lower view · Left disc · Drag down ↓')
+      : U('下の図　右のディスクは上へ ↑','Lower view · Right disc · Drag up ↑');
+  }
+
   function bindToolDrag(stack,act,select) {
     const target='[data-tool-drag], [data-part="disc-number"]';
     const belongs=e=>toolDrag && toolDrag.id===e.pointerId;
     function move(d,e) {
-      const dx=e.clientX-d.x, up=d.y-e.clientY;
-      // Lock the disc once the lift starts. While sliding along the row,
-      // follow the hand's small vertical drift instead of counting a push.
+      const dx=e.clientX-d.x;
+      if (Math.abs(dx)>4 || Math.abs(e.clientY-d.y)>4) d.tapIndex=undefined;
+      const sign=d.below ? C.sign(C.LOCK.sides[Math.round(d.position)]) : -1;
+      let travel=sign*(e.clientY-d.y);
+      // A sideways slide selects a disc. Once a push starts, keep that
+      // disc selected until the pointer returns to the start of the push.
       if (d.kind!=='wrench' && !d.lifting) {
-        if (Math.abs(dx-d.slide)>4 && Math.abs(dx-d.slide)>up) {
+        if (Math.abs(dx-d.slide)>4 && Math.abs(dx-d.slide)>Math.abs(travel)) {
           d.slide=dx;
           d.y=e.clientY;
-        } else if (up>4 && d.kind==='pick') d.lifting=true;
+          travel=0;
+        } else if (travel>4 && d.kind==='pick') d.lifting=true;
         if (!d.lifting) {
           d.position=clamp(d.start+dx/d.pitch,0,C.COUNT-1);
         }
       }
-      if (d.y-e.clientY<=3) d.lifting=false;
+      if (travel<=3) d.lifting=false;
       d.index=Math.round(d.position);
-      d.lift=d.lifting || d.kind==='wrench' ? clamp((d.y-e.clientY)/14,0,1) : 0;
+      d.lift=d.lifting || d.kind==='wrench' ? clamp(travel/14,0,1) : 0;
       d.action=d.kind==='wrench' ? (tool.mech.tension?'turn':'tension') :
         d.kind==='pick' && tool.mech.tension && tool.mech.depths[d.index]>0 ? 'push' : null;
       d.ready=d.lift===1 && !!d.action;
@@ -988,11 +998,11 @@
         (d.ready ? (d.action==='tension' ? U('離すとテンションがかかります','Release to apply tension') :
           tool.mech.tried ? U('離すと内筒が戻ります','Release to return the plug') : U('離すと回せるか試します','Release to try turning')) :
           U('レンチを上へドラッグ ↑','Drag the wrench up ↑')) :
-        d.kind==='number' ? U(`${num}番を選択`,`Select disc ${num}`) :
+        d.kind==='number' || d.kind==='slide' ? U(`${num}番を選択　↔ 番号を変更`,`Disc ${num} · Slide to select ↔`) :
         !tool.mech.tension ? U(`${num}番　先にレンチの柄を上へ ↑`,`Disc ${num} · Lift the wrench handle first`) :
         !d.action ? U(`${num}番　これ以上押せません`,`Disc ${num} · No more steps`) :
         d.ready ? U(`${num}番　離すと1段押します`,`Disc ${num} · Release to push once`) :
-        U(`${num}番　上へドラッグ ↑`,`Disc ${num} · Drag up ↑`);
+        pushDirection(d.index);
       setText('tool-drag-note',message);
       $('tool-drag-note').classList.toggle('ready',d.ready);
       $('tool-disc').value=d.index;
@@ -1001,12 +1011,13 @@
       if (d.lastIndex!==d.index || d.lastReady!==d.ready) {
         toolFeedback(model,d.index,sample);
         if (d.ready && d.action==='push') setText('tool-body',U(
-          `${num}番のプレビューです。下に戻すと取り消せます。`,
-          `Previewing disc ${num}. Drag back down to cancel.`));
+          `${num}番のプレビューです。元の位置に戻すと取り消せます。`,
+          `Previewing disc ${num}. Drag back to cancel.`));
         d.lastIndex=d.index;
         d.lastReady=d.ready;
       }
-      drawTools(model,null,d.index,{kind:d.kind,position:d.position,lift:d.lift});
+      drawTools(model,null,d.index,{kind:d.kind,position:d.position,
+        lift:d.action ? d.lift : 0,previewed:d.ready});
     }
     // Leave the original target in place through touchstart. Swapping SVG
     // nodes earlier lets a browser start scrolling and cancel the pointer.
@@ -1020,13 +1031,21 @@
       const kind=hit.dataset.toolDrag || 'number';
       const start=kind==='number' ? Number(hit.closest('[data-disc-select]').dataset.discSelect) : tool.selected;
       // Both the pick and the numbered strip now use the same projection.
-      const pitch=stack.getScreenCTM().a*D.STACK.sx*D.TOOL_SIDE_SCALE*(C.POSITIONS[1]-C.POSITIONS[0]);
+      const matrix=stack.getScreenCTM();
+      const pitch=matrix.a*D.STACK.sx*D.TOOL_SIDE_SCALE*(C.POSITIONS[1]-C.POSITIONS[0]);
       if (!(pitch>0)) return;
       e.preventDefault();
       stack.setPointerCapture(e.pointerId);
       stack.classList.add('is-dragging');
       $('tool-status').setAttribute('aria-busy','true');
-      const d=toolDrag={id:e.pointerId,stack,kind,start,pitch,position:start,x:e.clientX,y:e.clientY,slide:0,frame:0};
+      const d=toolDrag={id:e.pointerId,stack,kind,start,pitch,below:hit.dataset.plane==='below',
+        position:start,x:e.clientX,y:e.clientY,slide:0,frame:0};
+      // The shaft crosses other discs. A tap still belongs to that column.
+      if (kind==='slide' || d.below) {
+        const first=D.STACK.x0+D.STACK.sx*C.POSITIONS[0];
+        const col=Math.round((e.clientX-matrix.e-matrix.a*first)/pitch);
+        if (col>=0 && col<C.COUNT) d.tapIndex=col;
+      }
       move(d,e);
       d.frame=requestAnimationFrame(()=>preview(d));
     });
@@ -1041,7 +1060,7 @@
       if (!belongs(e)) return;
       const d=endToolDrag();
       move(d,e);
-      if (!d.ready) return select(d.index);
+      if (!d.ready) return select(d.tapIndex ?? d.index);
       tool.selected=d.index;
       act(d.action);
     });

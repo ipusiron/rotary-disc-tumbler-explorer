@@ -1767,3 +1767,35 @@ test('reversing the turning demo restores the bar outline and height together',(
   assert.equal(profile.getAttribute('points'),shape);
   assert.equal(profile.getAttribute('stroke'),edge);
 });
+
+test('the gold tip moves across the keyway, with matching front and lower projections',()=>{
+  const {side,top,x0,sx}=D.STACK;
+  for (let i=0;i<C.COUNT;i++) {
+    let state=C.updateTool(C.createToolState('all'),'tension');
+    const sign=C.LOCK.sides[i]==='L'?1:-1;
+    const x=round3(x0+sx*C.POSITIONS[i]);
+    for(let step=0;step<=C.REST;step++) {
+      const model=C.sampleTool(state);
+      const source={model,selected:i,angle:model.angle,cue:{action:'push',index:i}};
+      const stack=draw('renderStack',source),front=draw('renderFront',source);
+      const edge=stack.parts('pick-side')[0],pick=stack.parts('pick')[0],spot=stack.parts('pick-contact')[0].childNodes.find(el=>el.tag==='circle');
+      assert.equal(edge.getAttribute('transform'),`translate(${x} ${side.guide})`);
+      const order=stack.all();
+      assert.ok(order.indexOf(pick)<order.indexOf(stack.parts('disc-across')[0]));
+      assert.ok(order.indexOf(spot)>order.indexOf(stack.parts('disc-across').at(-1)));
+      assert.equal(num(spot,'cx'),x);
+      assert.equal(num(spot,'cy'),num(pick,'data-tip-y'));
+      const offset=sign*C.keyEdge(C.REST-step);
+      assert.equal(num(spot,'cy'),round3(top.keyY+offset*top.unit));
+      assert.equal(pick.dataset.side,model.discs[i].side);
+      const line=front.parts('pick-front')[0];
+      assert.equal(num(line,'y1'),num(line,'y2'));
+      assert.equal(round3(num(line,'x2')-num(line,'x1')),round3(-offset*D.FACE.s));
+      const arrow=front.parts('pick-direction')[0].childNodes[0];
+      assert.ok(arrow.getAttribute('d').includes('H'+(D.FACE.cx-43*sign)+'M'));
+      const last=stack.parts('tool-hint')[0].childNodes.at(-1);
+      assert.ok(last.getAttribute('d').includes('V'+(top.keyY+sign*93)+'M'));
+      if (step<C.REST) state=C.updateTool(state,'push',i);
+    }
+  }
+});

@@ -268,7 +268,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 .tool-status strong{font-size:1rem}
 #tool-stack [data-tool-drag],#tool-stack [data-part=disc-number]{cursor:grab;touch-action:none}
 #tool-stack.is-dragging,#tool-stack.is-dragging *{cursor:grabbing}
-#tool-stack [data-part=pick]:hover,#tool-stack [data-part=wrench]:hover{filter:drop-shadow(0 0 3px #096963)}
+#tool-stack [data-part=pick-side]:hover,#tool-stack [data-part=pick]:hover,#tool-stack [data-part=wrench]:hover{filter:drop-shadow(0 0 3px #096963)}
 @media(min-width:1024px){
   #tool-view{display:none}
   .tool-work{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:1rem}

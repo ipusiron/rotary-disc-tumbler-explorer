@@ -159,7 +159,11 @@ Turn hints off to try on your own. Switching them back on preserves the disc pos
 
 In the side view, you see the end of the wrench handle. The two tips overlap to form a single L shape. Each number lines up with the same disc above and below it.
 
-You can also drag the tools in the side view. Lift the wrench handle to apply tension. Slide the pick tip or a number left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
+The gold dot marks the tip of the pick. From the front, the tip moves left for a left disc and right for a right disc. From the side, that motion goes into or out of the screen, so the tip stays at the same height.
+
+In the view from below, left becomes down and right becomes up. Switch between discs 1 and 2 and compare the bends at the tip. Both the side and lower views show the pick relative to the plug. The front view shows the plug turning.
+
+In the side view, lift the wrench handle to apply tension. Slide the pick or a number sideways to select a disc. In the lower view, drag the pick down for a left disc or up for a right disc to preview one step. Release to commit or drag back to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
 
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
 2. Start with disc 1 at the entrance. Press “Push once” for each step.
