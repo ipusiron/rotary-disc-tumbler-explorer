@@ -88,7 +88,7 @@
     return 'discs ' + numbers.slice(0, -1).join(', ') + ', and ' + numbers[numbers.length - 1];
   };
   const TURN_TIME = {slow:3200,normal:1600,fast:800};
-  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, compare: false, compareView: 'front', view: 'stack', topView: false, viewChosen: false, confirmed: false, revealed: false, hints: true, wrenchVisible: true };
+  const tool = { mech: C.createToolState(), selected: 0, kind: 'pick', force: -1, phase: 0, damage: 0, progress: 0, wall: false, compare: false, compareView: 'front', view: 'stack', topView: false, viewChosen: false, confirmed: false, revealed: false, hints: true, wrenchVisible: true };
   const toolKinds = [['pick','ピッキング','Picking'],['force','破錠','Forced entry']];
   const grooveKinds = [['none','なし','None'],['all','全部','All'],['trap','トラップ数枚','Some traps']];
   function grooveExamples() {
@@ -367,11 +367,15 @@
         </section>
         <section class="kit-lesson" aria-labelledby="damage-heading">
           <h2 id="damage-heading"><span>3</span><b id="damage-action"></b></h2>
-          <div id="turn-demo" hidden>
-            <div class="turn-views">
-              <figure><figcaption>${U('真横から（断面）','Side · insertion')}</figcaption>${svg('turn-side')}</figure>
-              <figure><figcaption>${U('正面から','Front · rotation')}</figcaption>${svg('turn-front')}</figure>
+          <div id="motion-demo">
+            <div id="drill-options" hidden>
+              <strong>${U('損傷の例','Damage example')}</strong>
+              ${toolGroup('drill-case',U('損傷の例','Damage example'),[['bar','バー','Bar'],['wall','外筒の溝の壁','Groove wall']])}
             </div>
+            ${['turn','cut'].map(prefix=>`<div class="turn-views" id="${prefix}-demo" hidden>
+              <figure><figcaption>${U('真横から（断面）','Side · section')}</figcaption>${svg(prefix+'-side')}</figure>
+              <figure><figcaption>${U('正面から','Front')}</figcaption>${svg(prefix+'-front')}</figure>
+            </div>`).join('')}
             <div class="turn-actions">
               <input type="range" id="turn-progress" min="0" max="100" value="0" aria-label="${U('挿入から回転までの動きを追う','Review insertion and rotation')}" aria-describedby="turn-tip">
               ${button('turn-next','','','primary')}
@@ -380,7 +384,7 @@
             <div class="turn-status" role="status" aria-atomic="true">
               <strong id="turn-state"></strong> <span id="turn-tip"></span>
             </div>
-            <p class="small">${U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.')}</p>
+            <p class="small" id="motion-note"></p>
             <button type="button" id="turn-compare" aria-expanded="false" aria-controls="force-comparison"></button>
           </div>
           <div id="force-comparison" class="tool-work">
@@ -414,9 +418,49 @@
     const phase=p<40?'insert':p<55?'turn':p<=70?'stop':p<100?'slip':'end';
     return {insertion,cursor,angle,phase};
   }
+  // In all three demonstrations the first gesture positions the object.
+  // The dot then scrubs an illustration. Its travel is not a tool angle.
+  function cuttingScene(p) {
+    const saw=tool.force===1;
+    const phase=p<40?'insert':p===40?'ready':p<60?'cut':p===60?'pause':p<100?'finish':'end';
+    return {kind:tool.force,wall:tool.wall,phase,insertion:Math.min(p/40,1),
+      cursor:Math.max(0,p-40)*1.5,cut:clamp((p-40)/(saw?20:60),0,1),
+      out:saw?clamp((p-70)/30,0,1):0,progress:p};
+  }
+  function cuttingInstructions(scene) {
+    const {phase,kind,wall}=scene, saw=kind===1;
+    const part=wall?U('外筒の溝の壁','the groove wall'):U('バーの先','the bar tip');
+    const start=saw?U('ホールソー','hole saw'):U('ドリル','drill');
+    const arc=U('正面図の赤紫の丸を弧に沿って右へドラッグします。','Drag the magenta dot clockwise along the arc in the front view.');
+    const more=U('いったん離し、丸を右下へ動かします。','Release the dot, then drag it down and right.');
+    if(phase==='insert')return [
+      U('道具を動かそう','Move the tool'),
+      U(`断面図の${start}を右へドラッグします。`,`Drag the ${start} to the right in the side view.`),U('道具を合わせる','Position tool')];
+    if(phase==='ready')return [
+      U('道具が錠前に届きました','The tool is in place'),arc,
+      saw?U('輪の変化を見る','Watch the ring'):U('途中まで見る','Show first change')];
+    if(phase==='cut')return [
+      saw?U('輪ができる途中です','A ring is forming'):U(`${part}が削れています`,`Watch ${part}`),
+      arc,U('変化を確かめる','Pause and check')];
+    if(phase==='pause')return [
+      saw?U('輪ができました','The ring is complete'):U(`${part}に斜線が現れました`,`Hatching appears on ${part}`),
+      saw?U('正面の輪が、断面では上下2か所に見えます。','The ring appears as two marks in the side view. ')+more:
+        U('斜線は削れた部分です。','Hatching marks missing metal. ')+more,
+      saw?U('内筒の分離を見る','See plug separate'):U('最後まで見る','Finish')];
+    if(phase==='finish')return [
+      saw?U('内筒が外れる途中です','The plug is sliding out'):U(`${part}の斜線が広がります`,`More of ${part} is hatched`),
+      U('正面図の丸を弧の端まで動かします。','Drag the dot to the end of the arc.'),U('最後まで見る','Finish')];
+    return [
+      saw?U('内筒が外れました','The plug has separated'):U(`${part}が壊れた例です`,`Damage to ${part}`),
+      saw?U('外筒の中が空になりました。正面図と断面図を見比べましょう。','The housing is empty. Compare the front and side views.'):
+        U('上の「損傷の例」で、もう一方の変化も見てみましょう。','Switch examples above to see what changes in the other case.'),
+      saw?U('輪ができた場面へ','Review the ring'):U('途中に戻る','Review midpoint')];
+  }
+
   function renderTurn() {
-    const p=tool.progress, scene=turnScene(p);
-    const [title,tip,next]={
+    const p=tool.progress, cutting=tool.force>0, prefix=cutting?'cut':'turn';
+    const scene=cutting?cuttingScene(p):turnScene(p);
+    const [title,tip,next]=cutting?cuttingInstructions(scene):{
       insert:[U('先端を差し込む','Insert the tip'),
         U('断面図のオレンジ色の柄を右へドラッグします。','Drag the orange handle to the right in the side view.'),U('差し込む','Insert')],
       turn:[U('約3分の1まで入りました','One third of the way in'),
@@ -428,7 +472,7 @@
       end:[U('内筒が回りました','The plug has turned'),
         U('バーの先が壊れた例です（拡大図の斜線）。扉が開くかどうかは判定しません（座学04）。','The hatched tip of the bar broke off. This model does not test whether the door opens (lesson 04).'),U('止まった瞬間へ','Review the stop')]
     }[scene.phase];
-    const demo=$('turn-demo'),range=$('turn-progress');
+    const demo=$(prefix+'-demo'),range=$('turn-progress');
     demo.dataset.phase=scene.phase;
     demo.dataset.slide=String(p<=40);
     setText('turn-state',title);
@@ -437,8 +481,9 @@
     range.value=String(p);
     range.setAttribute('aria-valuetext',title+' ('+p+'%)');
     $('turn-compare').setAttribute('aria-expanded',String(tool.compare));
-    setText('turn-compare',tool.compare?U('比較図を閉じる','Hide comparison'):U('別の例を見る（鍵穴の変形）','Compare another outcome · bent keyway'));
-    D.renderTurnDemo($('turn-side'),$('turn-front'),scene,state.lang,title+' '+tip);
+    setText('turn-compare',tool.compare?U('比較図を閉じる','Hide comparison'):
+      cutting?U('損傷前後の比較図を見る','Compare before and after'):U('別の例を見る（鍵穴の変形）','Compare another outcome · bent keyway'));
+    D.renderTurnDemo($(prefix+'-side'),$(prefix+'-front'),scene,state.lang,title+' '+tip);
   }
   let turnDrag=null,turnFrame=0;
   function setTurn(value) {
@@ -456,7 +501,8 @@
   function advanceTurn() {
     cancelTurn();
     const start=tool.progress;
-    const end=start<40?40:start<55||start===100?60:100;
+    const pauseAt=tool.force===0?55:60;
+    const end=start<40?40:(start<pauseAt || start===100)?60:100;
     if(reducedMotion.matches)return setTurn(end);
     let first;
     function step(t) {
@@ -467,7 +513,17 @@
     }
     turnFrame=requestAnimationFrame(step);
   }
+  const drillIds=['drill-case-bar','drill-case-wall'];
   function bindTurnDemo() {
+    radioKeys(drillIds,id=>{
+      const wall=id===drillIds[1];
+      if(tool.force!==2 || wall===tool.wall)return;
+      cancelTurn();
+      endDamageDrag();
+      tool.wall=wall;
+      tool.progress=0;
+      renderForce();
+    });
     on('turn-progress','input',e=>{
       const p=Number(e.target.value);
       cancelTurn(); setTurn(p);
@@ -476,21 +532,22 @@
     on('turn-reset','click',()=>{cancelTurn();setTurn(0);});
     on('turn-compare','click',()=>{
       tool.compare=!tool.compare;
-      if(tool.compare) {
+      if(tool.compare && tool.force===0) {
         tool.phase=2;
         tool.compareView='front';
       }
       renderTool();
       if(tool.compare)$('turn-compare').scrollIntoView({block:'start'});
     });
-    for(const side of [true,false]) {
-      const id=side?'turn-side':'turn-front',svg=$(id);
+    for(const prefix of ['turn','cut']) for(const side of [true,false]) {
+      const id=prefix+(side?'-side':'-front'),svg=$(id);
       // Some touch browsers use the SVG viewport for gesture arbitration.
       // Keep vertical scrolling outside the active arc and centre.
       if(!side)svg.addEventListener('touchmove',e=>{
         if(turnDrag?.svg===svg && e.touches.length===1 && e.cancelable)e.preventDefault();
       },{passive:false});
       on(id,'pointerdown',e=>{
+        if((tool.force>0)!==(prefix==='cut') || tool.force<0)return;
         if(turnDrag || e.isPrimary===false || e.button!==0 || !e.target.closest('[data-turn-drag]'))return;
         if(side?tool.progress>40:tool.progress<40)return;
         e.preventDefault();
@@ -514,9 +571,9 @@
           const a=Math.atan2(e.clientY-d.y,e.clientX-d.x)-d.angle;
           const delta=d.central ? dx*150/d.width : Math.atan2(Math.sin(a),Math.cos(a))*120/Math.PI;
           const p=d.start+delta;
-          // A quick sweep must not skip the catch. A fresh gesture can
+          // A quick sweep must not skip the checkpoint. A fresh gesture can
           // cross it. The slider can scrub the entire sequence directly.
-          const limit=d.start<55?60:100;
+          const limit=d.start<(tool.force===0?55:60)?60:100;
           setTurn(clamp(delta>0 && p>=98?100:p,40,limit));
         }
       }
@@ -629,11 +686,23 @@
       if (!thumbnail.childElementCount) D.renderForce(thumbnail,i,state.lang);
     }
     if (force<0) return;
-    setText('damage-action',force===0 ? U('道具を動かして内筒を見よう','Move the tool and watch the plug') : U('道具をドラッグして変化を見よう','Drag the tool to see what changes'));
+    setText('damage-action',U('道具を動かして変化を見よう','Move the tool and see what changes'));
     $('turn-demo').hidden=force!==0;
-    $('force-comparison').hidden=force===0 && !tool.compare;
+    $('cut-demo').hidden=force===0;
+    $('drill-options').hidden=force!==2;
+    for(const [i,id] of drillIds.entries()){
+      const current=tool.wall===(i===1);
+      $(id).setAttribute('aria-checked',String(current));
+      $(id).tabIndex=current?0:-1;
+    }
+    $('force-comparison').hidden=!tool.compare;
     $('force-playback').hidden=force===0;
-    if(force===0) { $('force-phase').dataset.partial='false'; renderTurn(); }
+    if(force===0)$('force-phase').dataset.partial='false';
+    $('turn-progress').setAttribute('aria-label',force===0?U('挿入から回転までの動きを追う','Review insertion and rotation'):U('道具の動きと損傷の変化を追う','Review movement and damage'));
+    setText('motion-note',force===0?
+      U('断面図は先端の深さを、正面図は回転を示します。深さや角度はこの模型での例です。','The side view shows depth. The front view shows rotation. Depth and angles are illustrative.'):
+      U('弧の丸は再生位置を示します。変化が見えるように道具を透かしています。扉が開くかどうかは判定しません。','The dot controls playback. The tool fades to reveal the changes underneath. This model does not test whether the door opens.'));
+    renderTurn();
     showSpecimen('force-canvas',specimenKeys[force]);
     const examples=[
       {
@@ -1289,7 +1358,7 @@
       if(next!==tool.force) {
         cancelTurn();
         endDamageDrag();
-        tool.force=next; tool.phase=0; tool.progress=0; tool.compare=false;
+        tool.force=next; tool.phase=0; tool.progress=0; tool.wall=false; tool.compare=false;
         tool.damage=damageMarks(next)[0];
         $('force-stage').dataset.scrub='false';
         renderTool();

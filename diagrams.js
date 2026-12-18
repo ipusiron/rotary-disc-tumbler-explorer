@@ -1442,7 +1442,7 @@
     if(visible) forkFront(plug,0,0,m,true);
   }
 
-  function sideLock(svg,m,kind,en,cutaway=false) {
+  function sideLock(svg,m,kind,en,cutaway=false,demo=false) {
     const saw=kind===1;
     const g=el(svg,'g',{transform:saw?'translate(290 0)':'translate(150 0)'});
     // The housing stays still when the plug separates.
@@ -1479,7 +1479,7 @@
         fill:lossHatch(svg,.65),stroke:'#9d390c','stroke-width':2,'stroke-dasharray':'6 3'});
       return {bar:sectionBar,missing};
     }
-    if(!saw) {
+    if(!saw && !demo) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
       if (kind===2) {
@@ -1507,6 +1507,7 @@
       for(const y of [114,276])metalPath(rim,`M-1 ${y}h28v9h-28Z`,m.steel,ink,1);
       const ring=onPhase(g,'cut-ring','1 2');
       for(const y of [114,276])metalPath(ring,`M-1 ${y}h28v9h-28Z`,'#ffb267','#b64712',2);
+      if(demo)return;
       const label=onPhase(g,'plug-label','0 1');
       heading(label,-236,205,en?'Plug':'内筒');
       shine(label,'M-161 197H-115L9 157',ink,2);
@@ -1563,6 +1564,7 @@
       for(let i=0;i<12;i++)shine(g,`M${105+i*5} 55v122`,'#5e737a',1.6);
       metalPath(g,'M173 52H191V180H173Z',m.steel);
     }
+    return g;
   }
   function sawGuideEnd(guide,m) {
     // A recessed, flat mounting shoe and foreshortened flanks leave the
@@ -1590,6 +1592,24 @@
   // progress handle on a separate track outside the housing.
   const turnDrawings=new WeakMap();
   const TURN_TRAVEL=310+262/3-285;
+  function motionDial(face) {
+    const track=el(face,'g',{});
+    shine(track,'M0 -158A158 158 0 0 1 158 0','#fff',12);
+    shine(track,'M0 -158A158 158 0 0 1 158 0',ink,4);
+    metalPath(track,'M145 -10L158 6L171 -10Z',ink);
+    const handle=layer(track,'turn-handle');
+    const dot=oval(handle,0,-157,18,18,'#b50e5d','#fff',3);
+    shine(handle,'M-6 -163V-151M0 -163V-151M6 -163V-151','#fff',2);
+    // Only the arc and the centre accept input. Leave room to scroll.
+    shine(face,'M-16 -147A148 148 0 0 1 147 16','transparent',66).setAttribute('data-turn-drag','turn');
+    oval(face,0,0,58,58,'transparent','none').setAttribute('data-turn-drag','turn');
+    return {track,handle,dot};
+  }
+  function paintDial(v,insertion,cursor) {
+    v.handle.setAttribute('transform',`rotate(${n(cursor)})`);
+    v.track.setAttribute('opacity',insertion<1 ? .38 : 1);
+    v.dot.setAttribute('fill',insertion<1?'#56666d':'#b50e5d');
+  }
   function turnDrawing(side,front,en) {
     reset(side,640,354,en?'Tool travel in section':'断面で見る先端の位置',' ');
     const sm=finishes(side);
@@ -1631,16 +1651,7 @@
       'stroke-dasharray':'3 2','data-part':'missing-tip-outline'});
     const [half,y]=at([c.BAR_HALF,cut]);
     const breakLine=shine(plug,`M${-half} ${y}l${half/2} -2l${half} 3l${half/2} -1`,'#bf4904',3);
-    const track=el(face,'g',{});
-    shine(track,'M0 -158A158 158 0 0 1 158 0','#fff',12);
-    shine(track,'M0 -158A158 158 0 0 1 158 0',ink,4);
-    metalPath(track,'M145 -10L158 6L171 -10Z',ink);
-    const handle=layer(track,'turn-handle');
-    const dot=oval(handle,0,-157,18,18,'#b50e5d','#fff',3);
-    shine(handle,'M-6 -163V-151M0 -163V-151M6 -163V-151','#fff',2);
-    // Only the arc and the centre accept input. Leave room to scroll.
-    shine(face,'M-16 -147A148 148 0 0 1 147 16','transparent',66).setAttribute('data-turn-drag','turn');
-    oval(face,0,0,58,58,'transparent','none').setAttribute('data-turn-drag','turn');
+    const dial=motionDial(face);
     const lens=layer(side,'tip-detail');
     const detail=([x,y])=>[115+x*27,277-27*(y-cut)];
     shine(lens,'M174 273L250 251H342','#fff',6);
@@ -1649,11 +1660,12 @@
     el(lens,'polygon',{points:brokenBar(detail,false),fill:C.bar,stroke:C.barEdge,'stroke-width':2});
     el(lens,'polygon',{points:brokenBar(detail,true),fill:lossHatch(side),stroke:'#a33a0b','stroke-width':3,'stroke-dasharray':'7 4'});
     shine(lens,'M91 277l7 -3l14 5l14 -4l13 2','#a33a0b',4);
-    const view={front,bar,slide,guide,depth,plug,tip,profile,intact,shortened,breakLine,oldTip,missing,lens,track,handle,dot};
+    const view={front,bar,slide,guide,depth,plug,tip,profile,intact,shortened,breakLine,oldTip,missing,lens,dial};
     turnDrawings.set(side,view);
     return view;
   }
   function renderTurnDemo(side,front,scene,lang,description) {
+    if(scene.kind===1 || scene.kind===2)return renderCutting(side,front,scene,lang,description);
     let v=turnDrawings.get(side);
     if(!v || v.front!==front) v=turnDrawing(side,front,lang==='en');
     const {insertion,angle,cursor,phase}=scene;
@@ -1668,9 +1680,7 @@
     visible(v.depth,insertion===1);
     visible(v.tip,insertion>25/TURN_TRAVEL);
     v.plug.setAttribute('transform',`rotate(${n(angle)})`);
-    v.handle.setAttribute('transform',`rotate(${n(cursor)})`);
-    v.track.setAttribute('opacity',insertion<1 ? .38 : 1);
-    v.dot.setAttribute('fill',insertion<1?'#56666d':'#b50e5d');
+    paintDial(v.dial,insertion,cursor);
     v.profile.setAttribute('points',lost?v.shortened:v.intact);
     for (const part of [v.breakLine,v.oldTip,v.missing,v.lens]) visible(part,lost);
     for(const part of [v.bar,v.profile]) {
@@ -1736,7 +1746,13 @@
     el(svg,'rect',{x:0,y:418,width:w,height:246,fill:'transparent','data-damage-drag':front?'front':'side'});
     const caption=text(svg,w-16,34,'',{'data-part':'damage-caption','font-weight':700,
       'text-anchor':'end','font-size':25,fill:'#974008'});
-    const view={carrier,caption,left,right};
+    const view={carrier,caption,left,right,...prepareChanges(svg,kind,front)};
+    damageDrawings.set(svg,view);
+    return view;
+  }
+  function prepareChanges(svg,kind,front) {
+    const part=name=>svg.querySelector(`[data-part="${name}"]`);
+    const view={};
     if(kind===1) {
       view.plug=part('moving-plug');
       view.rim=part('spinning-rim');
@@ -1751,7 +1767,6 @@
       if(front)view.detailLoss=part('bore-detail-loss');
       if(front)view.masks=bores.map(b=>part(b.part+'-clip'));
     }
-    damageDrawings.set(svg,view);
     return view;
   }
   function drawScrubber(svg,kind,front,value,en) {
@@ -1766,6 +1781,9 @@
     const x=n(value*travel(front)/200);
     view.carrier.setAttribute('transform',`translate(${x} 0)`);
     svg.setAttribute('data-position',value);
+    paintChanges(svg,view,kind,front,value);
+  }
+  function paintChanges(svg,view,kind,front,value) {
     if(kind===1) {
       const cut=Math.min(1,(value+100)/100),out=Math.max(0,value)/100;
       if(front) {
@@ -1774,7 +1792,7 @@
         const path=cut===1?'M-120 -120H120V120H-120Z':
           `M0 0V-120A120 120 0 ${cut>.5?1:0} 1 ${n(Math.sin(a)*120)} ${n(-Math.cos(a)*120)}Z`;
         view.reveal.setAttribute('d',path);
-        view.rim.setAttribute('transform',`rotate(${n(cut*360)})`);
+        if(view.rim)view.rim.setAttribute('transform',`rotate(${n(cut*360)})`);
       } else {
         view.reveal.setAttribute('width',n(34*cut));
         view.plug.setAttribute('transform',`translate(${n(-275*out)} 0)`);
@@ -1784,7 +1802,7 @@
       else svg.removeAttribute('data-separating');
     } else {
       const amount=Math.abs(value)/100;
-      if(front)view.bit.setAttribute('transform',`rotate(${n(360*amount)})`);
+      if(view.bit)view.bit.setAttribute('transform',`rotate(${n(360*amount)})`);
       for(const [i,b] of bores.entries()){
         const k=(i===0?value<0:value>0)?amount:1;
         const x=front?b.cx:sectionBarShape.x,y=front?b.cy:0;
@@ -1795,6 +1813,106 @@
       }
     }
   }
+  // The side and front drawings share the same marks as the comparison.
+  // The dot is a playback control, independent of the illustrated scale.
+  const cuttingDrawings=new WeakMap();
+  function cuttingDrawing(side,front,kind,en) {
+    const saw=kind===1;
+    reset(side,640,354,en?'Side section and tool':'道具と錠前の断面図',' ');
+    reset(front,380,354,en?'Front view of the changes':'正面から見た変化',' ');
+    const sm=finishes(side),fm=finishes(front);
+    if(!saw){sm.loss=lossHatch(side,.65);fm.loss=lossHatch(front,.55);}
+    const section=el(side,'g',{transform:'translate(380 172) scale(.73) translate('+(saw?-290:-150)+' -196.5)'});
+    sideLock(section,sm,kind,en,false,true);
+    const slide=el(side,'g',{'data-turn-drag':'slide'});
+    const body=attachmentSide(slide,sm,kind);
+    const bit=body.querySelector('[data-part="bit-side"]');
+    // In the moving section the bit has its own layer behind the collar.
+    // Only the exposed portion is drawn as the illustration advances.
+    if(bit){
+      const id='moving-bit-'+(++titleSequence);
+      const window=el(el(side,'defs'),'clipPath',{id});
+      el(window,'rect',{x:190,y:98,width:420,height:150});
+      const holder=el(body,'g',{'clip-path':'url(#'+id+')'});
+      holder.appendChild(bit);
+    }
+    const unit=saw ? .92 : .88;
+    const tip=saw?410:413;
+    body.setAttribute('transform',`scale(${unit}) translate(${-tip} ${-116-guideCenterY(kind)*endToSide})`);
+    el(slide,'rect',{x:-356,y:-88,width:365,height:176,fill:'transparent'});
+    const label={'font-size':25,'font-weight':700,'text-anchor':'middle'};
+    const guide=el(side,'g',{});
+    shine(guide,'M80 80H245M227 64L245 80L227 96','#b50e5d',7);
+    text(guide,165,52,en?'Drag right':'右にドラッグ',label);
+    const caption=text(side,319,326,'',label);
+    const face=el(front,'g',{transform:'translate(190 177)'});
+    const lock=el(face,'g',{transform:`scale(${saw?1:.80}) translate(-235 -205)`});
+    faceLock(lock,fm,kind);
+    const part=name=>front.querySelector('[data-part="'+name+'"]');
+    const overlay=layer(face,'guide-in-slot');
+    const blade=el(overlay,'g',{transform:saw?'scale(.94)':'scale(.75)'});
+    metalPath(blade,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z',fm.brass,'#593917',2);
+    shine(blade,'M-49 0H49','#ffeeb7',2);
+    const edge=layer(face,'moving-edge');
+    if(saw){
+      oval(edge,0,0,104,104,'none',fm.steel,10);
+      oval(edge,0,0,104,104,'none',ink,8).setAttribute('stroke-dasharray','5 13');
+    }else{
+      oval(edge,0,0,13,13,fm.steel,ink,1.5);
+      metalPath(edge,'M-11 -3L-3 -11L2 1L11 3L3 11L-2 -1Z',fm.hollow);
+    }
+    const dial=motionDial(face);
+    const effects=[prepareChanges(side,kind,false),prepareChanges(front,kind,true)];
+    const view={kind,front,slide,guide,caption,dial,effects,overlay,edge,bit,detail:part('bore-detail')};
+    cuttingDrawings.set(side,view);
+    return view;
+  }
+  function renderCutting(side,front,scene,lang,description) {
+    const {kind,wall,progress:p,insertion,cursor,cut,out}=scene;
+    const en=lang==='en',saw=kind===1;
+    let v=cuttingDrawings.get(side);
+    if(!v || v.kind!==kind || v.front!==front)v=cuttingDrawing(side,front,kind,en);
+    const phase=saw?(cut===0?0:out>0?2:1):(cut===0?0:wall?2:1);
+    const value=saw?(out>0?100*out:100*(cut-1)):(wall?100:-100)*cut;
+    // Keep the tool, the housing and the two views in one coordinate system
+    // while the guide approaches. Fade it out to reveal the cross-section.
+    const x=376+TURN_TRAVEL*insertion+(saw?8:0)*insertion;
+    const active=insertion===1;
+    const reveal=clamp((p-40)/10,0,1);
+    v.overlay.setAttribute('opacity',n(clamp((x-(saw?380:479))/8,0,1)*(1-.45*reveal)*(1-clamp((p-60)/10,0,1))));
+    v.edge.setAttribute('opacity',active ? n(.85*(1-Math.min(1,cut*2))):0);
+    if(saw) {
+      v.edge.setAttribute('transform',`rotate(${n(cut*360)})`);
+    } else {
+      const bore=bores[wall?1:0];
+      v.edge.setAttribute('transform',`translate(${n(bore.cx*.8)} ${n(bore.cy*.8)}) rotate(${n(cut*360)})`);
+      // Clip the same illustration at its collar; the projected tip follows
+      // the leading edge of the hatched area, independently of the guide.
+      const tip=380+.73*(sectionBarShape.x+cut*sectionBarShape.width);
+      const y=172+.73*(bore.y+bore.height/2-196.5);
+      const tx=(tip-(376+TURN_TRAVEL))/.88;
+      const ty=(y-172)/.88+116+guideCenterY(kind)*endToSide;
+      v.bit.setAttribute('transform',`translate(${n(tx)} ${n(ty)}) scale(1 ${n(bitRadius*endToSide/9)})`);
+    }
+    v.slide.setAttribute('transform',`translate(${n(x)} 172)`);
+    const fade=saw?clamp((p-60)/10,0,1):clamp((p-75)/25,0,1);
+    v.slide.setAttribute('opacity',n((1-.52*clamp((p-40)/10,0,1))*(1-fade)));
+    v.guide.setAttribute('opacity',p===0?1:0);
+    const caption=saw?
+      (out>0?(en?'Plug separation':'内筒の分離'):(en?'Retaining ring':'内筒を支える輪')):
+      wall?(en?'Groove wall':'外筒の溝の壁'):(en?'Locking bar':'ロッキングバー');
+    if(v.caption.textContent!==caption)v.caption.textContent=caption;
+    if(v.detail)v.detail.setAttribute('opacity',phase===1?1:0);
+    paintDial(v.dial,insertion,cursor);
+    for(const [i,svg] of [side,front].entries()){
+      svg.setAttribute('data-phase',phase);
+      svg.setAttribute('data-kind',kind);
+      if(svg.childNodes[1].textContent!==description)svg.childNodes[1].textContent=description;
+      paintChanges(svg,v.effects[i],kind,i===1,value);
+    }
+  }
+
+
   function projection(svg,kind,phase,lang,title,desc,front,value) {
     const key=kind+'-'+lang, en=lang==='en';
     if(svg.getAttribute('data-scene')!==key) {

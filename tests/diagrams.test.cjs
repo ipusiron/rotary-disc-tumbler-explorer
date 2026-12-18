@@ -1844,3 +1844,52 @@ test('the full cut, dummy and half cut use one scale and the correct reference l
     }
   }
 });
+
+test('the saw and drill use the same slide and dial with synchronized, reversible views',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  for(const [kind,wall] of [[1,false],[2,false],[2,true],[1,false]]){
+    const update=p=>D.renderTurnDemo(side,front,{
+      kind,wall,progress:p,insertion:Math.min(1,p/40),cursor:Math.max(0,p-40)*1.5,
+      cut:Math.min(1,Math.max(0,p-40)/(kind===1?20:60)),
+      out:kind===1?Math.max(0,p-70)/30:0
+    },'ja',String(p));
+    update(0);
+    const slide=side.querySelector('[data-turn-drag="slide"]');
+    const handle=front.parts('turn-handle')[0];
+    const pos=()=>parseFloat(slide.getAttribute('transform').split('(')[1]);
+    const initial=pos();
+    assert.ok(front.querySelector('[data-turn-drag="turn"]'));
+    assert.equal(side.parts('attachment-side').length,1);
+    assert.equal(side.parts('section-bar').length,1);
+    assert.equal(front.parts('guide-in-slot')[0].getAttribute('opacity'),'0');
+    update(40);
+    assert.ok(pos()>initial);
+    assert.equal(front.parts('guide-in-slot')[0].getAttribute('opacity'),'1');
+    assert.equal(side.dataset.phase,'0');
+    assert.equal(front.dataset.phase,'0');
+    update(60);
+    assert.equal(side.dataset.phase,wall?'2':'1');
+    assert.equal(front.dataset.phase,side.dataset.phase);
+    assert.equal(handle.getAttribute('transform'),'rotate(30)');
+    if(kind===1){
+      assert.equal(side.parts('moving-plug')[0].getAttribute('transform'),'translate(0 0)');
+      update(85);
+      assert.equal(front.getAttribute('data-separating'),'true');
+    }else{
+      assert.equal(front.parts('bore-detail')[0].getAttribute('opacity'),wall?'0':'1');
+      const id=wall?'housing-loss':'bar-loss';
+      assert.match(side.parts(id)[0].getAttribute('transform'),/scale\(0\.33/);
+      assert.match(front.parts(id)[0].getAttribute('transform'),/scale\(0\.33/);
+    }
+    update(100);
+    assert.equal(front.getAttribute('data-separating'),null);
+    assert.equal(handle.getAttribute('transform'),'rotate(90)');
+    assert.equal(slide.getAttribute('opacity'),'0');
+    update(0);
+    assert.equal(pos(),initial);
+    assert.equal(side.dataset.phase,'0');
+    assert.equal(front.dataset.phase,'0');
+    assert.equal(slide.getAttribute('opacity'),'1');
+    assert.equal(handle.getAttribute('transform'),'rotate(0)');
+  }
+});

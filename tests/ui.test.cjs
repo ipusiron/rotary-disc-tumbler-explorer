@@ -1956,3 +1956,89 @@ test('the fixed disc examples precede the adjacent-depth calculator in both lang
     assert.equal(text(page,'group-total'),'301,327,047');
   }
 });
+
+for(const lang of ['ja','en']){
+  for(const [kind,name] of [[1,'hole saw'],[2,'drill']]){
+    test(lang+' · '+name+' uses the main motion controls independently of the comparison',()=>{
+      const page=boot(lang,{reduce:true});
+      const el=id=>page.elements.get(id);
+      const press=id=>click(page,id);
+      const progress=()=>Number(el('turn-progress').value);
+      for(const id of ['tab-tool','tool-kind-force','force-kind-'+kind])press(id);
+      assert.equal(el('turn-demo').hidden,true);
+      assert.equal(el('cut-demo').hidden,false);
+      assert.equal(el('force-comparison').hidden,true);
+      assert.equal(el('turn-progress').value,'0');
+      for(const expected of [40,60,100,60]){
+        const before=page.drawn.length;
+        press('turn-next');
+        assert.equal(progress(),expected);
+        assert.ok(page.drawn.length>before);
+        assert.ok(text(page,'turn-state').trim());
+        assert.ok(text(page,'turn-next').trim());
+        assert.equal(el('force-comparison').hidden,true);
+      }
+      press('turn-compare');
+      assert.equal(el('force-comparison').hidden,false);
+      assert.equal(progress(),60);
+      press('force-phase-2');
+      assert.equal(progress(),60);
+      const comparison=el('force-progress').value;
+      page.listeners.get('turn-progress:input')({target:{value:'83'}});
+      assert.equal(progress(),83);
+      assert.equal(el('force-progress').value,comparison);
+      press('turn-reset');
+      assert.equal(progress(),0);
+      assert.equal(el('force-progress').value,comparison);
+      press('turn-compare');
+      assert.equal(el('force-comparison').hidden,true);
+      press('turn-next');
+      press('force-kind-0');
+      assert.equal(el('turn-demo').hidden,false);
+      assert.equal(el('cut-demo').hidden,true);
+      assert.equal(progress(),0);
+    });
+
+    test(lang+' · '+name+' side and front drags respect the pause and restore cancelled moves',()=>{
+      const page=boot(lang,{reduce:true,rect:id=>({left:0,top:0,width:id==='cut-side'?640:380,height:354})});
+      for(const id of ['tab-tool','tool-kind-force','force-kind-'+kind])click(page,id);
+      const at=(view,event,clientX,clientY,pointerId=1)=>page.listeners.get('cut-'+view+':pointer'+event)({
+        clientX,clientY,pointerId,button:0,isPrimary:true,preventDefault(){},target:{closest(){return true;}}
+      });
+      const progress=()=>Number(page.elements.get('turn-progress').value);
+      at('front','down',190,20);at('front','up',347,177);
+      assert.equal(progress(),0);
+      at('side','down',50,170);at('side','move',110,170,2);
+      assert.equal(progress(),0);
+      at('side','move',110,170);
+      assert.ok(progress()>0 && progress()<40);
+      at('side','cancel',110,170);
+      assert.equal(progress(),0);
+      at('side','down',50,170);at('side','up',200,170);
+      assert.equal(progress(),40);
+      at('front','down',190,20);at('front','up',347,177);
+      assert.equal(progress(),60);
+      at('front','down',268,41);at('front','move',313,82);
+      assert.ok(progress()>60 && progress()<100);
+      at('front','cancel',313,82);
+      assert.equal(progress(),60);
+      at('front','down',268,41);at('front','up',347,177);
+      assert.equal(progress(),100);
+      at('front','down',347,177);at('front','up',190,20);
+      assert.equal(progress(),40);
+    });
+  }
+  test(lang+' · changing the drill example restarts the main motion in both directions',()=>{
+    const page=boot(lang,{reduce:true});
+    for(const id of ['tab-tool','tool-kind-force','force-kind-2','drill-case-bar'])click(page,id);
+    for(const target of ['wall','bar']){
+      click(page,'turn-next');
+      click(page,'turn-next');
+      assert.equal(page.elements.get('turn-progress').value,'60');
+      click(page,'drill-case-'+target);
+      assert.equal(page.elements.get('turn-progress').value,'0');
+      assert.equal(page.elements.get('cut-demo').hidden,false);
+      assert.equal(page.elements.get('force-comparison').hidden,true);
+    }
+  });
+}
