@@ -42,7 +42,7 @@
         'A rotary disc tumbler lock has a row of discs that swing left and right inside the plug, and one locking bar that lies along the row at the bottom of the plug. Inserting the right key lines up all the cuts over the bar. As you start turning the key, the bar moves into the cuts and the plug can turn.',
         ['How a disc works: one disc as a solid you can turn, the names of its parts, how a left and a right disc swing, and four discs with their spacers and rods over the locking bar',
           'Open with a key: put a key in, watch the discs swing, and turn the plug',
-          'Open with tools: move one disc at a time or compare three forms of forced entry',
+          'In “Open with tools,” compare the pick and wrench, see how the cuts line up, then try the simulator. You can also compare three forms of forced entry',
           'How many keys? Compare the number of keys when one or both edges can be cut',
           'Learn: explore the parts, the tools and other types of locks in 18 cards',
           'Quiz: answer 20 questions and revisit the matching cards']],
@@ -71,9 +71,14 @@
           'Side & bar side and Front: below 1024px wide, the switch above the drawing chooses the view. From 1024px both are shown side by side',
           'Locking bar: With | Without: takes the bar out of the model. Without it, any key all the way in turns the plug',
           'Make your own key: choose 0, left 1 to 4, or right 1 to 4 for each of the nine places',
-          'Open with tools: drag the lower handle up in the side view to apply tension. Slide the pick tip left or right to select a disc. Drag up and release to push once. Drag back down before releasing to cancel. Use Hints to toggle the directions and magenta markers together. In Forced entry, compare side and front views of the lock and tool',
-          'How many keys? Choose the number of depths, the number of discs and the edges available. Both edges share depth zero. Open “Explore further” to group depths on individual discs',
-          'Learn and Quiz: select an answer for a hint or an explanation. Review a card and follow its return link to resume the quiz',
+          '① Drag a 3D view or use the arrow keys to rotate it. In “Picking,” switch “Show wrench” on and off to compare the front views of the horizontal keyway. This also changes the front view in the simulator and keeps the discs in place',
+          '② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar',
+          '③ Compare the cuts. In ④, choose “Watch demo” before applying tension. Pause and select a disc to continue by hand. Choose “Replay” to watch again',
+          'Look above the controls for the next action. Expand “Line up all nine discs” to see the full sequence. Choose Top to move the pick above and check the cuts below. In Side, move the pick in the lower drawing. A blue frame marks the selected disc. Brown dashes mean unverified and green means confirmed. Release to push once, or drag back to cancel. In “Settings,” “Hints” toggles the directions and magenta markers. With reduced motion enabled, the plug skips the animation and goes straight to its final position',
+          'In “Forced entry,” choose a tool in step 1. For the turning tool, drag the handle right in step 3, then move the dot on the front view. Drag again after the stop. Changing tools restores the intact view',
+          'Drag the tool at the bottom of step 3 left or right. Move the hole saw right to see the plug separate. For the drill, the center shows the intact lock. Drag left for the bar or right for the housing',
+          'How many keys? Find where the C-shaped disc touches the key. Choose the depths and edges. In step 4, try 8 discs. The empty ninth slot accepts every depth. Open “Explore further” to group depths on individual discs',
+          'Learn and Quiz: after a wrong answer, try again or move on. Use the return link on a review card to resume the quiz',
           'Privacy: only language and theme preferences are saved in this browser. The model and quiz run locally. Reloading clears your changes and answers',
           'Help: press Esc to close'],
         'Rules of this model: Each push reduces the depth by one, from 5 to 0. Releasing tension resets all nine discs to 5. You cannot reset a single disc. Text describes the play at B. The bar tips when three discs reach B. With Some traps, two A grooves are replaced by cuts half as deep as B.'],
@@ -84,7 +89,7 @@
         'ロータリーディスクタンブラー錠は、内筒の中で左右に振れるディスクの列と、列に沿って内筒の下に横たわる1本のロッキングバーでできた錠前です。合う鍵を奥まで入れると、切り欠きがバーの真上にそろいます。鍵を回し始めると、バーが切り欠きに入り、内筒が回ります。',
         ['ディスクのしくみ：ディスク1枚の立体を回して見て、部分の名前、左右のディスクの振れ方、4枚と仕切板・回転軸の棒・ロッキングバーの関係を確かめる',
           '鍵で開ける：鍵を入れ、ディスクが振れる様子を見て、内筒を回す',
-          '道具で開ける：ディスクを1枚ずつ動かす。錠前を壊して開ける破錠の例も比べる',
+          '「道具で開ける」では、ピックとレンチを見比べ、切り欠きがそろう様子を確かめてから、シミュレーターで試す。破錠の例も比べる',
           '鍵違いを数える：左右の縁を選べるときと片側だけのときで鍵の種類を比べる',
           '座学：18枚のカードで部品の働きやほかの錠前との違いを確かめる',
           '確認問題：20問を解き、関連するカードで復習する']],
@@ -107,16 +112,21 @@
           '段差：鍵の刻みの深さ（0から4）。数が大きいほど深く削る（鍵山が低い）']],
       ['動かし方',
         ['「ディスクのしくみ」の立体：ドラッグか矢印キーで視点を変える。Homeキーで最初の視点に戻す',
-          '4枚の立体：最初の視点では入口が右、9枚の側面図では左。どちらも入口に近い順に1番から数える。「鍵を回す」で試し、「鍵を戻す」で逆に回す。合わない鍵は3番で止まる。止まったまま視点を変えて、赤い丸の所を観察できる',
+          '4枚の立体：最初の視点では入口が右、9枚の側面図では左。どちらも入口に近い順に1番から数える。「鍵を回す」で試し、「鍵を戻す」で逆に回す。合わない鍵は3番で止まる。止まったまま視点を変えて、赤い丸のところを観察できる',
           '鍵：バーの側から見た図の鍵を左右にドラッグする。「鍵を入れる」でも動く。キーボードでは図の鍵を選び、左右の矢印キーで動かす（HomeとEndで端へ）',
-          '内筒：鍵を奥まで入れて回せるとき、「内筒を回す」で90°回る。鍵を抜く前に「元に戻す」を押す。ロッキングバーありで合わない鍵を奥まで入れたときも押せて、内筒はバーがディスクの下端に当たる所まで少し回り、元に戻る',
+          '内筒：鍵を奥まで入れて回せるとき、「内筒を回す」で90°回る。鍵を抜く前に「元に戻す」を押す。ロッキングバーありで合わない鍵を奥まで入れたときも押せて、内筒はバーがディスクの下端に当たるところまで少し回り、元に戻る',
           '番号の丸：正面から見た図がそのディスクに替わる',
           '真横とバー側｜正面から：幅1024px未満では、図の上の切り替えで図を選ぶ。幅1024px以上では2つの図を並べて出す',
           'ロッキングバー：あり｜なし：模型からバーを外す。なしでは、奥まで入れたどの鍵でも内筒が回る',
           '自分で鍵を作る：9か所それぞれで、0、左の1から4、右の1から4のどれかを選ぶ',
-          '道具で開ける：真横の図で下の柄を上へドラッグしてテンションをかける。ピックの先端を左右に動かして番号を選ぶ。上へドラッグして離すと1段。離す前に元の高さに戻すと取り消せる。「ヒント」で手順と赤紫の印をまとめて切り替える。「破錠」では錠前と道具を横と正面から比べる',
-          '鍵違いを数える：段差の数、枚数、鍵に刻む縁を選ぶ。段差0は左右共通。下の「発展」を開くと、板ごとに区別しない段差を選べる',
-          '座学と確認問題：答えを選び、理由やヒントを読む。カードで復習したら問題番号のリンクで続ける',
+          '① 立体図はドラッグか矢印キーで回せる。「ピッキング」の正面図で「レンチを表示」をONとOFFに切り替え、横長の鍵穴を見比べる。実験の正面図も切り替わる。ディスクの位置は変わらない',
+          '② ピンタンブラー錠では上下のピンの切れ目がシアラインにそろう。この模型では、9枚のディスクの切り欠きが少しずつバーの真上にそろう',
+          '③で溝を見比べ、④で実験する。テンションをかける前に「自動で見る」を押すと、見本を再生できる。一時停止して番号を選ぶと手動に戻る。開いたあとは「もう一度」で再生できる',
+          '操作ボタンの上に次の操作が出る。「9枚をそろえるには」を開くと、手順全体を読める。「真上」では上段でピックを動かし、下段で切り欠きの並びを見る。「真横」では下段でピックを動かす。青い枠は選択中、茶色の破線は手応えあり、緑は整列を確認した印。離すと1段、離す前に元の位置に戻すと取り消せる。「実験の設定」の「ヒント」で手順と赤紫の印をまとめて切り替える。OSの「動きを減らす」がオンのときは、内筒の回転の途中を省く',
+          '「破錠」の①で道具を選ぶ。強制回転具は③で柄を右にドラッグし、正面図の丸を動かす。止まったら、もう一度丸を動かす。道具を変えると損傷前に戻る',
+          '③の図の下にある道具を左右にドラッグする。ホールソーは右に動かすと内筒が外れる。ドリルは中央が損傷前。左に動かすとバー、右に動かすと外筒の損傷が見える',
+          '鍵違いを数える：C字のディスクが鍵のどちらの縁に当たるかを図で確認する。段差の数と刻む縁を選び、④でディスクを8枚にしてみよう。空の9番はどの段差でも通る。「発展」では、ディスクごとに区別しない段差を選べる',
+          '座学と確認問題：間違えたら、ヒントを読んで選び直すか次に進む。カードで復習したら問題番号のリンクで戻る',
           '保存するのは言語と配色の設定だけです。模型の操作や解答は外部に送らず、ページを読み込むたびにリセットします',
           'ヘルプ：Escキーで閉じる'],
         'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。'],
@@ -191,10 +201,10 @@
         ]], 'この模型の「トラップ数枚」では、2枚のA溝の位置に半切り欠きがあります。本物の半分の深さでバーが止まります。'],
       ['手応えと|バーの動き', 'grooves',
         ['内筒を回そうとする力をかけることを、テンションをかけるといいます。「道具で開ける」でダミーの溝を「全部」にしてから、テンションをかけます。',
-          'ディスクを押してフッと軽くなる所がA溝です。もう1段押すとB溝に移り、少し動かせる余裕（遊び）が出ます。この模型では、3枚がB溝にそろうとバーが傾き始めます。',
+          'ディスクを押してフッと軽くなるところがA溝です。もう1段押すとB溝に移り、少し動かせる余裕（遊び）が出ます。この模型では、3枚がB溝にそろうとバーが傾き始めます。',
           '段差4にはA溝がありません。あとでこのディスクを押すときは、1回でB溝です。さらに押すとC溝まで行き過ぎます。'],
         'B溝は深く、その両側にあるA溝とC溝は浅い', null,
-        '茶色の点線はB溝の底の位置です。この模型ではテンションを切ると、9枚とも最初の位置に戻ります。'],
+        '図は3つの溝を分けて、深さを比べています。正面から見ると、左のディスクと右のディスクで溝の並びが逆になります。茶色の点線はB溝の底の位置です。この模型ではテンションを切ると、9枚とも最初の位置に戻ります。'],
       ['音から|何番かを数える', 'clicks',
         ['鍵穴の中が見えないとき、ディスクに細い道具（ピック）が触れる「パチパチ」という音が位置の手がかりになります。',
           'この模型で、奥から手前へ1枚につき1回鳴ると考えてみましょう。最初は奥の9番、2回目は8番、3回目は7番です。番号は入口から、音は奥から数える点に気をつけてください。'],
@@ -202,7 +212,7 @@
       ['錠前を壊す方法と|硬い板の役目', '',
         ['錠前を壊して開けることを破錠（はじょう）といいます。ピッキングではディスクを動かしますが、破錠では錠前の部品に力を加えたり、削ったりします。'],
         '', ['道具による違い', ['道具', '何をするか'], [
-          ['強制回転の工具', '内筒を強くひねる'],
+          ['強制回転具', '内筒を強くひねる'],
           ['ホールソー', '金属を輪の形に削る'],
           ['ドリル', '穴を開ける']
         ]], 'ドリルが進むのを防ぐために、とても硬い板（超硬板）を入れた錠前もあります。'],
@@ -219,11 +229,11 @@
         '5番目の刻みだけを変えた3本の鍵。左を削る、どちらも削らない、右を削る例', null,
         '段差0を左右で2回数えたら、重複した1通りを引きます。2×5−1＝9です。'],
       ['模型の計算と|公表された数', '',
-        ['どの位置でも9通りから自由に選べるとします。2か所なら9×9＝81通りです。9か所なら9を9回掛けます。'],
+        ['どの位置でも9通りから自由に選べるとします。2か所なら9×9＝81通りです。9か所なら9を9個並べて掛けます。'],
         '', ['段差を5種類にした模型の理論値', ['選べる側', '9枚分の鍵違い数'], [
           ['片側だけ', '5⁹＝1,953,125通り'],
           ['左右', '9⁹＝387,420,489通り']
-        ]], '国内で広く使われている製品の公称値（公表された数）は約1億5千万通りです。この模型とは別の数え方です。参照した資料では、計算の条件までは公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
+        ]], 'ある製品の理論上の鍵違い数は約1億5千万通りです。出典はメーカーの製品紹介「シリンダーの種類」の「ロータリーシリンダー」欄です。この欄では、どの組み合わせを数えたかまでは公表されていません。鍵違いの数だけで防犯性能は比べられません。'],
       ['「ディスク」は|どんな部品？', '',
         ['この教材では、C字のディスクが軸を中心に振れる錠前をロータリーディスクタンブラー錠と呼びます。「ロータリー」は回転を表します。'],
         '', ['英語のdisc tumblerが指す部品の例', ['部品', '動き'], [
@@ -301,7 +311,7 @@
           'As you press a disc, the resistance eases at A. One more step takes it to B. You feel a little freedom to move, called play. In this model, the bar starts to tilt when three discs line up at B.',
           'A step 4 disc has no A. Set it aside until later. One press takes it to B and another goes too far, to C.'],
         'The deep cut B lies between two shallow grooves, A and C', null,
-        'The brown dashes mark the depth of cut B. Releasing tension returns all nine discs to their starting positions.'],
+        'The three drawings compare depths. Viewed from the front, the cuts on left and right discs appear in opposite orders. The brown dashes mark the depth of cut B. Releasing tension returns all nine discs to their starting positions.'],
       ['Count clicks from the back', 'clicks',
         ['When you cannot see inside the keyway, the click of a pick touching a disc can give you a clue to its position.',
           'Imagine hearing one click per disc as you move from the back toward the entrance. The first is disc 9, the second is disc 8 and the third is disc 7. Disc numbers start at the front, but here you count clicks from the back.'],
@@ -331,7 +341,7 @@
         '', ['Five steps in this model', ['Edges available', 'Patterns for nine discs'], [
           ['One edge', '5⁹ = 1,953,125'],
           ['Either edge', '9⁹ = 387,420,489']
-        ]], 'A widely used lock in Japan has a published figure of about 150 million. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.'],
+        ]], 'A manufacturer reports about 150 million theoretical key differs in the “Rotary cylinder” section of its Japanese product guide “Types of cylinders.” That section gives the total but leaves the counting rules unpublished. Key counts alone cannot tell you which lock resists attack better.'],
       ['What does “disc” mean?', '',
         ['Here, a rotary disc tumbler lock has C-shaped discs that swing around pivots. “Rotary” refers to that turning motion.'],
         '', ['Two uses of “disc tumbler” in English', ['Part', 'Motion'], [
@@ -410,8 +420,10 @@
       : '扉の表面にシリンダーがあります。扉の端から出たかんぬきの先が、枠にある受け金具の穴に入っています。';
     return '<h4>' + (en ? 'Locked door from above' : '施錠した扉を上から見る') + '</h4>' +
       '<svg class="theory-svg" data-example="door" role="img" aria-label="' + escape(alt) + '"></svg>' +
-      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. The keyhole at the bottom of the cylinder in this drawing is on the left in the next one.'
-        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。上の図でシリンダーの下端にある鍵穴が、次の図の左端にある「入口」です。') + '</p>' +
+      '<p>' + (en ? 'The brass-colored deadbolt holds the door shut. Its tip sits in the opening in the strike plate. The two “Entry” marks point to the same keyhole, at the bottom of the cylinder here and on the left in the next drawing.'
+        : '扉を枠に留めるのは金色の閂（かんぬき）です。先端が枠の受け金具に入っています。2つの図の「入口」は同じ鍵穴です。上の図ではシリンダーの下端、次の図では左端にあります。') + '</p>' +
+      '<p>' + (en ? 'The key experiment shows the plug turning. A box inside the door, called the lock case, houses the parts that turn this rotation into movement of the deadbolt. The model leaves those parts out.'
+        : '「鍵で開ける」で動きを追うのは、内筒が回るところまでです。扉の中に収める箱を「錠ケース」と呼びます。この中で、内筒の回転をかんぬきの動きに変える部分は省いています。') + '</p>' +
       '<h4>' + (en ? 'Inside the cylinder from the side' : 'シリンダーの中を横から見る') + '</h4>';
   }
 
@@ -589,7 +601,7 @@
     const en = language === 'en';
     const items = quizzes[language].map(function (question, i) {
       const number = pad(question[4]);
-      const wrong = (en ? 'Try again. ' : 'もう一度考えてみましょう。') + question[5];
+      const wrong = en ? 'Incorrect. ' : '不正解です。';
       return '<fieldset class="quiz-item" id="quiz-q-' + i + '" tabindex="-1"' + (i ? ' hidden' : '') + '>' +
         '<legend>' + (en ? 'Q' + (i + 1) + '. ' : '問' + (i + 1) + '　') + breakable(question[0]) + '</legend>' +
         '<div class="quiz-options">' + question[1].map(function (choice, j) {
@@ -601,8 +613,8 @@
         '<div class="quiz-result">' +
         '<p class="quiz-wait">' + (en ? 'Choose one answer to see the result.' : '答えを選ぶと、ここに結果が出ます。') + '</p>' +
         '<p class="quiz-right"><b>' + (en ? 'Correct. ' : '正解です。') + '</b>' + pieces(question[3]).map(escape).join(en ? ' <br>' : '<br>') + '</p>' +
-        '<p class="quiz-wrong"><span>' + escape(wrong) + '</span></p>' +
-        '<p class="quiz-again">' + escape(question[6]) + '</p>' +
+        '<p class="quiz-wrong"><span>' + escape(wrong + question[5]) + '</span></p>' +
+        '<p class="quiz-again">' + escape(wrong + question[6]) + '</p>' +
         '</div>' +
         '<a class="quiz-review" id="quiz-review-' + i + '" href="#theory-' + number + '">' + (en ? 'Read card ' + number : 'カード' + number + 'を読む') + '</a>' +
         '<p class="quiz-feedback sr-only" id="quiz-feedback-' + i + '" role="status" aria-live="polite" aria-atomic="true"></p>' +
@@ -617,11 +629,16 @@
         '<div class="card quiz">' + part + '</div></section>';
     }).join('');
     return '<p class="guide" id="quiz-title" tabindex="-1">' +
-      (en ? 'Choose one answer per question. You can try again or review a card.' : '答えを1つ選んでください。選び直したり、座学のカードで復習したりできます。') + '</p>' +
+      (en ? 'Start with a pin tumbler lock for comparison. Choose one answer. If you get it wrong, try again or move on.' : '問1では比較のためにピンタンブラー錠を取り上げます。答えを1つ選んでください。間違えても、解き直すか次に進めます。') + '</p>' +
       groupHTML +
-      '<div class="actions"><button type="button" id="quiz-prev">' + (en ? '← Previous' : '← 前の問題へ') +
-      '</button><button type="button" class="primary" id="quiz-next"></button></div>' +
-      '<div class="card quiz-end"><div><p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p></div><button type="button" id="quiz-reset">' +
+      '<div class="actions quiz-actions" id="quiz-actions"><button type="button" id="quiz-prev"></button>' +
+      '<button type="button" class="primary" id="quiz-next"></button></div>' +
+      '<div class="card quiz-end"><div id="quiz-summary"><h2 id="quiz-results-title" hidden>' + (en ? 'Results' : '解答結果') + '</h2>' +
+      '<p id="quiz-score" role="status" tabindex="-1"></p><p id="quiz-recap" class="small" hidden></p>' +
+      '<button type="button" id="quiz-resume" hidden></button>' +
+      '<small id="quiz-storage" class="small" hidden>' +
+      (en ? 'Reloading the page clears your answers and score.' : 'ページを再読み込みすると、解答と得点は消えます。') +
+      '</small></div><button type="button" id="quiz-reset">' +
       (en ? 'Restart quiz' : '最初からやり直す') + '</button></div>';
   }
 

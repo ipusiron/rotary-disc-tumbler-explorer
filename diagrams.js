@@ -45,6 +45,10 @@
     hit: Object.freeze([52, 656])
   });
   const LABEL = 22;
+  // The key and tool views use the same full-width projection. Leave
+  // space for the handle by showing the entire drawing, including on phones.
+  const TOOL_SIDE_SCALE = 1;
+  const strip = Object.freeze({top:294, height:116, width:44, numberY:338, sideY:392});
   // How many coils a bar spring is drawn with (when seen straight on), and
   // half its width in px. The two springs stand at the ends of the bar,
   // before the first disc and after the last, where nothing else is drawn
@@ -107,7 +111,7 @@
   }
   function sideColors(side) { return side === 'L' ? [C.left, C.leftEdge] : [C.right, C.rightEdge]; }
   function model(state) {
-    if (state.model) return { sample: state.model, insertion: 0, bar: state.model.bar, tool: true };
+    if (state.model) return { sample: state.model, insertion: 0, bar: state.model.bar, tool: true, wrenchVisible: state.wrenchVisible !== false };
     const c = core();
     const insertion = clamp(state.insertion, 0, 1);
     const key = c.validateKey(state.key || c.KEYS.B);
@@ -219,7 +223,7 @@
   // and its cut is a notch in the arm.
   // The side and front views share one cue, separate from the physical
   // parts of the model. Never put the cue inside the magnified <use>.
-  function drawCue(svg, cue, en, column) {
+  function drawCue(svg, cue, en, column, side, compact, angle=0, above=false, focusLock=false) {
     const {action,index}=cue, num=index+1, front=column===undefined;
     const g=el(svg,'g',{'data-part':'tool-hint','data-action':action,'data-index':index,
       'pointer-events':'none','aria-hidden':'true'});
@@ -232,12 +236,14 @@
       shine(g,d,'#fff',11);
       shine(g,d,color,6);
     };
-    const x=front?79:502, y=front?614:542;
+    const x=front?79:focusLock?422:110, y=front?614:610;
     const numbered=['push','next','restart','compare'].includes(action);
-    el(g,'rect',{x:x-45,y:y-33,width:90,height:66,rx:12,fill:color,stroke:'#fff','stroke-width':3});
-    const font={'text-anchor':'middle','font-size':25,'font-weight':700,fill:'#fff'};
+    const large=compact && !front && !focusLock;
+    const w=focusLock?122:large?142:90, h=focusLock?82:large?92:66;
+    el(g,'rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:12,fill:color,stroke:'#fff','stroke-width':3});
+    const font={'text-anchor':'middle','font-size':focusLock?30:large?40:25,'font-weight':700,fill:'#fff'};
     if(numbered)text(g,x,y-5,en?'#'+num:num+'番',font);
-    text(g,x,y+(numbered?23:9),words[action],font);
+    text(g,x,y+(focusLock?(numbered?29:11):large?(numbered?38:14):(numbered?23:9)),words[action],font);
     if(front){
       if(cue.cut) {
         const cut=cue.cut==='half' ? (en?'Half':'半分') : cue.cut==='B?' ? 'B?' : cue.cut+(en?'':'溝');
@@ -246,36 +252,81 @@
       }
       if(action==='turn'||action==='tension')point('M201 207Q210 173 241 171M227 160L241 171L230 185');
       if(action==='compare'||action==='open')point('M136 606H192M176 590L192 606L176 622');
-      if(action==='push')point('M191 254V201M176 217L191 201L206 217');
+      if(action==='push'){
+        const dir=-core().sign(side);
+        const arrow=el(g,'g',{'data-part':'pick-direction',transform:`rotate(${n(angle)} ${FACE.cx} ${FACE.cy})`});
+        const x=FACE.cx+dir*43, y=FACE.cy-32;
+        const path=`M${FACE.cx} ${y}H${x}M${x-13*dir} ${y-12}L${x} ${y}L${x-13*dir} ${y+12}`;
+        shine(arrow,path,'#fff',10);
+        shine(arrow,path,color,5);
+      }
       return;
     }
     if(numbered){
       // Keep the number and the left/right legend legible.
-      el(g,'rect',{x:column-22,y:429,width:44,height:214,rx:10,fill:color,'fill-opacity':.07,stroke:color,'stroke-width':4});
-      el(g,'circle',{cx:column,cy:STACK.numberY,r:22,fill:'none',stroke:color,'stroke-width':5});
+      if(above)el(g,'rect',{x:column-20,y:62,width:40,height:196,rx:10,fill:color,'fill-opacity':.07,stroke:color,'stroke-width':3});
+      el(g,'rect',{x:column-20,y:429,width:40,height:214,rx:10,fill:color,'fill-opacity':.07,stroke:color,'stroke-width':4});
+      // Keep the blue selection frame visible while the hint points to this disc.
+      if (action==='next') el(g,'rect',{x:n(column-strip.width/2),y:strip.top,width:strip.width,height:strip.height,rx:7,fill:'none',stroke:color,'stroke-width':3});
+      else el(g,'rect',{x:column-8,y:strip.top+strip.height+6,width:16,height:5,rx:2,fill:color});
     }
-    if(action==='push')point('M495 117V66M479 82L495 66L511 82');
-    if(action==='tension'||action==='turn')point('M485 267Q459 250 478 220M461 223L478 220L483 238');
-    if(action==='open')point('M476 311L495 330L532 286');
+    if(action==='push'){
+      const dir=core().sign(side)*(above?-1:1), y=above?STACK.side.guide+dir*87:STACK.top.keyY+dir*93;
+      point(`M${column} ${y-dir*32}V${y}M${n(column-11)} ${y-dir*12}L${column} ${y}L${n(column+11)} ${y-dir*12}`);
+    }
+    if(action==='tension'||action==='turn')point(above?'M457 261V220M443 234L457 220L471 234':'M523 285V246M507 262L523 246L539 262');
+  }
+
+  // Intersect each disc with the plane through the key slot. The entrance
+  // stays on the left in both drawings, so the two vertical axes are opposite.
+  function upperSection(svg,m,selected,marked,X,spacerX,en,compact) {
+    const c=core(), S=STACK, A=S.side, unit=S.top.unit;
+    const section=el(svg,'g',{'data-part':'tool-above','pointer-events':'none'});
+    el(section,'rect',{x:S.x0,y:52,width:S.end-S.x0,height:224,rx:12,fill:C.housing,stroke:C.stroke,'stroke-width':2,'data-part':'housing-above'});
+    el(section,'rect',{x:S.x0,y:58,width:S.end-S.x0-6,height:205,fill:C.plug,stroke:C.stroke,'stroke-width':1.4,'data-part':'plug-above'});
+    for(let i=0;i<c.COUNT-1;i++){
+      for(const y of [60,210])el(section,'rect',{x:n(spacerX(i)),y,width:A.spacerW,height:51,fill:C.spacer,stroke:C.spacerEdge,'stroke-width':.8});
+    }
+    m.sample.discs.forEach((disc,i)=>{
+      const x=X(disc.x), colors=sideColors(disc.side);
+      const outline=c.discPose(disc.side,disc.step,disc.depth).points;
+      const crossings=[];
+      outline.forEach(([x0,y0],j)=>{
+        const [x1,y1]=outline[(j+1)%outline.length];
+        if((y0>0)!==(y1>0)) crossings.push(A.guide+unit*(x0-y0*(x1-x0)/(y1-y0)));
+      });
+      const y=Math.min(...crossings);
+      const group=el(section,'g',{'data-disc':i+1,'data-side':disc.side,'data-aligned':String(disc.aligned)});
+      if(marked && i===selected)el(group,'rect',{x:n(x-20),y:62,width:40,height:196,rx:7,fill:'none',stroke:C.selected,'stroke-width':2.6,'stroke-dasharray':'6 4','data-part':'disc-frame'});
+      el(group,'rect',{x:n(x-A.stripW/2),y:n(y),width:A.stripW,height:n(Math.max(...crossings)-y),rx:3,
+        fill:colors[0],stroke:colors[1],'stroke-width':1.8,'data-part':'disc-above'});
+    });
+    const label={'font-weight':700,'font-size':compact?30:25,'text-anchor':'end'};
+    text(section,545,90,en?'↑L':'↑左',{...label,fill:C.leftEdge});
+    text(section,545,253,en?'↓R':'↓右',{...label,fill:C.rightEdge});
   }
 
   function renderStack(svg, state) {
     const c = core(), S = STACK, A = STACK.side, B = STACK.top;
     const m = model(state), en = state.lang === 'en';
+    const above = m.tool && state.topView===true;
+    const focusLock = m.tool && state.compactStack && typeof state.topView==='boolean';
     const angle = clamp(state.angle, 0, c.TURN);
     const previousKey = svg.querySelector('[data-part="key-shape"]');
     const selected = Math.round(clamp(state.selected, 0, c.COUNT - 1));
     const marked = state.markSelected !== false;
     const X = function (x) { return S.x0 + x * S.sx; };
     reset(svg, 1070, 664,
-      en ? 'Nine discs from the side and below' : '9枚のディスクを真横と下から見た図',
-      m.tool ? (en ? 'Choose a numbered disc. The pick moves to it. The upper drawing shows the locking bar beneath the discs.' : '番号を選ぶと金色の帯があるピックが移ります。上の図の緑の棒がロッキングバーです。') :
+      above ? (en?'Nine discs from above and below':'真上と真下から見た9枚のディスク') : en ? 'Nine discs from the side and below' : '9枚のディスクを真横と下から見た図',
+      above ? (en?'The entrance is on the left. Move the hook in the upper drawing. Check the cuts from below.':'左が入口です。真上の図でピックを動かし、真下の図で切り欠きを確認します。') :
+      m.tool ? (en ? 'The side view shows which disc is selected. In the view from below, the pick tip moves down for a left disc and up for a right disc.' : '真横の図でディスクの番号がわかります。下から見ると、ピックの先端は左のディスクでは下、右のディスクでは上へ動きます。') :
       !m.bar ? (en ? 'The bar is removed. Disc 1 is at the entrance. The key and discs are shown before rotation. See the front view for rotation.' : 'バーを外した断面です。入口が1番です。鍵と板は回す前の姿勢で描き、回転は正面図で示します。') : en ? 'Upper drawing, from the side, cut at the bar: the discs hang from the pivot rod at the top, and the locking bar lies along the bottom of the plug under their lower arms. The cut of a disc that is lined up shows as a gap at the lower end of its arm; when all nine have the gap, the bar can go into them. Lower drawing, from the bar side (from below, the bar taken off): the flat key enters from the left. The upper side of the blade is the right edge of the key and the lower side its left edge. The lower arm of each disc lies across the key, with its cut as a notch; blue discs are pushed by the left edge, orange discs by the right edge.' :
-        '上の図は真横から見た図で、バーの所で切った断面です。ディスクは上の回転軸の棒に掛かり、下の腕の下にロッキングバーが内筒の底に沿って横たわります。そろったディスクの切り欠きは、腕の下端のすき間として見えます。9枚ともすき間があると、バーが切り欠きに入れます。下の図はバーの側から見た図で、バーを外して下から見上げています。平たい鍵が左から入ります。刃の上の縁が鍵の右の縁、下の縁が左の縁です。各ディスクの下の腕が鍵をまたぎ、切り欠きが腕のくぼみとして見えます。青のディスクは左の縁に、橙のディスクは右の縁に押されます。', previousKey);
+        '上の図は真横から見た図で、バーの位置で切った断面です。ディスクは上の回転軸の棒に掛かり、下の腕の下にロッキングバーが内筒の底に沿って横たわります。そろったディスクの切り欠きは、腕の下端のすき間として見えます。9枚ともすき間があると、バーが切り欠きに入れます。下の図はバーの側から見た図で、バーを外して下から見上げています。平たい鍵が左から入ります。刃の上の縁が鍵の右の縁、下の縁が左の縁です。各ディスクの下の腕が鍵をまたぎ、切り欠きが腕のくぼみとして見えます。青のディスクは左の縁に、橙のディスクは右の縁に押されます。', previousKey);
     svg.setAttribute('role', 'group');
-    const cropped = state.crop !== false;
-    svg.setAttribute('viewBox', cropped ? STACK_VIEW.crop : STACK_VIEW.full);
-    svg.setAttribute('data-window', cropped ? 'crop' : 'full');
+    const cropped = !m.tool && state.crop !== false;
+    const compact = m.tool && state.compactStack;
+    svg.setAttribute('viewBox', focusLock ? '350 0 740 664' : cropped ? STACK_VIEW.crop : STACK_VIEW.full);
+    svg.setAttribute('data-window', focusLock ? 'above-crop' : cropped ? 'crop' : 'full');
     const background = svg.querySelector(':scope > rect');
     background.setAttribute('x', '-170'); background.setAttribute('width', '1250');
     svg.setAttribute('data-key-scale-x', S.sx);
@@ -286,26 +337,55 @@
     const translation = c.TIP * (m.insertion - 1);
     const keyX = X(translation);
     const interactive = state.keyInteractive !== false && angle === 0;
-    const left = cropped ? 462 : 40;
+    const left = focusLock ? 363 : cropped ? 462 : 40;
     // Narrow screens show the drawing small: larger text there.
-    const big = cropped, numberR = big ? 19 : 17;
-    const title = { 'font-size': big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
+    const big = cropped || m.tool, numberR = big ? 19 : 17;
+    const title = { 'font-size': focusLock ? 30 : compact ? 40 : big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
     if(!m.tool) text(svg, X(m.sample.discs[0].x)-34, S.numberY+8, en?'Entry':'入口', {
       'text-anchor':'end','font-size':big?26:20,'font-weight':700,fill:C.text,
       'pointer-events':'none','data-part':'key-entry'
     });
-    // The columns: one per disc, the whole height of both views. They lie
+    // The columns cover both projections and the strip in between. They lie
     // under everything else, so a touch on the key still moves the key.
+    // Until the model confirms all nine, a true cut and a half cut
+    // produce the same cue. Keep the selected frame independent of it.
+    const tentative = m.tool && !state.confirmed && !m.sample.open &&
+      m.sample.discs.some(d => d.grooves.half);
     m.sample.discs.forEach(function (disc, i) {
       const x = X(disc.x);
       const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
       const feelsSet = disc.aligned || disc.under === 'half';
-      const note = m.tool ? (feelsSet ? (en ? ' (some play)' : '（遊びあり）') : '') : disc.aligned ? (en ? ' (lined up)' : '（そろっている）') : blocked ? (en ? ' (holding up the bar)' : '（バーを受け止めている）') : '';
+      const candidate = tentative && feelsSet;
+      const confirmed = !tentative && disc.aligned;
+      const note = candidate ? (en ? ' (some play, unconfirmed)' : '（手応えあり、未確認）') :
+        confirmed ? (en ? ' (lined up)' : '（そろっている）') : blocked ? (en ? ' (holding up the bar)' : '（バーを受け止めている）') : '';
+      const discName = en ? 'disc ' + (i + 1) + ' (' + (disc.side === 'L' ? 'left' : 'right') + ')' :
+        (i + 1) + '番のディスク（' + (disc.side === 'L' ? '左' : '右') + '）';
+      const action = m.tool ? (en ? 'Select ' + discName : discName + 'を選ぶ') :
+        (en ? 'View ' + discName + ' from the front' : discName + 'を正面から見る');
       const target = add(el(svg, 'g', {
         'data-disc-select': i, role: 'button', tabindex: 0, 'aria-pressed': String(i === selected),
-        'aria-label': (en ? 'View disc ' + (i + 1) + ' (' + (disc.side === 'L' ? 'left' : 'right') + ') from the front' : (i + 1) + '番のディスク（' + (disc.side === 'L' ? '左' : '右') + '）を正面から見る') + note, class: 'disc-select-target'
+        'aria-label': action + note, class: 'disc-select-target'
       }));
-      el(target, 'rect', { x: n(x - 25), y: S.hit[0], width: 50, height: S.hit[1] - S.hit[0], fill: 'transparent', 'pointer-events': 'all', 'data-part': 'disc-column', 'aria-hidden': 'true' });
+      const lowerY = m.tool ? A.housing[1] : S.hit[0];
+      const hit = { fill: 'transparent', 'pointer-events': 'all', 'aria-hidden': 'true' };
+      el(target, 'rect', { ...hit, x: n(x - 25), y: lowerY, width: 50, height: S.hit[1] - lowerY, 'data-part': 'disc-column' });
+      if (m.tool) {
+        const pitch = (c.POSITIONS[1] - c.POSITIONS[0]) * S.sx;
+        el(target, 'rect', { ...hit, x: n(x - pitch / 2), y: S.hit[0], width: n(pitch), height: lowerY - S.hit[0], 'data-part': 'disc-side-column' });
+        const column=n(x), active=marked && selected===i;
+        const [color,edge]=sideColors(disc.side);
+        const base={x:n(column-strip.width/2),y:strip.top,width:strip.width,height:strip.height,rx:7};
+        const label={'text-anchor':'middle','font-size':compact?40:25,'font-weight':700,'pointer-events':'none'};
+        el(target,'rect',{...base,fill:confirmed?C.good:candidate?'#fff1cc':color,'fill-opacity':confirmed||candidate?1:.1,
+          stroke:active?'#005eae':candidate?C.keyEdge:color,'stroke-width':active?5:1.5,
+          'data-part':'disc-number','data-side':disc.side,'data-status':confirmed?'confirmed':candidate?'candidate':'idle'});
+        if(candidate) line(target,column-17,349,column+17,349,{stroke:C.keyEdge,'stroke-width':5,
+          'stroke-dasharray':'8 5','pointer-events':'none','data-part':'candidate-dashes'});
+        text(target,column,strip.numberY,String(i+1),{...label,'font-size':compact?40:28,fill:confirmed?'#fff':C.text,'data-part':'slot-number'});
+        text(target,column,strip.sideY,disc.side==='L'?(en?'L':'左'):(en?'R':'右'),{...label,fill:confirmed?'#fff':edge,'data-part':'side-label','data-side':disc.side});
+        return;
+      }
       const sideColor = sideColors(disc.side);
       el(target, 'circle', { cx: n(x), cy: S.numberY, r: big ? S.ring + 2 : S.ring, fill: 'none', stroke: sideColor[0], 'stroke-width': 3.5, 'data-part': 'side-ring', 'data-side': disc.side });
       el(target, 'circle', { cx: n(x), cy: S.numberY, r: numberR, fill: feelsSet ? C.good : C.bg, stroke: blocked ? C.blocked : feelsSet ? C.good : C.selected, 'stroke-width': blocked ? 3.5 : i === selected && marked ? 3 : 1.4, 'data-part': 'disc-number' });
@@ -316,102 +396,141 @@
     const sideScale = (A.guide - A.plug[0]) / c.PLUG_RADIUS, barSize = c.BAR_SIZE;
     const Y = function (y) { return A.guide - y * sideScale; };
     const spanX = X(4), spanW = (c.TIP - 8) * S.sx;
-    add(text(svg, left, A.title, m.bar ? (en ? 'Side view: the section at the bar' : '真横から見た図（バーの所の断面）') : (en ? 'Side section (bar removed)' : '真横から見た図（バーなし）'), Object.assign({ 'data-part': 'title-side' }, title)));
-    add(el(svg, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
-    add(el(svg, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
-    // The groove of the housing below the plug, from the shear line out to the apex of the V.
-    if (m.bar) add(el(svg, 'rect', { x: n(spanX), y: n(Y(-c.PLUG_RADIUS)), width: n(spanW), height: n((c.BAR_TIP + .2) * sideScale), fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
-    else add(text(svg, X(6), Y(-9) + 18, en ? 'No locking bar' : 'ロッキングバーなし', { 'font-size': LABEL, fill: C.muted, 'pointer-events': 'none', 'data-part': 'no-bar-side' }));
-    // The spacers between the discs: from the top of the plug down to the
-    // slot of the bar (the section is at the bar).
+    const sideTitle = above ? (focusLock ? en?'Top view':'真上・操作' : en?'Move the pick · View from above':'操作　真上の図（水平断面）') :
+      focusLock ? (en?'Side view':'真横・断面') : m.tool ? (en ? 'Side section' : '真横から見た図（断面）') :
+      m.bar ? (en ? 'Side section at the bar' : '真横から見た図（バーの位置での断面）') :
+        (en ? 'Side section (bar removed)' : '真横から見た図（バーなし）');
+    add(text(svg, left, compact ? 46 : A.title, sideTitle, Object.assign({ 'data-part': 'title-side' }, title)));
     const spacerX = function (i) { return X(c.POSITIONS[i] + 7) - A.spacerW / 2; };
-    for (let i = 0; i < c.COUNT - 1; i += 1) add(el(svg, 'rect', { x: n(spacerX(i)), y: n(Y(c.DISC.spacer.radius)), width: A.spacerW, height: n(Y(-c.DISC_BOTTOM) - Y(c.DISC.spacer.radius)), fill: C.spacer, stroke: C.spacerEdge, 'stroke-width': .8, 'pointer-events': 'none', 'data-part': 'spacer-side' }));
-    // The pivot rod through the heads of the discs (the rods of the left and
-    // the right discs are at the same height, so one line), and the backup
-    // pin under the key.
-    add(line(svg, spanX, Y(c.DISC.pivot[1]), spanX + spanW, Y(c.DISC.pivot[1]), { stroke: C.rod, 'stroke-width': n(2 * c.DISC.rod * sideScale), 'stroke-linecap': 'round', 'pointer-events': 'none', 'data-part': 'rod-side' }));
-    // The end of each tumbler spring: from the top of the head to the wall of the plug.
-    m.sample.discs.forEach(function (disc) {
-      const x = X(disc.x);
-      add(line(svg, x - 6, Y(c.DISC.section.head[1]), x - 11, Y(c.DISC.section.head[1]) - 13, { stroke: C.spring, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'pointer-events': 'none', 'data-part': 'tumbler-spring-side' }));
-    });
-    add(el(svg, 'rect', { x: n(spanX), y: n(Y(c.DISC.pin.at[1] + c.DISC.pin.r)), width: n(spanW), height: n(2 * c.DISC.pin.r * sideScale), rx: 3, fill: C.rod, opacity: .85, 'pointer-events': 'none', 'data-part': 'pin-side' }));
-    if (!m.tool) add(keyEdgeOn(svg, keyX, A.guide, S.sx, A.keyThick, interactive));
-    const w = A.stripW / 2;
-    const headTop = Y(c.DISC.section.head[1]), headBottom = Y(c.DISC.section.head[0]), armTop = Y(c.DISC.section.arm[1]), armBottom = Y(c.DISC.section.arm[0]);
-    const cutTop = Y(-(c.DISC_BOTTOM - c.CUT_DEPTH));
-    m.sample.discs.forEach(function (disc, i) {
-      const x = X(disc.x), colors = sideColors(disc.side);
-      const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
-      const group = add(el(svg, 'g', { 'data-disc': i + 1, 'data-side': disc.side, 'data-offset': n(disc.offset), 'data-aligned': String(disc.aligned), 'data-blocked': String(blocked), 'pointer-events': 'none' }));
-      // The frame of the chosen disc ends a little above the lower end of
-      // the arm, so that it never lies on the bar (whose inner face rises
-      // to the lower edges of the discs when a key that does not fit is tried).
-      if (marked && i === selected) el(group, 'rect', { x: x - 20, y: n(headTop - 9), width: 40, height: n(armBottom - 2 - (headTop - 9)), rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame' });
-      // The head (on the rod) and the lower arm (over the bar), cut at the bar.
-      el(group, 'rect', { x: x - w, y: n(headTop), width: A.stripW, height: n(headBottom - headTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-head' });
-      el(group, 'rect', { x: x - w, y: n(armTop), width: A.stripW, height: n(armBottom - armTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-arm' });
-      // The cut: a gap at the lower end of the arm, only when it is over the bar.
-      if (m.tool && !disc.aligned && disc.room) {
-        el(group, 'rect', { x: x - w, y: n(armBottom - disc.room * sideScale), width: A.stripW, height: n(disc.room * sideScale), fill: C.chamber, 'data-part': 'shallow-cut' });
-      }
-      if (disc.aligned) el(group, 'rect', { x: x - w, y: n(cutTop), width: A.stripW, height: n(armBottom - cutTop), fill: C.chamber, 'data-part': 'disc-cut' });
-      if (disc.aligned) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
-      // The mark of a disc that holds up the bar, beside the lower end of its arm, above the bar.
-      if (blocked && state.lesson) {
-        // The card reduces the entire section. Keep the cross on the
-        // blocked arm, clear of its neighbours and the bar beneath.
-        const mark = el(group,'g',{transform:'translate('+x+' '+(cutTop-13)+') scale(1.8)'});
-        crossBadge(mark,0,0,9,'blocking-mark');
-      } else if (blocked) crossBadge(group, x + w + 9, cutTop - 3, 9, 'blocking-mark');
-    });
-    // The line of the cuts, through the middle of the gaps.
-    if (m.bar) add(line(svg, spanX, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), spanX + spanW, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), { stroke: C.bar, 'stroke-width': 2, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'data-part': 'bar-line' }));
-    if (m.bar) {
-      // The bar turns with the plug: seen from the side, its middle is at the
-      // height the front view gives (core barCenter), on the same scale as
-      // the plug of this drawing. It goes up toward the discs while the plug
-      // turns, and back down when it turns back.
-      const drop = barDrop(m, angle), a = angle * Math.PI / 180, cos = Math.cos(a);
-      const radius = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL, height = radius * cos;
-      const middle = A.guide + height * sideScale, size = barSize * sideScale;
-      // The two springs between the seat and the bar, at the ends of the
-      // bar (before disc 1 and after disc 9), where they hide no disc and
-      // no spacer. Seen from the side they turn with the plug, like the bar.
-      // Two separate things show on them. Pressed in by the bar (the first
-      // BAR_WEDGE degrees), a spring is shorter with the same number of
-      // coils, so its coils are closer. Turning away with the plug, it is
-      // seen at a slant: shorter in the drawing with coils as far apart as
-      // before (fewer of them show), and fainter, until it is gone at 90°.
-      const seat = A.guide + c.SPRING_SEAT * cos * sideScale, face = A.guide + (radius - barSize / 2) * cos * sideScale;
-      const length = radius - barSize / 2 - c.SPRING_SEAT, coils = Math.max(1, Math.round(SPRING_COILS * cos));
-      const pitch = length / SPRING_COILS, fade = Math.max(0, Math.min(1, (cos - .05) / .95));
-      if (fade > 0) [c.POSITIONS[0] - SPRING_END, c.POSITIONS[c.COUNT - 1] + SPRING_END].forEach(function (px) {
-        const x = X(px), g = add(el(svg, 'g', { 'data-part': 'bar-spring-side', 'data-length': n(length), 'data-pitch': n(pitch), 'data-coils': coils, opacity: n(fade), 'pointer-events': 'none' }));
-        line(g, x - SPRING_HALF, seat, x + SPRING_HALF, seat, { stroke: C.spring, 'stroke-width': 3, 'stroke-linecap': 'round' });
-        zigzag(g, x, face, seat, SPRING_HALF, { stroke: C.spring }, coils);
+    if (m.tool && marked) {
+      const x = n(X(m.sample.discs[selected].x));
+      const mark = el(svg, 'g', { 'data-part': 'side-index', 'pointer-events': 'none', 'aria-hidden': 'true' });
+      line(mark, x, 42, x, A.plug[0], { stroke: C.selected, 'stroke-width': 4 });
+      el(mark, 'circle', { cx: x, cy: 26, r: compact?24:20, fill: C.selected });
+      text(mark, x, compact?40:35, String(selected + 1), { 'text-anchor': 'middle', 'font-size': compact?40:27, 'font-weight': 700, fill: '#fff' });
+    }
+    if(above) upperSection(svg,m,selected,marked,X,spacerX,en,focusLock);
+    else {
+      const side = m.tool ? el(svg, 'g', {'data-part': 'tool-section'}) : svg;
+      add(el(side, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
+      add(el(side, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
+      // The groove of the housing below the plug, from the shear line out to the apex of the V.
+      if (m.bar) add(el(side, 'rect', { x: n(spanX), y: n(Y(-c.PLUG_RADIUS)), width: n(spanW), height: n((c.BAR_TIP + .2) * sideScale), fill: hatch(svg, 'groove-hatch-side-' + titleSequence), stroke: C.hatch, 'stroke-width': 1, 'pointer-events': 'none', 'data-part': 'bar-groove-side' }));
+      else add(text(side, X(6), Y(-9) + 18, en ? 'No locking bar' : 'ロッキングバーなし', { 'font-size': LABEL, fill: C.muted, 'pointer-events': 'none', 'data-part': 'no-bar-side' }));
+      // The spacers between the discs: from the top of the plug down to the
+      // slot of the bar (the section is at the bar).
+      for (let i = 0; i < c.COUNT - 1; i += 1) add(el(side, 'rect', { x: n(spacerX(i)), y: n(Y(c.DISC.spacer.radius)), width: A.spacerW, height: n(Y(-c.DISC_BOTTOM) - Y(c.DISC.spacer.radius)), fill: C.spacer, stroke: C.spacerEdge, 'stroke-width': .8, 'pointer-events': 'none', 'data-part': 'spacer-side' }));
+      // The pivot rod through the heads of the discs (the rods of the left and
+      // the right discs are at the same height, so one line), and the backup
+      // pin under the key.
+      add(line(side, spanX, Y(c.DISC.pivot[1]), spanX + spanW, Y(c.DISC.pivot[1]), { stroke: C.rod, 'stroke-width': n(2 * c.DISC.rod * sideScale), 'stroke-linecap': 'round', 'pointer-events': 'none', 'data-part': 'rod-side' }));
+      // The end of each tumbler spring: from the top of the head to the wall of the plug.
+      m.sample.discs.forEach(function (disc) {
+        const x = X(disc.x);
+        add(line(side, x - 6, Y(c.DISC.section.head[1]), x - 11, Y(c.DISC.section.head[1]) - 13, { stroke: C.spring, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'pointer-events': 'none', 'data-part': 'tumbler-spring-side' }));
       });
-      const bar = add(el(svg, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'data-height': n(height), 'pointer-events': 'none' }));
-      if (m.tool && m.sample.tilted && !m.sample.blocked) bar.setAttribute('transform', 'rotate(-0.7 810 ' + middle + ')');
-      el(bar, 'rect', { x: n(spanX), y: n(middle - size / 2), width: n(spanW), height: n(size), rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: angle > 0 ? .92 : 1 });
-      // The name inside the bar (BAR_SIZE x sideScale = 32 px tall): larger on narrow screens, like the other texts.
-      const barFont = big ? 24 : 17;
-      text(bar, X(8), middle + barFont * .36, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': barFont, 'font-weight': 700, fill: '#ffffff', 'data-part': 'bar-name' });
+      add(el(side, 'rect', { x: n(spanX), y: n(Y(c.DISC.pin.at[1] + c.DISC.pin.r)), width: n(spanW), height: n(2 * c.DISC.pin.r * sideScale), rx: 3, fill: C.rod, opacity: .85, 'pointer-events': 'none', 'data-part': 'pin-side' }));
+      if (!m.tool) add(keyEdgeOn(svg, keyX, A.guide, S.sx, A.keyThick, interactive));
+      const w = A.stripW / 2;
+      const headTop = Y(c.DISC.section.head[1]), headBottom = Y(c.DISC.section.head[0]), armTop = Y(c.DISC.section.arm[1]), armBottom = Y(c.DISC.section.arm[0]);
+      const cutTop = Y(-(c.DISC_BOTTOM - c.CUT_DEPTH));
+      m.sample.discs.forEach(function (disc, i) {
+        const x = X(disc.x), colors = sideColors(disc.side);
+        const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
+        const group = add(el(side, 'g', { 'data-disc': i + 1, 'data-side': disc.side, 'data-offset': n(disc.offset), 'data-aligned': String(disc.aligned), 'data-blocked': String(blocked), 'pointer-events': 'none' }));
+        // The frame of the chosen disc ends a little above the lower end of
+        // the arm, so that it never lies on the bar (whose inner face rises
+        // to the lower edges of the discs when a key that does not fit is tried).
+        if (marked && i === selected) el(group, 'rect', { x: x - 20, y: n(headTop - 9), width: 40, height: n(armBottom - 2 - (headTop - 9)), rx: 7, fill: 'none', stroke: C.selected, 'stroke-width': 2, 'stroke-dasharray': '4 4', 'data-part': 'disc-frame' });
+        // The head (on the rod) and the lower arm (over the bar), cut at the bar.
+        el(group, 'rect', { x: x - w, y: n(headTop), width: A.stripW, height: n(headBottom - headTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-head' });
+        el(group, 'rect', { x: x - w, y: n(armTop), width: A.stripW, height: n(armBottom - armTop), rx: 2, fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'data-part': 'disc-arm' });
+        // The cut: a gap at the lower end of the arm, only when it is over the bar.
+        if (m.tool && !disc.aligned && disc.room) {
+          el(group, 'rect', { x: x - w, y: n(armBottom - disc.room * sideScale), width: A.stripW, height: n(disc.room * sideScale), fill: C.chamber, 'data-part': 'shallow-cut' });
+        }
+        if (disc.aligned) el(group, 'rect', { x: x - w, y: n(cutTop), width: A.stripW, height: n(armBottom - cutTop), fill: C.chamber, 'data-part': 'disc-cut' });
+        if (disc.aligned) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
+        // The mark of a disc that holds up the bar, beside the lower end of its arm, above the bar.
+        if (blocked && state.lesson) {
+          // The card reduces the entire section. Keep the cross on the
+          // blocked arm, clear of its neighbours and the bar beneath.
+          const mark = el(group,'g',{transform:'translate('+x+' '+(cutTop-13)+') scale(1.8)'});
+          crossBadge(mark,0,0,9,'blocking-mark');
+        } else if (blocked) crossBadge(group, x + w + 9, cutTop - 3, 9, 'blocking-mark');
+      });
+      // The line of the cuts, through the middle of the gaps.
+      if (m.bar) add(line(side, spanX, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), spanX + spanW, Y(-(c.DISC_BOTTOM - c.CUT_DEPTH / 2)), { stroke: C.bar, 'stroke-width': 2, 'stroke-dasharray': '6 5', 'pointer-events': 'none', 'data-part': 'bar-line' }));
+      if (m.bar) {
+        // The bar turns with the plug: seen from the side, its middle is at the
+        // height the front view gives (core barCenter), on the same scale as
+        // the plug of this drawing. It goes up toward the discs while the plug
+        // turns, and back down when it turns back.
+        const drop = barDrop(m, angle), a = angle * Math.PI / 180, cos = Math.cos(a);
+        const radius = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL, height = radius * cos;
+        const middle = A.guide + height * sideScale, size = barSize * sideScale;
+        // The two springs between the seat and the bar, at the ends of the
+        // bar (before disc 1 and after disc 9), where they hide no disc and
+        // no spacer. Seen from the side they turn with the plug, like the bar.
+        // Two separate things show on them. Pressed in by the bar (the first
+        // BAR_WEDGE degrees), a spring is shorter with the same number of
+        // coils, so its coils are closer. Turning away with the plug, it is
+        // seen at a slant: shorter in the drawing with coils as far apart as
+        // before (fewer of them show), and fainter, until it is gone at 90°.
+        const seat = A.guide + c.SPRING_SEAT * cos * sideScale, face = A.guide + (radius - barSize / 2) * cos * sideScale;
+        const length = radius - barSize / 2 - c.SPRING_SEAT, coils = Math.max(1, Math.round(SPRING_COILS * cos));
+        const pitch = length / SPRING_COILS, fade = Math.max(0, Math.min(1, (cos - .05) / .95));
+        if (fade > 0) [c.POSITIONS[0] - SPRING_END, c.POSITIONS[c.COUNT - 1] + SPRING_END].forEach(function (px) {
+          const x = X(px), g = add(el(side, 'g', { 'data-part': 'bar-spring-side', 'data-length': n(length), 'data-pitch': n(pitch), 'data-coils': coils, opacity: n(fade), 'pointer-events': 'none' }));
+          line(g, x - SPRING_HALF, seat, x + SPRING_HALF, seat, { stroke: C.spring, 'stroke-width': 3, 'stroke-linecap': 'round' });
+          zigzag(g, x, face, seat, SPRING_HALF, { stroke: C.spring }, coils);
+        });
+        const bar = add(el(side, 'g', { 'data-part': 'bar-side', 'data-drop': n(drop), 'data-height': n(height), 'pointer-events': 'none' }));
+        if (m.tool && m.sample.tilted && !m.sample.blocked) bar.setAttribute('transform', 'rotate(-0.7 810 ' + middle + ')');
+        el(bar, 'rect', { x: n(spanX), y: n(middle - size / 2), width: n(spanW), height: n(size), rx: 4, fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.6, opacity: angle > 0 ? .92 : 1 });
+        // The name inside the bar (BAR_SIZE x sideScale = 32 px tall): larger on narrow screens, like the other texts.
+        const barFont = big ? 24 : 17;
+        // Preserve the label's aspect ratio. Near the end of a turn the
+        // passing bar slides behind the shaft in this projection.
+        if (!m.tool || m.sample.open || middle > A.guide + 32) {
+          if(compact) {
+            // On phones the bar is thinner than a readable text label.
+            el(svg,'rect',{x:left,y:252,width:30,height:20,rx:3,fill:C.bar,stroke:C.barEdge,'stroke-width':2});
+            text(svg,left+42,277,focusLock?(en?'Bar':'バー'):en?'Locking bar':'ロッキングバー',{...title,fill:C.barEdge,'data-part':'bar-name'});
+          } else {
+            text(bar, X(8), middle + barFont * .36, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': barFont, 'font-weight': 700, fill: '#ffffff', 'data-part': 'bar-name' });
+          }
+        }
+      }
     }
     // ---- Lower: from the bar side (from below, the bar taken off). Page y
     // = keyY - (model x) x unit: the right edge of the key is up on the page.
     const T = function (x) { return B.keyY - x * B.unit; };
-    add(text(svg, left, B.title, m.bar ? (en ? 'From the bar side (bar removed)' : 'バーの側から見た図（バーを外して下から）') : (en ? 'View from below' : '下から見た図'), Object.assign({ 'data-part': 'title-top' }, title)));
-    add(el(svg, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
-    add(el(svg, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
-    for (let i = 0; i < c.COUNT - 1; i += 1) add(el(svg, 'rect', { x: n(spacerX(i)), y: B.plug[0] + 2, width: A.spacerW, height: B.plug[1] - B.plug[0] - 4, fill: C.spacer, opacity: .8, 'pointer-events': 'none', 'data-part': 'spacer-top' }));
+    if(m.tool) {
+      text(svg,left,strip.numberY,focusLock?(en?'No.':'番号'):en?'Disc number':'ディスクの番号',title);
+      text(svg,left,strip.sideY,focusLock?(en?'Side':'左右'):en?'Disc side':'ディスクの種類',title);
+      text(svg,555,strip.numberY,en?'Entry →':'入口 →',{...title,'text-anchor':'end','data-part':'tool-entry'});
+      text(svg,left,448,focusLock?(en?'Below':'真下'):above?(en?'Check cuts · View from below':'確認　真下から見た図'):en?'View from below':'下から見た図',{...title,'data-part':'title-top'});
+      text(svg,left,compact?490:484,focusLock?(en?'Bar off':'バーなし'):en?'Bar removed':'バーを外した状態',{...title,'font-weight':400});
+      if(above){
+        text(svg,left,545,focusLock?(en?'Bar':'バー'):en?'Bar position':'バーが入る位置',{...title,fill:C.barEdge});
+        line(svg,focusLock?433:238,B.keyY,S.x0-5,B.keyY,{stroke:C.bar,'stroke-width':3,'stroke-dasharray':'8 5'});
+      }
+    } else add(text(svg, left, B.title, m.bar ? (en ? 'From the bar side (bar removed)' : 'バーの側から見た図（バーを外して下から）') : (en ? 'View from below' : '下から見た図'), Object.assign({ 'data-part': 'title-top' }, title)));
+    const below=m.tool ? el(svg,'g',{'data-part':'tool-below'}) : svg;
+    add(el(below, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
+    add(el(below, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
+    for (let i = 0; i < c.COUNT - 1; i += 1) add(el(below, 'rect', { x: n(spacerX(i)), y: B.plug[0] + 2, width: A.spacerW, height: B.plug[1] - B.plug[0] - 4, fill: C.spacer, opacity: .8, 'pointer-events': 'none', 'data-part': 'spacer-top' }));
     // Which side of the blade is which edge (the legend says it in full):
     // the right edge above the discs at the back of the lock, where the arm
     // of the last disc (a right disc) never reaches; the left edge below the
     // discs at the entrance, where the arm of the first disc (a left disc)
     // never reaches.
-    add(text(svg, S.end - 7, B.plug[0] + 24, en ? '↑R' : '↑右', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
-    add(text(svg, S.x0 + 7, B.plug[1] - 4, en ? '↓L' : '↓左', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.leftEdge, 'pointer-events': 'none', 'data-part': 'edge-name-left' }));
+    // On the compact tool diagram both edge labels sit outside the housing.
+    const edgeLabel = m.tool ? S.x0-15 : null;
+    const edgeSize = focusLock ? 30 : m.tool ? (compact?40:25) : big ? 23 : 16;
+    add(text(svg, edgeLabel ?? S.end-7, focusLock ? 448 : B.plug[0]+(compact?36:24), en?'↑R':'↑右', { 'font-size': edgeSize, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
+    add(text(svg, edgeLabel ?? S.x0+7, B.plug[1]-(compact?12:4), en?'↓L':'↓左', { 'font-size': edgeSize, 'font-weight': 700, fill: C.leftEdge, 'text-anchor': m.tool?'end':'start','pointer-events': 'none', 'data-part': 'edge-name-left' }));
     if (state.hint) {
       // The label, then the arrow, on one row well above the tip of the key
       // and left of the lock (HINT): clear of the key, the frame, and the title.
@@ -424,9 +543,9 @@
       el(hint, 'polygon', { points: points([[to - 12, y - 8], [to - 12, y + 8], [to, y]]), fill: C.selected });
     }
     // The key (kept between draws).
+    let contact;
     if (m.tool) {
-      if (!m.sample.open) tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, angle > 0, state.gesture || {});
-
+      if (!m.sample.open) contact = tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected], en, state.gesture || {}, compact, below,above,focusLock);
     } else {
       if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
       keyShape(svg, m.key, keyX, B.keyY, S.sx, { existing: previousKey, draggable: true, interactive: interactive, pale: true });
@@ -442,13 +561,13 @@
     // Where the bar lies (taken off here): straight under the middle of the key.
     if (m.bar) {
       const drop = barDrop(m, angle);
-      el(svg, 'line', { x1: n(spanX), y1: B.keyY, x2: n(spanX + spanW), y2: B.keyY, stroke: C.bar, 'stroke-width': drop > 0 ? 3 : 2, 'stroke-dasharray': drop > 0 ? 'none' : '6 5', opacity: drop > 0 ? 1 : .9, 'pointer-events': 'none', 'data-part': 'bar-track' });
+      el(below, 'line', { x1: n(spanX), y1: B.keyY, x2: n(spanX + spanW), y2: B.keyY, stroke: C.bar, 'stroke-width': drop > 0 ? 3 : 2, 'stroke-dasharray': drop > 0 ? 'none' : '6 5', opacity: drop > 0 ? 1 : .9, 'pointer-events': 'none', 'data-part': 'bar-track' });
     }
     // Over the key: the lower arm of each disc, across the key, with its
     // cut as a notch; a dot where the edge of the key pushes the disc.
     m.sample.discs.forEach(function (disc, i) {
       const x = X(disc.x), colors = sideColors(disc.side), dw = B.discW / 2;
-      const g = el(svg, 'g', { 'data-disc-top': i + 1, 'data-side': disc.side, 'pointer-events': 'none' });
+      const g = el(below, 'g', { 'data-disc-top': i + 1, 'data-side': disc.side, 'pointer-events': 'none' });
       const arm = c.discPose(disc.side, disc.step, disc.depth).points.filter(function (p) { return p[1] < -5; }).map(function (p) { return p[0]; });
       const x0 = Math.min.apply(null, arm), x1 = Math.max.apply(null, arm);
       const top = T(x1), bottom = T(x0);
@@ -491,8 +610,21 @@
         text(g, x, B.plug[1] - 6, words, { 'text-anchor': 'middle', 'font-size': big ? 26 : 17, 'font-weight': 700, fill: C.blocked, stroke: '#ffffff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'data-part': 'cut-mark-label' });
       });
     }
-    if (m.tool && state.cue) drawCue(svg,state.cue,en,X(m.sample.discs[state.cue.index].x));
-    if (angle > 0 && !state.hideTurnNote) {
+    // Mark the tip through the lower arm without covering the central row of cuts.
+    if (contact) {
+      const tip=el(svg,'g',{'data-part':'pick-contact','pointer-events':'none'});
+      const {x,y}=contact;
+      const dir=c.sign(m.sample.discs[selected].side)*(above?-1:1);
+      shine(tip,`M${n(x-18)} ${n(y-24*dir)}Q${n(x-6)} ${n(y-18*dir)} ${x} ${y}`,ink,8);
+      shine(tip,`M${n(x-18)} ${n(y-24*dir)}Q${n(x-6)} ${n(y-18*dir)} ${x} ${y}`,'#cedfe5',4);
+      el(tip,'circle',{cx:x,cy:y,r:8,fill:C.key,stroke:ink,'stroke-width':2.5});
+      el(tip,'circle',{cx:x,cy:y,r:3,fill:'#fff6cc'});
+    }
+    if (m.tool && state.cue) {
+      const target=m.sample.discs[state.cue.index];
+      drawCue(svg,state.cue,en,n(X(target.x)),target.side,compact,0,above,focusLock);
+    }
+    if (!m.tool && angle > 0 && !state.hideTurnNote) {
       // In the empty space left of the lock, in the side view: under the
       // title and above the bow of the key (whose top is at guide - 1.6 x
       // keyThick = 150), so that no row lies on the key.
@@ -557,8 +689,64 @@
     return {cx,cy,s,FX,FY,at};
   }
 
+  // In the picking illustration, adjacent centers can be closer together
+  // than the full width of a cut. Narrow only the drawn mouths and the
+  // matching neck. Keep every center, depth, pivot and angle in model space.
+  const FULL_MOUTH = .64, SHALLOW_MOUTH = .48, NECK_WIDTH = .4;
+  function toolRim(disc) {
+    const c=core(), side=disc.side, pivot=c.pivotOf(side);
+    const slots=[];
+    const rim=side==='L' ? c.DISC.points : c.DISC.points.map(([x,y])=>[-x,y]).reverse();
+    for(const [name,delta] of [['B',0],['A',1],['half',1],['C',-1]]) {
+      if(!disc.grooves[name])continue;
+      const turn=c.poseAngle(side,disc.step+delta);
+      const back=p=>c.rotateAbout(p,pivot,-turn);
+      const posed=rim.map(p=>c.rotateAbout(p,pivot,turn));
+      // Meet the actual outer edge on both sides of each recess. A slot
+      // can straddle two facets, so intersect its two walls separately.
+      const edge=x=>{
+        let hit;
+        posed.forEach(([ax,ay],i)=>{
+          const [bx,by]=posed[(i+1)%posed.length];
+          if(ax<=x && x<bx) {
+            const y=ay+(by-ay)*(x-ax)/(bx-ax);
+            if(!hit || y<hit.y)hit={i,y};
+          }
+        });
+        return hit;
+      };
+      const full=name==='B', trap=name==='half';
+      const r=(full||trap?FULL_MOUTH:SHALLOW_MOUTH)/2;
+      const y=-c.DISC_BOTTOM+(full?c.CUT_DEPTH:trap?c.CUT_DEPTH/2:c.DUMMY_DEPTH);
+      const lo=edge(-r), hi=edge(r);
+      slots.push({name,start:lo.i,end:hi.i,points:[[-r,lo.y],[-r,y],[r,y],[r,hi.y]].map(back)});
+    }
+    // Both outlines run from left to right along the lower arm.
+    slots.sort((a,b)=>a.points[0][0]-b.points[0][0]);
+    const outline=[];
+    let cursor=0;
+    for(const slot of slots) {
+      outline.push(...rim.slice(cursor,slot.start+1),...slot.points);
+      cursor=slot.end+1;
+    }
+    outline.push(...rim.slice(cursor));
+    return {outline,slots};
+  }
+
+  // The key, picking and damage views show the same bar at different scales.
+  function drawBarFront(parent,at,drop=0,narrow=false) {
+    const c=core();
+    const profile=c.barSection(drop).map(([x,y])=>
+      at([narrow && Math.abs(x)===c.BAR_NECK_HALF?Math.sign(x)*NECK_WIDTH/2:x,y]));
+    return el(parent,'polygon',{points:points(profile),fill:C.bar,stroke:C.barEdge,
+      'stroke-width':narrow?1:1.4,'stroke-linejoin':'round','data-part':'bar-front','data-drop':n(drop*c.BAR_TRAVEL)});
+  }
+  function drawBarGroove(svg,parent,at) {
+    return el(parent,'polygon',{points:points(grooveOutline().map(at)),fill:hatch(svg,'groove-hatch-front-'+titleSequence),
+      stroke:C.hatch,'stroke-width':1.2,'data-part':'bar-groove-front'});
+  }
   // Shared by the live front view, its magnifier and the lesson cards.
-  function drawFrontSection(svg,m,disc,angle) {
+  function drawFrontSection(svg,m,disc,angle,showGrooves=false,gesture) {
     const c=core(), F=FACE;
     const {cx,cy,s,FX,FY,at}=frontCoordinates();
     // Everything that the close-up shows again, in one group.
@@ -566,7 +754,7 @@
     const scene = el(svg, 'g', { id: sceneId, 'data-part': 'front-scene' });
     el(scene, 'circle', { cx: cx, cy: cy, r: F.housing * s, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'data-part': 'housing-front' });
     // The groove for the bar below the plug: two slopes like a V (narrower toward the bottom).
-    if (m.bar) el(scene, 'polygon', { points: points(grooveOutline().map(at)), fill: hatch(svg, 'groove-hatch-front-' + titleSequence), stroke: C.hatch, 'stroke-width': 1.2, 'data-part': 'bar-groove-front' });
+    if (m.bar) drawBarGroove(svg,scene,at);
     const moving = el(scene, 'g', { transform: 'rotate(' + n(angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'plug-turning' });
     el(moving, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'data-part': 'plug-front' });
     // The spacer behind the disc, and the slot of the bar in the wall of the plug.
@@ -586,22 +774,25 @@
     const swing = swingOf(disc);
     const discGroup = el(moving, 'g', { transform: 'rotate(' + n(-disc.pose) + ' ' + FX(pivot[0]) + ' ' + FY(pivot[1]) + ')', 'data-part': 'disc-turning', 'data-angle': n(disc.pose), 'data-swing': n(swing) });
     const path = function (pts) { return 'M ' + pts.map(function (p) { return at(p).join(' '); }).join(' L ') + ' Z'; };
-    el(discGroup, 'path', { d: path(shape.points) + ' ' + shape.holes.map(function (h) { return path(ring(h.at, h.r)); }).join(' '), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'data-part': 'disc-front', 'data-offset': n(disc.offset) });
-    // Dummy grooves (only when the discs have them): a step either side of the cut.
-    [['A', 1], ['C', -1], ['half', 1]].forEach(function (g) {
-      if (!disc.grooves[g[0]]) return;
-      const p = c.cutCenter(disc.side, disc.step + g[1], 0);
-      if (m.tool) {
-        const w = g[0] === 'half' ? c.CUT_WIDTH : DUMMY_WIDTH;
-        const h = g[0] === 'half' ? c.CUT_DEPTH / 2 : c.DUMMY_DEPTH;
-        const depth = disc.step + g[1];
-        const slot = [[-w/2,-.14],[-w/2,h],[w/2,h],[w/2,-.14]].map(([x,y]) =>
-          at(c.rotateAbout([x,y-c.DISC_BOTTOM],pivot,-c.poseAngle(disc.side,depth))));
-        el(discGroup,'polyline',{points:points(slot),fill:C.chamber,stroke:C.keyEdge,'stroke-width':.7,'data-part':'dummy-groove-front','data-groove':g[0]});
-        return;
+    const profile=m.tool ? toolRim(disc) : null;
+    const outline=profile ? profile.outline : shape.points;
+    el(discGroup, 'path', { d: path(outline) + ' ' + shape.holes.map(function (h) { return path(ring(h.at, h.r)); }).join(' '), 'fill-rule': 'evenodd', fill: colors[0], stroke: colors[1], 'stroke-width': profile ? 1 : 1.6, 'stroke-linejoin': 'round', 'data-part': 'disc-front', 'data-offset': n(disc.offset) });
+    if(profile) {
+      // Keep the full and half cuts neutral during the trap exercise.
+      const highlight=showGrooves && !m.sample.discs.some(d=>d.grooves.half);
+      for(const {name,points:slot} of profile.slots) {
+        const [a,b]=slot.slice(1,3).map(at);
+        const stroke=highlight ? (name==='B'?C.good:C.blocked) : colors[1];
+        line(discGroup,...a,...b,{stroke,'stroke-width':1.1,
+          'data-part':name==='B'?'full-groove-front':'dummy-groove-front','data-groove':name});
       }
-      el(discGroup, 'circle', { cx: FX(p[0]), cy: FY(p[1]), r: 1.6, fill: colors[1], opacity: .6, 'data-part': 'dummy-groove-front', 'data-groove': g[0] });
-    });
+    } else {
+      for(const [name,offset] of [['A',1],['C',-1]]) {
+        if(!disc.grooves[name]) continue;
+        const p=c.cutCenter(disc.side,disc.step+offset,0);
+        el(discGroup, 'circle', { cx: FX(p[0]), cy: FY(p[1]), r: 1.6, fill: colors[1], opacity: .6, 'data-part': 'dummy-groove-front', 'data-groove': name });
+      }
+    }
     // The pivot rod (of this side) and the backup pin under the key.
     el(moving, 'circle', { cx: FX(pivot[0]), cy: FY(pivot[1]), r: n(c.DISC.rod * s), fill: C.rod, 'data-part': 'axis-rod' });
     el(moving, 'circle', { cx: FX(c.DISC.pin.at[0]), cy: FY(c.DISC.pin.at[1]), r: n(c.DISC.pin.r * s), fill: C.rod, 'data-part': 'backup-pin' });
@@ -613,12 +804,10 @@
     el(moving, 'path', { d: 'M ' + at(hole).join(' ') + ' Q ' + FX(hole[0]) + ' ' + FY(start[1]) + ' ' + at(start).join(' ') + ' A ' + R + ' ' + R + ' 0 0 ' + (to > from ? 0 : 1) + ' ' + at(end).join(' '), fill: 'none', stroke: C.spring, 'stroke-width': 2.5, 'stroke-linecap': 'round', 'data-part': 'tumbler-spring' });
     // The key, cut across where this disc is. The edge this disc reads is dark.
     if (m.tool && !m.sample.open) {
-      const tip = -c.sign(disc.side) * c.keyEdge(disc.depth);
-      // Keep the fork behind the pick on both sides of the disc.
-      const fork = 'M212 216v16h46v-16';
-      shine(moving, fork, ink, 7).setAttribute('data-part', 'wrench-front');
-      shine(moving, fork, '#91a7b2', 4);
-      shine(moving, 'M211 217v14h46v-14', '#eef6f8', 1.4);
+      const tip = pickOffset(disc,gesture);
+      // The section includes only the head of the wrench. The two ends
+      // straddle the pick, in the same places as in the separate face view.
+      if (m.wrenchVisible) forkFront(moving, cx, cy, finishes(svg), false);
       line(moving, cx, cy, FX(tip), cy, { stroke: C.keyEdge, 'stroke-width': 8, 'stroke-linecap': 'round', 'data-part': 'pick-front' });
       line(moving, cx, cy, FX(tip), cy, { stroke: C.key, 'stroke-width': 5, 'stroke-linecap': 'round' });
       line(moving, cx, cy - 1, FX(tip), cy - 1, { stroke: '#fff3c3', 'stroke-width': 1.4 });
@@ -641,7 +830,7 @@
     // the plug starts to turn.
     let barPoint = null;
     if (m.bar) {
-      el(moving, 'polygon', { points: points(c.barSection(drop).map(at)), fill: C.bar, stroke: C.barEdge, 'stroke-width': 1.4, 'stroke-linejoin': 'round', 'data-part': 'bar-front', 'data-drop': n(drop * c.BAR_TRAVEL) });
+      drawBarFront(moving,at,drop,m.tool);
       barPoint = [-c.BAR_HALF, -(c.DISC_BOTTOM + c.BAR_GAP + c.BAR_NECK + (c.BAR_BODY - c.BAR_NECK) / 2) + drop * c.BAR_TRAVEL];
     }
     el(scene, 'circle', { cx: cx, cy: cy, r: F.plug * s, fill: 'none', stroke: C.shear, 'stroke-width': 2.4, 'stroke-dasharray': '4 4', 'pointer-events': 'none', 'data-part': 'shear-line-front' });
@@ -664,10 +853,10 @@
     const labelSize = tight ? 24 : 22;
     const labelWidth = function (content) { return content.length * labelSize * (en ? .56 : 1); };
     if (tight) svg.setAttribute('viewBox', '0 4 500 ' + (INSET.height - 8));
-    const {sceneId, from, pivot, colors, barPoint, along, swing, drop} = drawFrontSection(svg,m,disc,angle);
+    const {sceneId, from, pivot, colors, barPoint, along, swing, drop} = drawFrontSection(svg,m,disc,angle,Boolean(state.cue),state.gesture);
     text(svg, 20, 32, en ? 'Disc ' + (selected + 1) + ' (' + sideName + ')' : (selected + 1) + '番のディスク（' + sideName + '）', { 'font-size': labelSize, 'font-weight': 700, 'data-part': 'front-heading' });
     // How far the plug has turned: only while it is turned.
-    if (angle > 0) text(svg, 484, 32, (en ? 'Plug: ' : '内筒：') + Math.round(angle) + '°', { 'font-size': labelSize, 'font-weight': 700, 'text-anchor': 'end', 'data-part': 'plug-angle' });
+    if (angle > 0) text(svg, 484, 32, (en ? 'Plug: ' : '内筒：') + (state.displayAngle ?? Math.round(angle)) + '°', { 'font-size': labelSize, 'font-weight': 700, 'text-anchor': 'end', 'data-part': 'plug-angle' });
     if (state.showBlockers && m.bar && !disc.aligned) crossBadge(svg, FX(2.6), FY(-13.4), 11, 'blocking-mark');
     // Labels with leaders: on the left the tumbler spring, the shear line,
     // the disc, and the bar; on the right the housing, the pivot rod, the
@@ -735,9 +924,9 @@
     // the labels, on its own row under the labels of the bar and the pin
     // (whose English words reach far across); then the caption.
     text(svg, 16, tight ? 412 : 408, swingWords(swing, en), { 'font-size': labelSize, fill: C.muted, 'data-part': 'swing-angle' });
-    if (!tight) text(svg, 250, 436, en ? 'Disc ' + (selected + 1) + ', seen from the key side' : (selected + 1) + '番のディスクの所を、鍵を入れる側から見た図', { 'font-size': 20, 'text-anchor': 'middle', fill: C.muted, 'data-part': 'front-caption' });
-    // The close-up: the same drawing (the group above, used again), INSET.zoom
-    // times larger, centered on the bar at the bottom and turned back with the
+    if (!tight) text(svg, 250, 436, en ? 'Disc ' + (selected + 1) + ', seen from the key side' : (selected + 1) + '番のディスクを鍵の入口から見た図', { 'font-size': 20, 'text-anchor': 'middle', fill: C.muted, 'data-part': 'front-caption' });
+    // Reuse the front view at 4x for the small picking grooves and 3x
+    // elsewhere, centered on the bar at the bottom and turned back with the
     // plug, so the bar stays in the middle and the housing and its groove
     // move away as the plug turns.
     const middle = c.BAR_REST_CENTER - drop * c.BAR_TRAVEL;
@@ -745,6 +934,7 @@
     // bar, so the lower edge of the disc and the bottom of its cut are in the
     // close-up as well as the groove under the bar.
     const P = [cx, FY(-middle + INSET.below)], I = INSET, icx = I.x + I.width / 2, icy = I.y + I.height2 / 2;
+    const zoom=m.tool?4:I.zoom;
     const clipId = 'inset-clip-' + titleSequence;
     const clip = el(el(svg, 'defs', {}), 'clipPath', { id: clipId });
     el(clip, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8 });
@@ -754,9 +944,9 @@
     text(inset, I.x, I.y - 8, caption, { 'font-size': tight ? 24 : 20, 'font-weight': 700, fill: C.text, 'data-part': 'inset-title' });
     const view = el(inset, 'g', { 'clip-path': 'url(#' + clipId + ')' });
     el(view, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, fill: C.bg });
-    el(view, 'use', { href: '#' + sceneId, transform: 'translate(' + n(icx) + ' ' + n(icy) + ') scale(' + I.zoom + ') translate(' + n(-P[0]) + ' ' + n(-P[1]) + ') rotate(' + n(-angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'inset-use' });
+    el(view, 'use', { href: '#' + sceneId, transform: 'translate(' + n(icx) + ' ' + n(icy) + ') scale(' + zoom + ') translate(' + n(-P[0]) + ' ' + n(-P[1]) + ') rotate(' + n(-angle) + ' ' + cx + ' ' + cy + ')', 'data-part': 'inset-use' });
     el(inset, 'rect', { x: I.x, y: I.y, width: I.width, height: I.height2, rx: 8, fill: 'none', stroke: C.stroke, 'stroke-width': 1.5, 'data-part': 'inset-frame' });
-    if (m.tool && state.cue) drawCue(svg,state.cue,en);
+    if (m.tool && state.cue) drawCue(svg,state.cue,en,undefined,disc.side,false,angle);
   }
 
   // A key seen from the bar side, small: on the key buttons (icon) and in
@@ -853,20 +1043,17 @@
 
     castShadow(svg,214,168,183,9);
     const fork=el(svg,'g',{'data-part':'forked-wrench'});
-    // A single bevel continues around the notch between the two jaws.
-    metalPath(fork,'M205 132H283V117L290 111H309L315 117V136H354V117L361 111H380L386 117V153L379 160H205Z',m.face);
-    metalPath(fork,'M205 151H377L386 144V153L379 160H205Z',m.steel);
-    metalPath(fork,'M309 111L315 117V136H309Z','#647e8c');
-    metalPath(fork,'M283 117L290 111H309V117Z M354 117L361 111H380V117Z',m.steel);
-    for(const x of [290,361]) {
-      const jaw=el(fork,'g',{transform:'translate('+x+' 0)'});
-      metalPath(jaw,'M0 115L3 92L8 88H15L18 110L13 115Z',m.face);
-      metalPath(jaw,'M0 115L3 92H11L13 115Z',m.steel);
-      shine(jaw,'M3 112L5 95','#f6faf9',1.3);
-      shine(jaw,'M-4 119H17');
+    // Both tips project from the same face. Their rounded roots meet
+    // the top edge of the plate on either side of the central notch.
+    metalPath(fork,'M205 132H318V145H349V132H378L386 140V154L380 160H205Z',m.face);
+    metalPath(fork,'M205 152H378L386 146V154L380 160H205Z',m.steel);
+    for(const [x,sign] of [[318,-1],[349,1]]) {
+      const jaw=el(fork,'g',{transform:'translate('+x+' 0) scale('+sign+' 1)'});
+      metalPath(jaw,'M0 132V110H2V90L4 88H8L10 90V110H23V132Z',m.face);
+      metalPath(jaw,'M0 132Q0 120 3 119H20Q23 120 23 132Z',m.steel);
+      shine(jaw,'M3 125H20 M5 92V108','#f6faf9',1.5);
     }
-    shine(fork,'M219 134H281L285 131V121 M311 139H357V121', '#fff',1.8);
-    shine(fork,'M231 147H375L382 142','#6f8793',1.2);
+    shine(fork,'M222 135H290 M322 147H345','#fff',1.6);
     toolGrip(fork,m,26,145,201,40,false);
     nameplate(svg,126,106,en?'Tension wrench':'テンションレンチ');
   }
@@ -889,61 +1076,125 @@
     }
     metalPath(grip,'M'+neck+' -16h10l3 3v26l-3 3h-10Z',isPick?m.brass:m.steel,'#1a2c37',1.4);
     shine(grip,'M'+(neck+2)+' -12v22',isPick?'#ffda7b':'#e7edf0',1.5);
+    return grip;
   }
 
-  function tools(svg, x, depth, tension, gesture) {
+  // The hook lies across the keyway. Both projections use the same signed
+  // displacement as the front section, in coordinates fixed to the plug.
+  function pickOffset(disc,gesture) {
+    const preview=gesture?.kind==='pick' && !gesture.previewed ? gesture.lift ?? 0 : 0;
+    return -core().sign(disc.side)*core().keyEdge(Math.max(0,disc.depth-preview));
+  }
+
+  function tools(svg, x, disc, en, gesture, compact, below, above=false, focusLock=false) {
     const m=finishes(svg);
     const set=el(svg,'g',{'pointer-events':'none'});
-    const wrench=el(set,'g',{'data-part':'wrench'});
-    if (gesture?.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(11*gesture.lift)} 569 178)`);
-    metalPath(wrench,'M488 198H532V177L535 174H569V181H545V208L541 212H488Z',m.face);
-    metalPath(wrench,'M508 207H537L545 200V208L541 212H508Z',m.steel);
-    shine(wrench,'M511 200H534V177H566','#f9fbff',1.6);
-    toolGrip(wrench,m,457,205,57,23,false);
-    if(tension) {
-      shine(set,'M486 226Q512 252 536 227',C.barEdge,5);
-      metalPath(set,'M529 222L543 215L541 231Z',C.barEdge,'none');
+    // Looking along the handle, the two bent tabs overlap. The grip
+    // presents its end face, perpendicular to the axis of the cylinder.
+    if (gesture) {
+      // The wrench is outside the horizontal section. Keep its original
+      // side projection in a separate control, apart from the plan view.
+      const inset=above?el(set,'g',{'data-part':'wrench-inset',transform:'translate(-126 39)'}):set;
+      if(above) {
+        el(inset,'rect',{x:focusLock?485:260,y:158,width:focusLock?125:350,height:84,rx:9,
+          fill:C.plug,stroke:C.stroke,'stroke-width':2});
+        if(!focusLock)text(inset,275,220,en?'Wrench · Side':'レンチ・真横',{'font-size':24,fill:C.muted,'font-weight':700});
+      } else {
+        text(set,focusLock?363:40,219,focusLock?(en?'Grip':'柄'):en?'Wrench grip':'レンチの柄の端',{'font-size':focusLock?30:compact?40:24,fill:C.muted,'font-weight':700});
+        line(set,focusLock?438:compact?340:225,210,498,210,{stroke:C.stroke,'stroke-width':1.8});
+      }
+      const wrench=el(inset,'g',{'data-part':'wrench'});
+      if (gesture.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(7*gesture.lift)} 568 167)`);
+      metalPath(wrench,'M515 207V194Q515 174 535 174H549V186H535Q527 186 527 194V207Z',m.face);
+      metalPath(wrench,'M523 207V194Q523 182 535 182H549V186H535Q527 186 527 194V207Z',m.steel);
+      metalPath(wrench,'M549 176H553L564 166H568V171L556 184H549Z',m.steel).setAttribute('data-part','wrench-side-end');
+      shine(wrench,'M518 195V194Q518 177 535 177H547M551 178H554L565 168','#fff',1.7);
+      const grip=el(wrench,'g',{'data-part':'wrench-butt'});
+      metalPath(grip,'M507 194L512 186H530L535 194V226L530 234H512L507 226Z',m.black);
+      metalPath(grip,'M515 189H527L529 192V228L527 231H515L513 228V192Z','#1b2b35','#0f1f27');
+      shine(grip,'M510 223V196L514 189H526','#92abb8',2);
+      shine(grip,'M517 192H525M531 198V222','#465c68',1.5);
+      el(wrench,'rect',{x:483,y:176,width:72,height:78,fill:'transparent','pointer-events':'all',
+        'aria-hidden':'true','data-tool-drag':'wrench'});
     }
-    const pick=el(set,'g',{'data-part':'pick','data-depth':depth});
-    const lift=gesture?.kind==='pick' ? gesture.lift : 0;
-    if (lift===0 && gesture?.position!=null) {
+    const length=544, neck=90-length;
+    if (gesture?.position!=null && !gesture.lift) {
       const slots=core().POSITIONS;
-      x=STACK.x0+STACK.sx*(slots[0]+gesture.position*(slots[1]-slots[0]));
+      x=STACK.x0+STACK.sx*(slots[0]+clamp(gesture.position,0,slots.length-1)*(slots[1]-slots[0]));
     }
-    pick.setAttribute('transform','translate(0 '+n(-3*(5-depth)-22*lift)+')');
-    metalPath(pick,'M521 148H545L551 151H'+(x-21)+'q10 0 18 -11q4 -4 6 2q-7 17 -24 17H551L545 162H521Z',m.face);
-    shine(pick,'M540 150H545L551 153H'+(x-21)+'q10 0 19 -11','#fffbdd',1.6);
-    shine(pick,'M544 160L551 157H'+(x-21)+'q15 0 22 -13','#445c6d',2.4);
-    toolGrip(pick,m,462,155,78,29,true);
-    // Keep the grip, shaft and hook above the selectable columns. The
-    // static illustration in the lessons has no draggable parts.
-    if (!gesture) return;
-    const hit={'pointer-events':'all','aria-hidden':'true',fill:'transparent'};
-    el(wrench,'rect',{...hit,x:452,y:181,width:96,height:66,'data-tool-drag':'wrench'});
-    el(pick,'rect',{...hit,x:452,y:119,width:96,height:60,'data-tool-drag':'pick','data-handle':'true'});
-    el(pick,'path',{d:`M540 155H${x-21}Q${x-8} 155 ${x} 140`,fill:'none',stroke:'transparent',
-      'stroke-width':40,'stroke-linecap':'round','pointer-events':'stroke','aria-hidden':'true','data-tool-drag':'pick'});
+    const tip=n(x), level=STACK.side.guide;
+    if(!above) {
+      // Edge on, the bend points into or out of the page. Only the reach
+      // along the row of discs is visible here.
+      const edge=el(set,'g',{'data-part':gesture?'pick-side':'pick',transform:`translate(${tip} ${level})`});
+      metalPath(edge,`M${neck-22} -5H${neck-6}L${neck} -3H-2Q3 -3 3 0Q3 3 -2 3H${neck}l-6 2h-16Z`,m.face);
+      shine(edge,`M${neck-12} -2L${neck} -1H-2`,'#fffbdd',1.4);
+      metalPath(edge,`M${-length+6} -7H${neck-12}V7H${-length+6}q-10 -7 0 -14Z`,m.black).setAttribute('data-part','pick-side-grip');
+      metalPath(edge,`M${neck-20} -7h9v14h-9Z`,m.brass);
+      el(edge,'circle',{cx:0,cy:0,r:5,fill:C.key,stroke:ink,'stroke-width':2});
+      if (!gesture) return;
+      el(edge,'rect',{x:-length-4,y:-21,width:length+20,height:36,fill:'transparent',
+        'pointer-events':'all','aria-hidden':'true','data-tool-drag':'slide'});
+    }
+
+    // In the view from below, positive x in the front section points up.
+    // Mirror the entire tool around the contact, keeping its bend rigid.
+    const y=n((above?level:STACK.top.keyY)+(above?1:-1)*STACK.top.unit*pickOffset(disc,gesture));
+    // Keep the lower arms and their cuts in front of the long shaft.
+    const facing=el(above?set:below,'g',{'pointer-events':'none',transform:disc.side===(above?'R':'L')
+      ? `translate(0 ${n(2*y)}) scale(1 -1)` : 'translate(0 0)'});
+    const pick=el(facing,'g',{'data-part':'pick','data-depth':disc.depth,'data-side':disc.side,
+      'data-tip-x':tip,'data-tip-y':y,transform:`translate(${tip} ${y})`});
+    const shaft=el(pick,'g',{'data-part':'pick-shaft'});
+    metalPath(shaft,`M${neck-22} 22H${neck-6}l6 3H-29Q-13 25 -3 0Q1 -5 4 2Q-4 33 -29 33H${neck}l-6 3h-16Z`,m.face);
+    shine(shaft,`M${neck-9} 24l9 3H-29Q-12 27 -2 2`,'#fffbdd',1.6);
+    shine(shaft,`M${neck-7} 34l7 -3H-29Q-9 31 1 4`,'#445c6d',2.4);
+    toolGrip(pick,m,-length,29,80,30,true).setAttribute('data-part','pick-grip');
+    const hit={fill:'transparent','aria-hidden':'true','data-tool-drag':'pick','data-plane':above?'above':'below'};
+    el(pick,'rect',{...hit,x:-length-6,y:-1,width:96,height:60,'pointer-events':'all','data-handle':'true'});
+    el(pick,'path',{...hit,d:`M${neck-10} 29H-29Q-10 29 0 0`,fill:'none',stroke:'transparent',
+      'stroke-width':40,'stroke-linecap':'round','pointer-events':'stroke'});
+    if (above && !focusLock) {
+      const leader=el(svg,'g',{'pointer-events':'none'});
+      const markX=n(Math.max(229,tip-length+9)), shaftY=n(y+core().sign(disc.side)*29);
+      text(leader,40,88,en?'Hook pick':'フックピック',{'font-size':24,'font-weight':700,fill:C.muted});
+      line(leader,205,79,markX,79,{stroke:C.stroke});
+      line(leader,markX,79,markX,shaftY,{stroke:C.stroke});
+      el(leader,'circle',{cx:markX,cy:shaftY,r:4,fill:ink});
+    }
+    return {x:tip,y};
   }
 
   // Only the oblique detail shows the broad face of the guide.
-  function blade(g,x,y,length,m,keyShaped=false) {
-    const b=el(g,'g',{'data-part':'guide-blade',transform:'translate('+x+' '+y+')'});
-    // The hole saw has a flat, key-shaped centering guide.
-    const tip=keyShaped ? 'h17l7 7 7 -7h13l8 8 8 -8h13l17 15 -17 15h-13l-8 -7 -8 7H0Z' :
-      'h67l23 15 -23 15H0Z';
-    metalPath(b,'M0 -15H'+(length-90)+tip,m.brass,'#574226');
-    metalPath(b,'M0 -7H'+(length-16)+'L'+(length-6)+' -1H0Z','#664625','#a27a41',1);
-    shine(b,'M0 4H'+(length-14),'#ffeeb7',2);
-    shine(b,'M0 -12H'+(keyShaped?length-76:length-23),'#ffefc3',1.5);
+  function blade(g,x,y,length,m) {
+    const b=el(g,'g',{'data-part':'guide-blade',transform:`translate(${x} ${y})`});
+    // Both guides have a flat end and a channel along the broad face.
+    const end=length-7;
+    metalPath(b,`M0 -15H${end}L${length} -10V15H7L0 10Z`,m.brass,'#574226');
+    metalPath(b,`M0 -7H${end}V0H0Z`,'#80531b','#704617',1);
+    shine(b,`M0 1H${end}M1 -12H${end}`,'#ffefc3',1.6);
+    const face=el(b,'g',{transform:`translate(${end} 0)`,'data-part':'guide-flat-end'});
+    metalPath(face,'M0 -15L7 -10V15L0 10V0L3 2V-5L0 -7Z','#f5c36e','#694315',1.2);
+    shine(b,`M8 11H${end-1}`,'#ffdb8b',1);
   }
-  function turningTool(g,m) {
-    metalPath(g,'M153 104H351L381 97H406V135H381L351 128H153Z',m.steel);
-    metalPath(g,'M350 104L380 97H406V104L380 107L350 110Z',m.face);
-    metalPath(g,'M351 123L381 127H406V135H381L351 128Z','#354956');
-    shine(g,'M175 110H347L381 106H403','#f7fcff',1.3);
+  function turningTool(g,m,cutaway=false) {
+    // The section enlarges the tip and shortens the exposed shank.
+    // The tool moves as a unit, including the shoulder and both bevels.
+    const shoulder=cutaway?236:344;
+    metalPath(g,`M153 104H${shoulder}V128H153Z`,m.steel);
+    shine(g,`M175 110H${shoulder-1}`,'#f7fcff',1.3);
+    const blade=el(g,'g',{transform:`translate(${shoulder} 0) scale(${(406-shoulder)/62} 1) translate(-344 0)`});
+    const taper=cutaway?358:375;
+    const edge=[[344,104],[taper,111],[401,112],[406,114],[406,118],[401,120],[taper,121],[344,128]];
+    el(blade,'polygon',{points:points(edge),fill:m.steel,stroke:ink,'stroke-width':1.2,
+      'stroke-linejoin':'round','data-part':'turning-tip-side'});
+    const collar=metalPath(blade,cutaway?'M346 104L350 103H354V129H350L346 128Z':'M350 104L357 103H362V129H357L350 128Z',m.face);
+    collar.setAttribute('data-part','turning-shoulder');
+    shine(blade,'M363 112H400L404 115','#f1fbff',1.5);
+    shine(blade,'M364 119H400L404 117','#536874',1.5);
     metalPath(g,'M29 86Q36 73 52 73H130Q142 74 154 84L174 90V142L154 148Q142 158 130 159H52Q36 158 29 146Q20 118 29 86Z',m.grip,'#584324',2);
-    for(const [y,h] of [[81,7],[100,13],[129,12],[148,6]]){
-      metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<100?'#fce296':'#955610','#7c500c',1);
+    for(const [y,h] of [[78,6],[98,10],[124,10],[148,6]]){
+      metalPath(g,'M53 '+y+'h74l14 '+h/2+' -14 '+h/2+'H53q-10 -'+h/2+' 0 -'+h+'Z',y<116?'#db8827':'#955610','#7c500c',1);
       shine(g,'M54 '+(y+h)+'h72','#ffe39e',1);
     }
     metalPath(g,'M170 88H190L200 99V133L190 144H170Z',m.black);
@@ -973,7 +1224,7 @@
       el(rim,'polygon',{points:points(edge),fill:s<0?'#fffaf0':'#bcc7ca',stroke:ink,'stroke-width':1});
     }
     for(let i=-4;i<=4;i++)tooth(i*Math.PI/9);
-    blade(g,271,116,140,m,true);
+    blade(g,271,116,140,m);
     const near=el(g,'g',{'data-part':'near-rim'});
     metalPath(near,'M276 50C237 50 237 182 276 182L276 174C245 174 245 58 276 58Z',m.steel);
     rim=el(g,'g',{'data-part':'saw-teeth'});
@@ -1000,8 +1251,8 @@
   function renderForce(svg,kind,lang) {
     const en=lang==='en';
     const name=en?['Turning tool','Hole saw','Guided drill']:['破壊用シリンダー回し','ホールソー','ガイド付きドリル'];
-    const desc=en?['A molded handle, a metal shaft and a flat tip.','A toothed cup with a key-shaped guide in the center.','A round guide holds a guide blade and a spiral bit.']:
-      ['握りやすい柄と金属の軸。先端は平たい形です。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
+    const desc=en?['A molded handle with a short, grooved tip shaped like a key.','A toothed cup with a key-shaped guide in the center.','A round guide holds a guide blade and a spiral bit.']:
+      ['金属の軸の先は短い鍵の形で、表と裏に溝があります。','筒の縁に刃が並び、中心に鍵の形をしたガイドがあります。','円形の金具にガイドとらせん状の刃が付いています。'];
     const m=plate(svg,name[kind],desc[kind]);
     castShadow(svg,215,194,179,13);
     const group=el(svg,'g',{'data-part':'force-'+kind,transform:'rotate(-10 220 116)'});
@@ -1021,15 +1272,69 @@
   function heading(g,x,y,label) {
     text(g,x,y,label,{'font-size':26,'font-weight':700,fill:C.muted});
   }
-  function lossHatch(svg) {
+  function lossHatch(svg,scale=1) {
     const id='loss-'+(++titleSequence);
-    const pattern=el(el(svg,'defs'),'pattern',{id,patternUnits:'userSpaceOnUse',width:13,height:13});
+    const pattern=el(el(svg,'defs'),'pattern',{id,patternUnits:'userSpaceOnUse',width:13,height:13,patternTransform:`scale(${scale})`});
     el(pattern,'rect',{width:13,height:13,fill:'#ffcd92'});
     el(pattern,'path',{d:'M-2 15L15 -2M-2 2L2 -2M11 15L15 11',stroke:'#dc6c22','stroke-width':2.5});
     return 'url(#'+id+')';
   }
   function damage(g,d,fill='#ffebd5') {
     metalPath(g,d,fill,'#b64712',3).setAttribute('stroke-dasharray','6 4');
+  }
+  // The two examples are alternatives. A hole is circular in the end view
+  // and a strip in the section. Only the affected metal is hatched.
+  // One section for the turning-tool demo and both damage comparisons.
+  // The lower part of the bar crosses the gap into the groove in the case.
+  // Use the same aspect ratio as the key tab. The drawing of the case
+  // is shorter here, but the tip still needs to meet the groove.
+  const sectionWidth=217;
+  const stackLength=(core().TIP-8)*STACK.sx;
+  const stackThickness=core().BAR_SIZE*(STACK.side.guide-STACK.side.plug[0])/core().PLUG_RADIUS;
+  const sectionHeight=Math.ceil(sectionWidth*stackThickness/stackLength);
+  const sectionBarShape={x:30,y:283-sectionHeight,width:sectionWidth,height:sectionHeight};
+  const remainingBarHeight=sectionHeight/2;
+  const barLeaderY=sectionBarShape.y+remainingBarHeight/2;
+  const barAtRadius=r=>([x,y])=>[x*r/core().PLUG_RADIUS,-y*r/core().PLUG_RADIUS];
+  function barBreak() {
+    const c=core();
+    return -(c.DISC_BOTTOM+c.BAR_GAP+c.BAR_SIZE*remainingBarHeight/sectionHeight);
+  }
+  function brokenBar(at,lost) {
+    const cut=barBreak();
+    return points(core().barSection(0).map(([x,y])=>at([x,lost?Math.min(cut,y):Math.max(cut,y)])));
+  }
+  const bores = [
+    {part:'bar-loss',phase:'1',cx:0,cy:101,y:sectionBarShape.y+remainingBarHeight,height:sectionBarShape.height-remainingBarHeight},
+    {part:'housing-loss',phase:'2',cx:34,cy:110,y:284,height:31}
+  ];
+  function boreDetail(g,bar,loss) {
+    // Magnify the original bar and its clipped hatch, including partial cuts.
+    const id='bore-detail-'+(++titleSequence);
+    bar.setAttribute('id',id+'-bar');
+    loss.setAttribute('id',id+'-loss');
+    const lens=el(g,'g',{'data-part':'bore-detail','aria-hidden':'true','pointer-events':'none'});
+    shine(lens,'M-121 106L-19 101','#fff',6);
+    shine(lens,'M-121 106L-19 101','#a33a0b',2);
+    oval(lens,-174,107,53,53,'#f3f7f8',ink,2);
+    const view=el(lens,'g',{transform:'translate(-174 107) scale(3) translate(0 -88)'});
+    el(view,'use',{href:'#'+id+'-bar'});
+    el(view,'use',{href:'#'+id+'-loss','data-part':'bore-detail-loss'});
+  }
+  function boreEnds(g,m,at,bar) {
+    for(const {part,phase,cx,cy} of bores){
+      // Keep the silhouette of the affected metal fixed as the circle grows.
+      const id='loss-clip-'+(++titleSequence);
+      const clip=el(el(g,'defs'),'clipPath',{id,clipPathUnits:'userSpaceOnUse'});
+      const mask=part==='bar-loss'
+        ? el(clip,'polygon',{points:brokenBar(at,true)})
+        : el(clip,'path',{d:'M0 105A105 105 0 0 0 105 0H148V148H0Z'});
+      mask.setAttribute('data-part',part+'-clip');
+      const end=onPhase(g,part,phase);
+      const loss=el(end,'circle',{cx,cy,r:18,fill:m.loss,'clip-path':'url(#'+id+')','data-part':'bore-end'});
+      el(end,'circle',{cx,cy,r:18,fill:'none',stroke:'#b64712','stroke-width':2.5,'data-part':'bore-outline'});
+      if(part==='bar-loss') boreDetail(g,bar,loss);
+    }
   }
   function torque(g,x,y) {
     const path=el(g,'g',{transform:`translate(${x} ${y})`});
@@ -1046,8 +1351,7 @@
     shine(slot,'M-52 14H52','#fff',2);
     metalPath(slot,'M-33 -12h10v6h-10ZM23 12h10v-6H23Z',m.face);
   }
-  function faceLock(svg,m,kind) {
-    const g=el(svg,'g',{transform:'translate(235 205)'});
+  function faceHousing(g,m) {
     const housing=layer(g,'housing');
     for(const [r,fill] of [[148,m.steel],[144,m.face],[137,'#dce6ea'],[105,m.hollow]]) {
       oval(housing,0,0,r,r,fill,ink,2);
@@ -1057,11 +1361,17 @@
       oval(stud,0,-121,8,8,m.steel);
       shine(stud,'M-5 -121H5','#203b44',2);
     }
+  }
+  function faceLock(svg,m,kind) {
+    const g=el(svg,'g',{transform:'translate(235 205)'});
+    faceHousing(g,m);
     const saw=kind===1;
     if(saw){
       const well=layer(g,'plug-window');
       oval(well,0,0,93,93,m.black);
       oval(well,0,0,71,71,m.hollow,'#7f929e',2);
+      const rim=onPhase(g,'retainer','0');
+      oval(rim,0,0,104,104,'none',m.steel,10);
       const cut=onPhase(g,'cut-ring','1 2');
       oval(cut,0,0,104,104,'none','#b64712',11);
       oval(cut,0,0,104,104,'none','#ffb267',5).setAttribute('stroke-dasharray','8 5');
@@ -1077,15 +1387,61 @@
       metalPath(bend,'M-61 -30L-39 -17L-9 -12L58 -12L63 29L40 15L10 13L-56 13Z',m.hollow,'#ba4510',5);
       shine(bend,'M-63 -35L-73 -50M-67 -24L-80 -27M67 34L79 46M65 21L80 24','#ba4510',4);
     }
-    if(kind===2) {
-      metalPath(g,'M-28 99L0 128L28 99',m.hollow);
-      metalPath(g,'M-18 69H18V101L0 119L-18 101Z',m.green,C.barEdge,2);
-      damage(onPhase(g,'housing-loss','2'),'M19 109L34 94L60 111L27 135Z',m.loss);
-      damage(onPhase(g,'bar-loss','1'),'M-18 89H18V101L0 119L-18 101Z',m.loss);
+    if(!saw) {
+      const at=barAtRadius(97);
+      drawBarGroove(svg,g,at);
+      const bar=drawBarFront(g,at);
+      if(kind===2)boreEnds(g,m,at,bar);
     }
   }
 
-  function sideLock(svg,m,kind,en) {
+  // Both projections use the same centre line. Each end sits inside one
+  // end of the 112-unit slot, leaving the centre of the opening visible.
+  const gripReach=200;
+  function forkFront(parent,x,y,m,withHandle) {
+    const fork=el(parent,'g',{'data-part':'wrench-front',transform:`translate(${x} ${y})`});
+    if(withHandle) {
+      const width=120;
+      metalPath(fork,'M-85 21H-46V37H-85Z',m.steel);
+      toolGrip(fork,m,-gripReach,29,width,22,false).setAttribute('data-part','wrench-grip');
+    }
+    // Keep the projected bridge between the pick and the backup pin
+    // in the section, where the pin is also visible.
+    const bridge=withHandle ? fork : el(fork,'g',{transform:'scale(1 .32)'});
+    metalPath(bridge,'M-57 5Q-57 -3 -49 -3H-45Q-38 -3 -38 5V19H38V5Q38 -3 45 -3H49Q57 -3 57 5V31L51 37H-51L-57 31Z',m.face,ink,2);
+    metalPath(bridge,'M-57 26L-51 31H51L57 26V31L51 37H-51L-57 31Z',m.steel);
+    shine(bridge,'M-54 6V25L-50 28H50L54 24V6','#f9feff',2);
+    for(const dx of [-47,47]) {
+      const end=el(fork,'g',{'data-part':'wrench-end',transform:`translate(${dx} 0)`});
+      metalPath(end,'M-6 6V-5L-4 -7H4L6 -5V6Q0 10 -6 6Z',m.steel);
+      shine(end,'M-3 4V-4H3','#fff',1.6);
+    }
+  }
+
+  function renderToolFace(svg,state={}) {
+    const en=state.lang==='en', visible=state.wrenchVisible!==false;
+    const angle=n(clamp(state.angle,0,core().TURN));
+    reset(svg,320,208,en?'Keyway from the front':'鍵穴を正面から見た図',
+      visible ? (en?'The two tips of the wrench sit at opposite ends of the slot. The middle stays clear.':
+        'レンチの二股の先が鍵穴の両端に重なり、中央は空いています。') :
+        (en?'The keyway is a long, narrow slot. The wrench is hidden.':'細長い鍵穴だけが見えます。レンチは非表示です。'));
+    const m=finishes(svg);
+    el(svg,'rect',{width:320,height:208,fill:m.shadow});
+    // Keep the keyway still when toggling the wrench. A rotated view
+    // also needs vertical space for the far end of the grip.
+    const rise=gripReach*Math.sin(angle*Math.PI/180);
+    const scale=96/Math.max(96,rise);
+    const face=el(svg,'g',{transform:`translate(212 104) scale(${scale})`});
+    castShadow(face,0,93,93,10);
+    faceHousing(el(face,'g',{transform:'scale(.635)'}),m);
+    const plug=el(face,'g',{'data-part':'plug-turning',transform:`rotate(${angle})`});
+    oval(plug,0,0,63,63,m.face);
+    oval(plug,0,0,60,60,'none','#fff',1.3);
+    keySlot(plug,0,0,m);
+    if(visible) forkFront(plug,0,0,m,true);
+  }
+
+  function sideLock(svg,m,kind,en,cutaway=false) {
     const saw=kind===1;
     const g=el(svg,'g',{transform:saw?'translate(290 0)':'translate(150 0)'});
     // The housing stays still when the plug separates.
@@ -1095,33 +1451,46 @@
       metalPath(g,`M0 ${y}h310v21H0Z`,m.steel);
       for(let i=0;i<6;i++)shine(g,`M${264+i*7} ${y}v21`,ink,1);
     }
+    if(!saw)metalPath(g,'M27 278V287H250V278Z',m.hollow).setAttribute('data-part','case-groove');
     const body=layer(g,'moving-plug');
     metalPath(body,'M0 124H255L262 131V268L255 275H0Z','#f3f7f8',ink,2);
     metalPath(body,'M0 124H25V275H0Z',m.face);
-    for(const y of [127,260])metalPath(body,`M25 ${y}H255v9H25Z`,m.steel);
+    metalPath(body,'M25 127H255v9H25Z',m.steel);
     const c=core();
+    // The separated plug carries its bar within the outline of the plug.
+    const shape=saw?{...sectionBarShape,y:273-sectionHeight}:sectionBarShape;
     c.sample(c.KEYS.B,0).discs.forEach((d,i)=>{
       const x=37+24*i;
       const [fill,edge]=sideColors(d.side);
-      if(i>0)metalPath(body,`M${x-9} 136h4v124h-4Z`,C.spacer,C.spacerEdge);
-      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v26h-14Z`,fill,edge);
+      if(i>0)metalPath(body,`M${x-9} 136h4v${shape.y-136}h-4Z`,C.spacer,C.spacerEdge);
+      metalPath(body,`M${x} 141h14v37h-14ZM${x} 218h14v${shape.y-218-3}h-14Z`,fill,edge);
     });
     for(const y of [151,206])metalPath(body,`M27 ${y}H256v8H27Z`,m.steel);
     metalPath(body,'M-1 190H27V203H-1Z',m.hollow);
-    const bar={x:30,width:217};
-    el(body,'rect',{...bar,y:245,height:22,fill:m.green,stroke:C.barEdge,'stroke-width':2,'stroke-linejoin':'round','data-part':'section-bar'});
+    const bar={x:sectionBarShape.x,width:sectionBarShape.width};
+    for(const x of [shape.x+2,shape.x+shape.width-1]){
+      zigzag(body,x,shape.y,shape.y-19,2.4,{'stroke-width':1.5},6);
+    }
+    const sectionBar=el(body,'rect',{...shape,rx:3,fill:C.bar,stroke:C.barEdge,'stroke-width':1.6,'data-part':'section-bar'});
+    if(cutaway) {
+      const missing=layer(body,'missing-section');
+      el(missing,'rect',{...shape,y:shape.y+remainingBarHeight,height:shape.height-remainingBarHeight,
+        fill:lossHatch(svg,.65),stroke:'#9d390c','stroke-width':2,'stroke-dasharray':'6 3'});
+      return {bar:sectionBar,missing};
+    }
     if(!saw) {
       heading(g,-127,205,en?'Slot':'鍵穴');
       shine(g,'M-62 197H-23',ink,2);
       if (kind===2) {
-        heading(g,-127,260,en?'Bar':'バー');
-        shine(g,'M-62 251H45','#fff',6);
-        shine(g,'M-62 251H45',C.barEdge,3);
-        oval(g,45,251,4,4,'#fff',C.barEdge,2);
+        heading(g,-127,barLeaderY+1,en?'Bar':'バー');
+        const leader=`M-62 ${barLeaderY}H45`;
+        shine(g,leader,'#fff',5);
+        shine(g,leader,C.barEdge,2.2);
+        oval(g,45,barLeaderY,2.8,2.8,'#fff',C.barEdge,1.6);
       } else {
         heading(g,121,354,en?'Bar':'バー');
-        shine(g,'M113 346H86V260',C.barEdge,3);
-        oval(g,86,258,5,5,'#fff',C.barEdge,2);
+        shine(g,`M113 346H86V${barLeaderY}`,C.barEdge,3);
+        oval(g,86,barLeaderY,2.8,2.8,'#fff',C.barEdge,1.6);
       }
     }
     if(kind===0){
@@ -1133,6 +1502,8 @@
       metalPath(arc,'M7 122L31 150L-4 148L8 139Z','#bd4612','#fff',2);
       damage(onPhase(body,'distortion','2'),'M-3 173L26 188V215L-3 207Z');
     } else if(saw) {
+      const rim=onPhase(g,'retainer','0');
+      for(const y of [114,276])metalPath(rim,`M-1 ${y}h28v9h-28Z`,m.steel,ink,1);
       const ring=onPhase(g,'cut-ring','1 2');
       for(const y of [114,276])metalPath(ring,`M-1 ${y}h28v9h-28Z`,'#ffb267','#b64712',2);
       const label=onPhase(g,'plug-label','0 1');
@@ -1142,18 +1513,26 @@
       heading(g,65,353,en?'Housing':'外筒');
       const loose=onPhase(g,'loose-label','2');
       heading(loose,-213,353,en?'Plug':'内筒');
+      // The front plate leaves the housing with the plug. Keep the label
+      // attached to its silver face, clear of the bar and the keyway.
+      shine(loose,'M-180 325L-262 300V244','#fff',6);
+      shine(loose,'M-180 325L-262 300V244',ink,2.5);
+      oval(loose,-262,244,4,4,'#fff',ink,2).setAttribute('data-part','plug-label-point');
     } else {
-      // Both strips span the row of discs. Keep the bar's upper half visible.
-      const strip={...bar,fill:m.loss,stroke:'#b64712','stroke-width':3,'stroke-dasharray':'6 4'};
-      el(onPhase(g,'housing-loss','2'),'rect',{...strip,y:279,height:31});
-      el(onPhase(g,'bar-loss','1'),'rect',{...strip,y:256,height:11});
+      // The longitudinal cut through the bar leaves the upper edge visible.
+      for(const {part,phase,y,height} of bores) {
+        const section=onPhase(g,part,phase);
+        el(section,'rect',{...bar,y,height,fill:m.loss,stroke:'#92360e','stroke-width':3,'data-part':'bore-section'});
+        shine(section,`M${bar.x+2} ${y+height-2}h${bar.width-4}`,'#fff0d1',1.8);
+      }
     }
   }
   // The horizontal guide shows only its thin edge in a strict side view.
   // Scale the end view to the side drawing using the two housing diameters.
   const guideCenterY=kind=>kind===1 ? 0 : -37;
+  const endToSide=128/198, bitY=51, bitRadius=18;
   function guideEdgeOn(g,kind,x,length,m) {
-    const scale=128/198, y=116+guideCenterY(kind)*scale, half=11*scale;
+    const y=116+guideCenterY(kind)*endToSide, half=11*endToSide;
     const edge=el(g,'g',{'data-part':'guide-blade',transform:`translate(${x} ${n(y)})`});
     el(edge,'rect',{x:0,y:n(-half),width:length,height:n(2*half),rx:1,
       fill:m.brass,stroke:'#574226','stroke-width':1.5,'data-part':'guide-edge-on'});
@@ -1172,55 +1551,260 @@
       for(const y of [78,140])metalPath(g,`M188 ${y}h41a7 7 0 0 1 0 14h-41a7 7 0 0 1 0 -14Z`,m.hollow);
       for(let i=0;i<10;i++)metalPath(g,`M270 ${52+i*13}h14l-3 6l-11 5Z`,m.face);
     } else {
-      metalPath(g,'M18 146H401L413 155L401 164H18Z',m.steel);
+      const bit=el(g,'g',{'data-part':'bit-side',transform:`translate(0 ${n(116+bitY*endToSide)}) scale(1 ${n(bitRadius*endToSide/9)})`});
+      metalPath(bit,'M18 -9H401L413 0L401 9H18Z',m.steel);
       guideEdgeOn(g,kind,174,127,m);
       for(let i=0;i<7;i++){
-        metalPath(g,`M${203+27*i} 146q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
-        shine(g,`M${205+27*i} 146q12 4 17 17`,'#fff');
+        metalPath(bit,`M${203+27*i} -9q13 4 17 18h11q-6 -16 -18 -18Z`,m.hollow);
+        shine(bit,`M${205+27*i} -9q12 4 17 17`,'#fff');
       }
       metalPath(g,'M99 52H191V180H99L91 172V60Z',m.black);
       for(let i=0;i<12;i++)shine(g,`M${105+i*5} 55v122`,'#5e737a',1.6);
       metalPath(g,'M173 52H191V180H173Z',m.steel);
     }
   }
+  function sawGuideEnd(guide,m) {
+    // A recessed, flat mounting shoe and foreshortened flanks leave the
+    // guide's full stepped profile in the foreground, above the dark cup.
+    const foot=layer(guide,'guide-foot');
+    oval(foot,4,31,49,15,'#071a20','none').setAttribute('opacity',.45);
+    metalPath(foot,'M-38 -8H38L45 -1V27L35 36H-35L-45 27V-1Z',m.black,'#0c191f',2);
+    shine(foot,'M-44 26L-34 34H34L44 26','#687c82',2);
+    const shank=layer(guide,'guide-shank');
+    metalPath(shank,'M-54 9L-32 28H32L54 9Z',m.bronze,'#583613',2);
+    metalPath(shank,'M22 5H34L20 24H13Z','#824811','#512d0d',1.4);
+    shine(shank,'M-51 11L-31 27M-34 11L-20 27M31 27L52 11','#ffe79b',2);
+    const tip=metalPath(guide,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z','#f1b849','#593917',2.4);
+    tip.setAttribute('data-part','guide-tip');
+    shine(guide,'M-52 8V-9H-36V-3H-20V-9H52','#fff1bd',2.6);
+    shine(guide,'M-51 9H20V3H36V9H52V-8','#b66c13',2);
+    shine(guide,'M-15 -3H36','#ffdc85',2.5);
+  }
+  // Cross section of the short blade, shared by the end and motion views.
+  function turningEnd(g,m) {
+    const tip=metalPath(g,'M-28 -4H-22L-19 -1H-11L-8 -4H28L30 -2V2L28 4H22L19 1H11L8 4H-28L-30 2V-2Z',m.face,ink,1.2);
+    tip.setAttribute('data-part','turning-tip-end');
+  }
+  // The section shows depth only. The end view shows rotation, with the
+  // progress handle on a separate track outside the housing.
+  const turnDrawings=new WeakMap();
+  const TURN_TRAVEL=310+262/3-285;
+  function turnDrawing(side,front,en) {
+    reset(side,640,354,en?'Tool travel in section':'断面で見る先端の位置',' ');
+    const sm=finishes(side);
+    const section=el(side,'g',{transform:'translate(160 -27)'});
+    const {bar,missing}=sideLock(section,sm,0,en,true);
+    const label={'font-size':26,'font-weight':700,'text-anchor':'middle'};
+    const guide=el(side,'g',{});
+    shine(guide,'M85 102H228M210 85L228 102L210 119','#b50e5d',8);
+    text(guide,156,73,en?'Drag':'右にドラッグ',label);
+    const depth=el(side,'g',{});
+    shine(depth,'M310 49V28M310 39H397M397 49V28','#0a6864',4);
+    text(depth,412,46,en?'About ⅓':'約1/3',{...label,'text-anchor':'start'});
+    const slide=el(side,'g',{'data-turn-drag':'slide'});
+    turningTool(slide,sm,true);
+    el(slide,'rect',{x:3,y:34,width:410,height:164,fill:'transparent'});
+    const anchorY=barLeaderY-27;
+    shine(side,`M454 ${anchorY}V312H430`,C.text,3);
+    oval(side,454,anchorY,2.8,2.8,'#fff',C.barEdge,1.6);
+    text(side,418,322,en?'Locking bar':'ロッキングバー',{...label,'text-anchor':'end'});
+
+    reset(front,380,354,en?'The plug and locking bar':'正面から見た内筒とバー',' ');
+    const fm=finishes(front);
+    const face=el(front,'g',{transform:'translate(190 177)'});
+    faceHousing(face,fm);
+    const at=barAtRadius(98);
+    drawBarGroove(front,face,at);
+    const plug=layer(face,'demo-plug');
+    oval(plug,0,0,98,98,fm.face,ink,2);
+    shine(plug,'M-6 -89H6L0 -76Z',ink,4);
+    keySlot(plug,0,0,fm);
+    const tip=el(plug,'g',{transform:'scale(1.66)'});
+    turningEnd(tip,fm);
+    const profile=drawBarFront(plug,at);
+    // A single outline keeps the intact bar free of a seam at the break.
+    const intact=profile.getAttribute('points');
+    const c=core(),cut=barBreak();
+    const shortened=brokenBar(at,false);
+    const oldTip=el(plug,'polygon',{points:brokenBar(at,true),fill:'none',stroke:'#a33a0b','stroke-width':2,
+      'stroke-dasharray':'3 2','data-part':'missing-tip-outline'});
+    const [half,y]=at([c.BAR_HALF,cut]);
+    const breakLine=shine(plug,`M${-half} ${y}l${half/2} -2l${half} 3l${half/2} -1`,'#bf4904',3);
+    const track=el(face,'g',{});
+    shine(track,'M0 -158A158 158 0 0 1 158 0','#fff',12);
+    shine(track,'M0 -158A158 158 0 0 1 158 0',ink,4);
+    metalPath(track,'M145 -10L158 6L171 -10Z',ink);
+    const handle=layer(track,'turn-handle');
+    const dot=oval(handle,0,-157,18,18,'#b50e5d','#fff',3);
+    shine(handle,'M-6 -163V-151M0 -163V-151M6 -163V-151','#fff',2);
+    // Only the arc and the centre accept input. Leave room to scroll.
+    shine(face,'M-16 -147A148 148 0 0 1 147 16','transparent',66).setAttribute('data-turn-drag','turn');
+    oval(face,0,0,58,58,'transparent','none').setAttribute('data-turn-drag','turn');
+    const lens=layer(side,'tip-detail');
+    const detail=([x,y])=>[115+x*27,277-27*(y-cut)];
+    shine(lens,'M174 273L250 251H342','#fff',6);
+    shine(lens,'M174 273L250 251H342','#a33a0b',2);
+    oval(lens,115,277,66,66,'#f3f7f8',ink,2);
+    el(lens,'polygon',{points:brokenBar(detail,false),fill:C.bar,stroke:C.barEdge,'stroke-width':2});
+    el(lens,'polygon',{points:brokenBar(detail,true),fill:lossHatch(side),stroke:'#a33a0b','stroke-width':3,'stroke-dasharray':'7 4'});
+    shine(lens,'M91 277l7 -3l14 5l14 -4l13 2','#a33a0b',4);
+    const view={front,bar,slide,guide,depth,plug,tip,profile,intact,shortened,breakLine,oldTip,missing,lens,track,handle,dot};
+    turnDrawings.set(side,view);
+    return view;
+  }
+  function renderTurnDemo(side,front,scene,lang,description) {
+    let v=turnDrawings.get(side);
+    if(!v || v.front!==front) v=turnDrawing(side,front,lang==='en');
+    const {insertion,angle,cursor,phase}=scene;
+    const holding=phase==='stop',lost=phase==='slip'||phase==='end';
+    for(const svg of [side,front]) {
+      const desc=svg.childNodes[1];
+      if(desc.textContent!==description)desc.textContent=description;
+    }
+    const visible=(node,on)=>node.setAttribute('opacity',on?1:0);
+    v.slide.setAttribute('transform',`translate(${n(285+TURN_TRAVEL*insertion-406*.69)} ${n(169.5-116*.69)}) scale(.69)`);
+    visible(v.guide,insertion===0);
+    visible(v.depth,insertion===1);
+    visible(v.tip,insertion>25/TURN_TRAVEL);
+    v.plug.setAttribute('transform',`rotate(${n(angle)})`);
+    v.handle.setAttribute('transform',`rotate(${n(cursor)})`);
+    v.track.setAttribute('opacity',insertion<1 ? .38 : 1);
+    v.dot.setAttribute('fill',insertion<1?'#56666d':'#b50e5d');
+    v.profile.setAttribute('points',lost?v.shortened:v.intact);
+    for (const part of [v.breakLine,v.oldTip,v.missing,v.lens]) visible(part,lost);
+    for(const part of [v.bar,v.profile]) {
+      part.setAttribute('stroke',holding?'#be4500':C.barEdge);
+      part.setAttribute('stroke-width',holding?3:part===v.bar?1.6:1.4);
+    }
+    v.bar.setAttribute('height',lost?remainingBarHeight:sectionBarShape.height);
+  }
   function attachmentEnd(svg,m,kind) {
     const g=el(svg,'g',{'data-part':'attachment-end',transform:'translate(235 521)'});
     if(kind===0){
-      for(let i=0;i<8;i++){
-        const grip=el(g,'g',{transform:'rotate('+i*45+')'});
-        metalPath(grip,'M-27 -70L-18 -86H18L27 -70V-36H-27Z',m.grip,'#684322',2);
+      // The ten shallow ridges surround the round handle. In this view
+      // the short blade shows both channels in front of its shoulder.
+      for(let i=0;i<10;i++){
+        const grip=el(g,'g',{transform:'rotate('+i*36+')','data-part':'turning-ridge'});
+        metalPath(grip,'M-14 -81L-10 -88H10L14 -81Z',m.grip,'#684322',1.5);
       }
-      for(const [r,finish] of [[72,m.grip],[54,m.black],[43,m.steel],[31,m.hollow]])oval(g,0,0,r,r,finish);
-      metalPath(g,'M-60 -10H60V10H-60Z',m.steel);
-      shine(g,'M-58 -6H58','#fff',2);
+      for(const [r,finish] of [[86,m.grip],[62,m.black],[34,m.steel]])oval(g,0,0,r,r,finish);
+      metalPath(g,'M-46 -9L-38 -19H38L46 -9V9L38 19H-38L-46 9Z',m.steel);
+      metalPath(g,'M-40 -10H-31L-24 -3H-15L-8 -10H40V10H31L24 3H15L8 10H-40Z',m.hollow);
+      shine(g,'M-39 -11H-31L-24 -4H-15L-8 -11H39','#fff',1.5);
+      turningEnd(g,m);
     } else {
       for(const [r,finish] of [[99,m.face],[93,m.black],[80,m.hollow]])oval(g,0,0,r,r,finish);
       if(kind===1){
+        const rim=layer(g,'spinning-rim');
         for(let i=0;i<18;i++){
-          const tooth=el(g,'g',{transform:'rotate('+(20*i)+')'});
+          const tooth=el(rim,'g',{transform:'rotate('+(20*i)+')'});
           metalPath(tooth,'M-13 -98L6 -100L13 -92L-9 -86Z',m.face);
           shine(tooth,'M-10 -96L5 -98','#fff',1.8);
         }
       } else {
-        oval(g,0,47,22,22,m.steel);
-        metalPath(g,'M-20 43L-3 26L2 48L20 51L3 68L-2 46Z',m.hollow);
+        const tip=el(g,'g',{'data-part':'bit-end',transform:`translate(0 ${bitY})`});
+        oval(tip,0,0,bitRadius,bitRadius,m.steel);
+        const bit=layer(tip,'spinning-bit');
+        metalPath(bit,'M-17 -3L-3 -17L2 1L17 3L3 17L-2 -1Z',m.hollow);
+        shine(bit,'M-16 -3L-2 -1L3 16M16 3L2 1L-3 -16','#f6fbfb',1.4);
       }
       const y=guideCenterY(kind);
       const guide=el(g,'g',{'data-part':'guide-end',transform:'translate(0 '+y+')'});
+      if(kind===1) return sawGuideEnd(guide,m);
       oval(guide,0,0,34,34,m.steel);
       metalPath(guide,'M-54 -11H-34V-5H-22V-11H54V11H34V5H22V11H-54Z',m.brass,'#593917',2);
       shine(guide,'M-52 0H52','#ffeeb7',2);
     }
   }
 
-  function projection(svg,kind,phase,lang,title,desc,front) {
+  // Horizontal movement is a playback control. It has no physical scale.
+  // The plug, guides and shell keep their original local coordinates.
+  const damageDrawings=new WeakMap();
+  const travel=front=>front?210:220;
+  function buildScrubber(svg,kind,front) {
+    const w=front?470:640;
+    const part=name=>svg.querySelector(`[data-part="${name}"]`);
+    const carrier=layer(svg,'damage-carrier');
+    const drawing=part(front?'attachment-end':'attachment-side');
+    const tool=el(carrier,'g',{transform:front?'translate(0 -2)':'translate(95 140) scale(.72)'});
+    tool.appendChild(drawing);
+    const grip=el(carrier,'g',{transform:`translate(${w/2} 638)`});
+    const left=metalPath(grip,'M-34 0L-21 -10V10Z','#096963','#096963');
+    const right=metalPath(grip,'M34 0L21 -10V10Z','#096963','#096963');
+    shine(grip,'M-8 -9V9M0 -9V9M8 -9V9','#096963',4);
+    el(svg,'rect',{x:0,y:418,width:w,height:246,fill:'transparent','data-damage-drag':front?'front':'side'});
+    const caption=text(svg,w-16,34,'',{'data-part':'damage-caption','font-weight':700,
+      'text-anchor':'end','font-size':25,fill:'#974008'});
+    const view={carrier,caption,left,right};
+    if(kind===1) {
+      view.plug=part('moving-plug');
+      view.rim=part('spinning-rim');
+      const id='ring-progress-'+(++titleSequence);
+      const mask=el(el(svg,'defs'),'clipPath',{id,clipPathUnits:'userSpaceOnUse'});
+      view.reveal=front?el(mask,'path',{}):el(mask,'rect',{x:-3,y:100,height:200});
+      view.ring=part('cut-ring');
+      view.ring.setAttribute('clip-path','url(#'+id+')');
+    } else {
+      view.bit=part('spinning-bit');
+      view.loss=bores.map(b=>part(b.part));
+      if(front)view.detailLoss=part('bore-detail-loss');
+      if(front)view.masks=bores.map(b=>part(b.part+'-clip'));
+    }
+    damageDrawings.set(svg,view);
+    return view;
+  }
+  function drawScrubber(svg,kind,front,value,en) {
+    const view=damageDrawings.get(svg)||buildScrubber(svg,kind,front);
+    const partial=value!==0 && Math.abs(value)!==100;
+    const label=kind===1 && value>0 ? (en?'Separating':'分離の途中') : (en?'Cutting':'削っている途中');
+    view.caption.setAttribute('opacity',partial?1:0);
+    const caption=partial?label:'';
+    if(view.caption.textContent!==caption)view.caption.textContent=caption;
+    view.left.setAttribute('opacity',value===-100 ? .2 : 1);
+    view.right.setAttribute('opacity',value===100 ? .2 : 1);
+    const x=n(value*travel(front)/200);
+    view.carrier.setAttribute('transform',`translate(${x} 0)`);
+    svg.setAttribute('data-position',value);
+    if(kind===1) {
+      const cut=Math.min(1,(value+100)/100),out=Math.max(0,value)/100;
+      if(front) {
+        // Reveal the existing dashed ring without altering its outline.
+        const a=2*Math.PI*cut;
+        const path=cut===1?'M-120 -120H120V120H-120Z':
+          `M0 0V-120A120 120 0 ${cut>.5?1:0} 1 ${n(Math.sin(a)*120)} ${n(-Math.cos(a)*120)}Z`;
+        view.reveal.setAttribute('d',path);
+        view.rim.setAttribute('transform',`rotate(${n(cut*360)})`);
+      } else {
+        view.reveal.setAttribute('width',n(34*cut));
+        view.plug.setAttribute('transform',`translate(${n(-275*out)} 0)`);
+      }
+      // Until the plug clears the housing, it still covers the opening.
+      if(out>0 && out<.96)svg.setAttribute('data-separating','true');
+      else svg.removeAttribute('data-separating');
+    } else {
+      const amount=Math.abs(value)/100;
+      if(front)view.bit.setAttribute('transform',`rotate(${n(360*amount)})`);
+      for(const [i,b] of bores.entries()){
+        const k=(i===0?value<0:value>0)?amount:1;
+        const x=front?b.cx:sectionBarShape.x,y=front?b.cy:0;
+        const transform=`translate(${x} ${y}) scale(${k} ${front?k:1}) translate(${-x} ${-y})`;
+        view.loss[i].setAttribute('transform',transform);
+        if(front && b.part==='bar-loss')view.detailLoss.setAttribute('transform',transform);
+        if(front)view.masks[i].setAttribute('transform',`translate(${x} ${y}) scale(${1/k}) translate(${-x} ${-y})`);
+      }
+    }
+  }
+  function projection(svg,kind,phase,lang,title,desc,front,value) {
     const key=kind+'-'+lang, en=lang==='en';
     if(svg.getAttribute('data-scene')!==key) {
+      damageDrawings.delete(svg);
+      svg.removeAttribute('data-position');
+      svg.removeAttribute('data-separating');
       const w=front?470:640;
       reset(svg,w,664,title,desc);
       const m=finishes(svg);
       heading(svg,16,34,front?(en?'Lock · front':'錠前を正面から'):(en?'Lock · side section':'錠前を真横から（断面）'));
-      if(kind===2)m.loss=lossHatch(svg);
+      if(kind===2)m.loss=lossHatch(svg,front ? .55 : 1);
       if(front)faceLock(svg,m,kind);
       else sideLock(svg,m,kind,en);
       el(svg,'rect',{x:0,y:373,width:w,height:291,fill:'#f3f7f8'});
@@ -1231,18 +1815,57 @@
       svg.setAttribute('data-scene',key);
     }
     svg.setAttribute('data-phase',phase);
-    svg.childNodes[0].textContent=title;
+    if(front && kind===2)svg.querySelector('[data-part="bore-detail"]').setAttribute('opacity',phase===1?1:0);
+    if(kind>0 && value!==undefined)drawScrubber(svg,kind,front,value,en);
+    if(svg.childNodes[0].textContent!==title)svg.childNodes[0].textContent=title;
     svg.childNodes[1].textContent=(front ? (en?'Front. ':'正面。') : (en?'Side. ':'真横。'))+desc;
   }
-  function renderDamage(svg,kind,phase,lang,title,desc) {
-    projection(svg,kind,phase,lang,title,desc,true);
+  function renderDamage(svg,kind,phase,lang,title,desc,value) {
+    projection(svg,kind,phase,lang,title,desc,true,value);
   }
-  function renderForceSide(svg,kind,phase,lang,title,desc) {
-    projection(svg,kind,phase,lang,title,desc,false);
+  function renderForceSide(svg,kind,phase,lang,title,desc,value) {
+    projection(svg,kind,phase,lang,title,desc,false,value);
   }
   // An enlarged profile: both grooves use exactly the same scale.
   function cutOutline(x,y,bottom,r,half,top) {
     return 'M'+(x-r)+' '+y+'h'+(2*r)+'V'+bottom+'H'+(x+half)+'V'+top+'H'+(x-half)+'V'+bottom+'H'+(x-r)+'Z';
+  }
+
+  // Use the same step-2 disc for all three profiles. Space the recesses
+  // apart for legibility, keeping their widths and depths on one scale.
+  function renderGrooveProfile(svg, mode, lang) {
+    const c=core(), en=lang==='en';
+    const disc=c.sampleTool(c.createToolState(mode)).discs.find(d=>d.step===2 && d.side==='R');
+    const grooves=disc.grooves;
+    // Seen from the front, a right disc has C on the left and A on the right.
+    const names=[grooves.C?'C':null,'B',grooves.half?'half':grooves.A?'A':null];
+    const label=name=>name==='half' ? (en?'Half cut':'半切り欠き') : (en?name:name+'溝');
+    const caption=names.filter(Boolean).map(label).join(en?', ':'、');
+    reset(svg,320,120,en?'Step 2, from left to right: '+caption:'段差2のディスク。左から'+caption);
+    const m=finishes(svg,true), unit=56, edge=82;
+    const ref=edge-c.CUT_DEPTH*unit;
+    let outline='M10 9V'+edge;
+    const recesses=[];
+    names.forEach((name,i)=>{
+      if(!name) return;
+      const full=name==='B', trap=name==='half', x=58+i*102;
+      const r=(full || trap ? c.CUT_WIDTH : DUMMY_WIDTH)*unit/2;
+      const depth=full?c.CUT_DEPTH:trap?c.CUT_DEPTH/2:c.DUMMY_DEPTH;
+      const top=edge-depth*unit;
+      outline+=`H${x-r}V${top}H${x+r}V${edge}`;
+      recesses.push({name,x,r,top});
+    });
+    outline+='H310V9Z';
+    metalPath(svg,outline,C.rightEdge,C.rightEdge).setAttribute('transform','translate(0 4)');
+    metalPath(svg,outline,m.amber,C.rightEdge,1.8);
+    shine(svg,'M13 12H307','#fff0ca',1.5);
+    line(svg,4,ref,316,ref,{stroke:ink,'stroke-width':2,'stroke-dasharray':'5 4'});
+    for(const {name,x,r,top} of recesses) {
+      const color=name==='B'?C.good:C.blocked;
+      shine(svg,`M${x-r-2} 80V${top-2}H${x+r+2}V80`,'#fff0ca',1.5);
+      line(svg,x-r,top,x+r,top,{stroke:color,'stroke-width':3,'data-groove':name});
+      text(svg,x,109,label(name),{'text-anchor':'middle','font-size':18,'font-weight':700,fill:color});
+    }
   }
 
   function renderCuts(svg, d, lang) {
@@ -1250,9 +1873,12 @@
     const title = en ? 'Compare the depth of the cut' : '溝の深さを比べる図';
     reset(svg, 310, 100, title, en ? 'The reference cut is on the left. The selected disc is on the right.' : '左が見本、右が選んだディスクです。');
     const unit=46, half=c.CUT_HALF*unit;
-    for(const [x,h,name] of [[77,c.CUT_DEPTH,en?'Full cut B':'見本のB溝'],[233,d.room,en?'Disc '+d.index:d.index+'番の溝']]){
+    for(const [x,h,name,[fill,stroke]] of [
+      [77,c.CUT_DEPTH,en?'Full cut B':'見本のB溝',['#cdd3d5','#505f64']],
+      [233,d.room,en?'Disc '+d.index:d.index+'番の溝',sideColors(d.side)]
+    ]){
       const top=71-h*unit;
-      el(svg,'path',{d:cutOutline(x,9,71,62,half,top),fill:C.left,stroke:C.leftEdge,'stroke-width':2});
+      el(svg,'path',{d:cutOutline(x,9,71,62,half,top),fill,stroke,'stroke-width':2});
       text(svg,x,93,name,{'font-size':17,'text-anchor':'middle','font-weight':700});
     }
     line(svg,25,71-unit*c.CUT_DEPTH,285,71-unit*c.CUT_DEPTH,{stroke:C.keyEdge,'stroke-width':2,'stroke-dasharray':'5 4'});
@@ -1374,6 +2000,112 @@
     }
   }
 
+  // The illustrated fifth slot is the same in the key, lens and disc.
+  function renderCountEdge(svg,{lang,side,depth=2}) {
+    const c=core(), en=lang==='en', left=side==='L';
+    const color=left?'#185789':'#984506';
+    const name=en?(left?'Left edge of key':'Right edge of key'):(left?'鍵の左の縁':'鍵の右の縁');
+    reset(svg,390,264,name,en?
+      'The ring on the full key marks the edge shown in the magnifier. The matching dot on the front section is where the disc touches the key.':
+      '鍵全体の丸で囲んだ縁を中央で拡大しています。正面の断面にも、ディスクが鍵に当たる位置に同じ色の点があります。');
+    const metal=finishes(svg,true),slot=4,pos=c.POSITIONS[slot];
+    // Leave both neighbors uncut so the highlighted slopes are easy to read.
+    // The other cuts give the full key its familiar silhouette in both examples.
+    const steps=c.LOCK.steps.slice(),sides=c.LOCK.sides.slice();
+    steps[slot-1]=steps[slot+1]=0;
+    steps[slot]=depth;
+    sides[slot]=side;
+    const key=c.keyFromCuts(steps.map((value,i)=>({side:sides[i],depth:value})));
+    const lock={sides,steps};
+    const m=model({key,lock,insertion:1,bar:false});
+    const disc=m.sample.discs[slot];
+    const x=298,y=132,unit=6.65,radius=unit*12.6;
+    const clipId='count-plug-'+(++titleSequence);
+    const clip=el(el(svg,'defs'),'clipPath',{id:clipId});
+    el(clip,'circle',{cx:x,cy:y,r:radius});
+    const frame=el(svg,'g',{'clip-path':'url(#'+clipId+')','data-part':'count-disc','data-side':side,'data-depth':depth});
+    const view=el(frame,'g',{transform:'translate('+x+' '+y+') scale('+unit/FACE.s+') translate('+-FACE.cx+' '+-FACE.cy+')'});
+    const {scene}=drawFrontSection(view,m,disc,0);
+    const part=id=>scene.querySelector('[data-part="'+id+'"]');
+    part('housing-front').setAttribute('fill',metal.face);
+    part('spacer-front').setAttribute('fill','#f0f5f6');
+    part('shear-line-front').setAttribute('stroke',C.stroke);
+    part('shear-line-front').removeAttribute('stroke-dasharray');
+    part('disc-front').setAttribute('fill',left?metal.blue:metal.amber);
+    part('key-section').setAttribute('fill',metal.brass);
+    part('key-contact-edge').setAttribute('stroke',color);
+    part('key-contact').setAttribute('fill',color);
+    part('tumbler-spring').setAttribute('stroke',ink);
+    for(const id of ['backup-pin','axis-rod']){
+      part(id).setAttribute('fill',metal.steel);
+      part(id).setAttribute('stroke',ink);
+      part(id).setAttribute('stroke-width',1.3);
+    }
+    // The lens uses the same outline as the full key. In this projection
+    // the tip is up, and the left edge lies on the viewer's left.
+    const keyX=40,keyY=91,scale=1,lensX=146,lensY=132,r=61,zoom=5.4;
+    const sign=c.sign(side), edge=-sign*(KEY_HALF-depth*KEY_STEP);
+    const focus=keyX+edge*scale, focusR=r*scale/zoom;
+    const flatKey=(parent,cx,cy,size)=>{
+      const g=el(parent,'g',{transform:'translate('+n(cx)+' '+cy+') rotate(-90) scale(1 -1)'});
+      const body=keyShape(g,key,-pos*size,0,size,{small:true});
+      body.querySelector('[data-part="key-blade"]').setAttribute('fill','#edc76b');
+      // Reflections along the flat face and the rim of the bow.
+      const h=(pos-c.TIP+10)*size, t=(pos-2)*size;
+      line(g,h,-2*size,t,-2*size,{stroke:'#fff1bd','stroke-width':3*size});
+      line(g,h,.4*size,t,.4*size,{stroke:'#c69332','stroke-width':1.2*size});
+      el(g,'rect',{x:(-pos-58)*size,y:-21*size,width:42*size,height:42*size,rx:7*size,
+        fill:'none',stroke:'#aa7729','stroke-width':1.3*size});
+      line(g,(-pos-36)*size,-14*size,(-pos-36)*size,14*size,{stroke:'#fff1bd','stroke-width':3*size});
+      line(g,(-pos-30)*size,-14*size,(-pos-30)*size,14*size,{stroke:'#fff1bd','stroke-width':3*size});
+    };
+    // Draw the two common tangents behind the glass and the smaller ring.
+    const dx=lensX-focus,dy=lensY-keyY;
+    const angle=Math.atan2(dy,dx), spread=Math.acos((focusR-r)/Math.hypot(dx,dy));
+    const rays=[angle-spread,angle+spread].map(a=>[
+      [focus+focusR*Math.cos(a),keyY+focusR*Math.sin(a)],
+      [lensX+r*Math.cos(a),lensY+r*Math.sin(a)]
+    ]);
+    const guide=el(svg,'g',{'data-part':'count-zoom-guide'});
+    el(guide,'polygon',{points:points([...rays[0],...rays[1].slice().reverse()]),fill:color,opacity:.09});
+    for(const [a,b] of rays)line(guide,...a,...b,{stroke:color,'stroke-width':1.6});
+    const full=el(svg,'g',{'data-part':'count-whole-key','data-slot':slot+1});
+    flatKey(full,keyX,keyY,scale);
+    oval(full,focus,keyY,focusR,focusR,'none','#fff',5);
+    oval(full,focus,keyY,focusR,focusR,'none',color,2.5).setAttribute('data-part','count-source-ring');
+    oval(full,focus,keyY,3.6,3.6,color,'#fff',1.4);
+
+    const lensId='count-lens-'+(++titleSequence);
+    const lensClip=el(el(svg,'defs'),'clipPath',{id:lensId});
+    el(lensClip,'circle',{cx:lensX,cy:lensY,r});
+    oval(svg,lensX,lensY,r+3,r+3,'#fff','#fff',1);
+    const face=el(svg,'g',{'data-part':'count-flat-face','clip-path':'url(#'+lensId+')'});
+    oval(face,lensX,lensY,r,r,left?'#edf6ff':'#fff4e6','none',0);
+    const px=lensX-edge*zoom, inner=lensX, outer=px-sign*KEY_HALF*zoom, other=2*px-outer;
+    flatKey(face,px,lensY,zoom);
+    const flat=c.CUT_FLAT*zoom, ramp=(c.POSITIONS[slot+1]-pos-c.CUT_FLAT)*zoom;
+    const profile=[[outer,lensY-ramp],[inner,lensY-flat],[inner,lensY+flat],[outer,lensY+ramp]];
+    el(face,'rect',{x:n(Math.min(inner,other)),y:lensY-5,width:n(Math.abs(inner-other)),height:10,
+      fill:color,'fill-opacity':.13,'data-part':'count-key-band'});
+    if(depth)line(face,outer,lensY-ramp,outer,lensY+ramp,{stroke:'#687980','stroke-dasharray':'4 5'});
+    el(face,'polyline',{points:points(profile),fill:'none',stroke:color,'stroke-width':5,'stroke-linejoin':'round','data-part':'count-edge-profile'});
+    oval(svg,lensX,lensY,r,r,'none',color,3).setAttribute('data-part','count-lens-ring');
+    const contact=x+unit*c.keyEdgeX(side,depth);
+    for (const [tx,ty,start] of [[inner,lensY,185],[contact,y,249]]) {
+      const d='M'+start+' 37 L'+n(tx)+' '+(ty-28)+' V'+ty;
+      shine(svg,d,'#fff',5);
+      shine(svg,d,color,2.3);
+      oval(svg,n(tx),ty,7,7,color,'#fff',2);
+      oval(svg,n(tx),ty,2,2,'#fff','none',0);
+    }
+    el(svg,'rect',{x:119,y:4,width:196,height:35,rx:9,fill:color});
+    const center={'text-anchor':'middle','font-weight':700,'font-size':18};
+    text(svg,217,28,name,{...center,fill:'#fff','data-part':'count-edge-name'});
+    text(svg,45,248,en?'Full key':'鍵全体',center);
+    text(svg,lensX,248,en?'Zoom':'縁を拡大',{...center,fill:color,'data-part':'count-zoom-label'});
+    text(svg,x,248,en?'Front section':'正面から見た断面',center);
+  }
+
   // Use the same front section as the key tab, without its callouts.
   // Each circular view is cropped just outside the plug to keep the disc large.
   function lessonFace(g, metal, x, y, radius, index, inserted, returning) {
@@ -1471,6 +2203,18 @@
     el(g,'polygon',{points:'158,76 168,76 168,69 182,79 168,89 168,82 158,82',fill:C.good});
   }
 
+  // The keyhole faces down in the plan and left in the side section.
+  // Keep the opening visible inside the same ring in both drawings.
+  function lessonEntry(g,label,cx,cy,x,y) {
+    const color='#ad155f', r=12.5;
+    const leader=`M${cx} ${cy+r}V${y-21}H${x}V${y-18}`;
+    shine(g,leader,'#fff',4);
+    oval(g,cx,cy,r,r,'none','#fff',5);
+    shine(g,leader,color,2);
+    oval(g,cx,cy,r,r,'none',color,2.5).setAttribute('data-part','lesson-entry-ring');
+    label(x,y,'入口','Entry',color).setAttribute('data-part','lesson-entry-label');
+  }
+
   // Keep the same section, cuts and contact points as in the working model.
   // Take only the visible parts of one view, leaving its controls behind.
   function lessonStack(g,m,label,kind,en) {
@@ -1541,9 +2285,8 @@
     }
     if(clicks) {
       const pick=el(scene,'g',{'data-part':'lesson-pick','data-index':c.COUNT-1});
-      tools(pick,S.x0+S.sx*c.POSITIONS[c.COUNT-1],c.REST,false);
-      pick.querySelector('[data-part="wrench"]').remove();
-      const x=xAt(c.COUNT-1), tip=y+k*(140-S.side.housing[0]);
+      tools(pick,S.x0+S.sx*c.POSITIONS[c.COUNT-1]);
+      const x=xAt(c.COUNT-1), tip=y+k*(S.side.guide-S.side.housing[0]);
       for(const dx of [-9,0,9])shine(g,`M${x+dx/2} ${tip-5}L${x+dx} ${tip-12}`,'#ad155f',2.6);
     }
 
@@ -1581,7 +2324,7 @@
       line(g,xAt(c.COUNT-1)+10,183,to+11,183,{stroke:'#ad155f','stroke-width':2.5,'data-part':'click-direction'});
       el(g,'polygon',{points:points([[to,183],[to+11,178],[to+11,188]]),fill:'#ad155f'});
     } else {
-      label(33,23,'入口','Front');
+      lessonEntry(g,label,left+k*6.5,y+k*(161-view.housing[0]),30,134);
       label(33,69,'鍵A','Key A',C.keyEdge);
       const x=xAt(stop.discs[0]-1);
       line(g,x,141,x,160,{stroke:C.barEdge,'stroke-width':2});
@@ -1693,7 +2436,8 @@
     leader(33,28,61); label(33,21,'扉','Door');
     leader(181,28,84); label(181,21,'かんぬき','Deadbolt','#774414');
     leader(301,28,54); label(301,21,'枠','Frame');
-    leader(86,161,132); label(86,180,'シリンダー','Cylinder');
+    leader(82,161,132); label(76,180,'シリンダー','Cylinder');
+    lessonEntry(g,label,106.5,145.5,163,180);
     leader(256,161,110); label(256,180,'受け金具','Strike plate');
   }
 
@@ -1715,5 +2459,5 @@
     else if (kind === 'detainer') lessonDetainer(g,m,label);
   }
 
-  root.RotaryDiagrams = Object.freeze({ renderKit, renderDamage, renderForceSide, renderCuts, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
+  root.RotaryDiagrams = Object.freeze({ renderCountEdge, renderKit, renderToolFace, renderTurnDemo, TURN_TRAVEL, damageTravel:travel, TOOL_SIDE_SCALE, renderDamage, renderForceSide, renderCuts, renderGrooveProfile, renderLearning, LEARNING_FIGURES, renderForce, renderStack: renderStack, renderFront: renderFront, renderKey: renderKey, STACK: STACK, FACE: FACE, STACK_VIEW: STACK_VIEW, HINT: HINT, INSET: INSET, SPRING_COILS: SPRING_COILS, barTipRadius: barTipRadius, grooveOutline: grooveOutline });
 }(typeof globalThis === 'object' ? globalThis : this));

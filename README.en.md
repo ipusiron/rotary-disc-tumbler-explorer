@@ -40,7 +40,7 @@ Locally, open [index.html](index.html) in this folder in a browser.
 
 *Move one disc at a time to see how far the bar can enter a shallow groove or a deep cut.*
 
-![Left cuts, an uncut edge, and right cuts in How many keys?](assets/en/screenshot4.png)
+![Full keys with magnified edges, matching contact points on the C-shaped discs, and cut depths](assets/en/screenshot4.png)
 
 *Four shapes on the left, one uncut shape, and four on the right give nine choices at one position.*
 
@@ -76,14 +76,15 @@ The spacers have openings for the key and rods and a notch for the bar. This cut
 
 ### Open with tools
 
-- In “Picking,” choose a disc number and use the button or drag the pick to move one step at a time.
+- In “Picking,” compare the pick and wrench, see how the cuts in all nine discs line up, then try the simulator.
 - Switch between “None,” “All,” and “Some traps” under “Dummy grooves.” Compare the descriptions of resistance with the actual movement of the bar.
 - In “Forced entry,” compare a turning tool, a hole saw, and a guided drill with illustrations of possible damage.
 
 ### How many keys?
 
-- Choose 2 to 5 depths and 1 to 9 discs.
-- Compare the key shapes and totals when each disc can sit on either side and when all discs must sit on the same side.
+- Trace the point of contact from the C-shaped disc to the edge of the key.
+- Choose 2 to 5 depths. Count the shapes at one slot, then combine all nine slots.
+- Fit 0 to 9 discs and see how empty slots affect the number of patterns the lock can distinguish.
 
 ### Learn
 
@@ -102,7 +103,7 @@ The spacers have openings for the key and rods and a notch for the bar. This cut
 ### Watch a disc swing
 
 In “How a disc works,” drag the model to find the mouth of the C and the cut.
-Select “Cut” to highlight the same area in the front drawing and the 3D model.
+Select “Cut” to highlight the same area in the front drawing and the 3D model. On smaller screens, select “View in 3D” beside the part name. Use the button above the model to return to that part.
 
 Switch between “Insert key” and “Remove key.” Watch the back of each C, opposite its opening.
 Looking in from the keyhole as you remove the key, the spring swings the back of the left disc to the right (counterclockwise) and the back of the right disc to the left (clockwise). Compare the two on card 03 in Learn.
@@ -132,19 +133,53 @@ Both A and C line up eight discs. Set “Locking bar” to “Without” and try
 
 ### See what stops the bar at a shallow groove
 
-In “Open with tools,” choose “Picking.” A pick moves the discs in place of the key.
+In “Open with tools,” choose “Picking.”
+
+① Compare the hook pick and tension wrench in 3D. Drag either model or focus it and press the arrow keys to rotate it. Click or tap to cycle through views. Home restores the starting angle.
+
+Click the wrench once to see the plate edge-on. Both tips extend from the same face. Click again to look along the handle. The tips overlap, revealing the L-shaped bend in profile. The next click shows the broad face of the plate, and one more returns to the starting angle.
+
+The two tips also overlap in the simulator’s side view. The handle is drawn extending to the left so you can drag it easily.
+
+Switch “Show wrench” on and off to compare front views of the horizontal keyway with and without the wrench. This leaves the simulator settings unchanged.
+
+② In a pin tumbler lock, the gap between the two pins in each pair lines up with the shear line. In this model, the cuts in the nine discs gradually line up over the bar.
+
+③ Compare the bottom edge of a right disc at step 2. The order is reversed on a left disc. The three separate drawings in card 10 compare depths. The three front views show the grooves spaced farther apart to make their depths easier to compare. “None” shows the full cut B alone. “All” adds shallow dummy grooves A and C. With “Some traps,” a half cut replaces A on two of the nine discs. It is as wide as B but only half as deep. Use the dashed line to compare depths.
+
+④ In the simulator, a pick moves the discs in place of the key.
 Applying tension means putting a slight turning force on the plug.
 
-Hints start on. The directions and magenta marks show which disc to select and when to push.
+The close-up below the front view shows the grooves and bar tip at 4× magnification. Both views in step 4 draw the grooves and bar tip narrower to keep adjacent grooves separate. Groove centers and depths follow the model.
+
+Open “Settings” to change the hints or dummy grooves. Changing the dummy grooves resets all nine discs.
+
+In ④, choose “Watch demo” to see all nine discs line up with the current settings. Pause to compare the drawings with the explanation above them. Choose “Resume” to keep watching or select a disc to take over. Once the lock opens, choose “Replay” to watch again.
+
+The demo starts in Top view unless you already chose Side or Top. Switching tabs pauses the demo. Return to the Tools tab to continue where you left off.
+
+A blue frame marks the selected disc. Green means the alignment is confirmed. With “Some traps” selected, a brown dashed line marks a disc that feels right but still needs verification.
+
+Hints start on. Look above the controls for the current step, your progress and what to do next. The magenta marks show where to act in the drawing. Expand “Line up all nine discs” to see all the steps.
 Turn hints off to try on your own. Switching them back on preserves the disc positions and feedback.
 
-You can also drag the tools in the side view. Lift the lower handle to apply tension. Slide the pick tip or a numbered circle left or right to select a disc. Drag the handle, shaft or tip of the pick up to preview one step. Release to commit or drag back down to cancel. Once all nine discs line up, lift the lower handle again to turn the plug.
+In the side view, you see the end of the wrench handle. The two tips overlap to form a single L shape. Each number lines up with the same disc above and below it.
+
+The gold dot marks the tip of the pick. From the front, the tip moves left for a left disc and right for a right disc. From the side, that motion goes into or out of the screen, so the tip stays at the same height.
+
+Choose Top to follow the pick in the upper drawing and check the cuts in the lower drawing. Both show the entrance on the left. In the top view, left becomes up and right becomes down.
+
+Choose Side to move the pick in the lower drawing. In the view from below, left becomes down and right becomes up. Switch between discs 1 and 2 and compare the bends at the tip. Both the side and lower views show the pick relative to the plug. The front view shows the plug turning.
+
+In the side view, lift the wrench handle to apply tension. Slide the pick or a number sideways to select a disc. Follow the arrow in the drawing that shows the pick to preview a step. Release to commit or drag back to cancel. Once all nine discs line up, lift the wrench handle again to turn the plug.
 
 1. Set “Dummy grooves” to “All” and press “Apply tension.”
 2. Start with disc 1 at the entrance. Press “Push once” for each step.
 3. When the message says a disc feels lighter, the bar has reached shallow groove A. Move seven discs to A, skipping discs 3 and 8 because they have no A groove.
 4. Push one step from A to reach B, the full cut. Push discs 3 and 8 just once each from their starting position.
 5. When all nine cuts line up at B, press “Turn plug.”
+
+Watch the plug turn in the front view. If you have reduced motion enabled, the diagram shows the final position immediately.
 
 At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
 If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.
@@ -155,33 +190,58 @@ Switching to “Forced entry” resets the tension and the disc positions.
 
 ### Compare the effects of damage
 
-In “Forced entry,” the lock appears above the tool. Compare the side and front views. On narrow screens, switch between “Side” and “Front.”
-The hole saw in this model has a key-shaped guide at its center. It fits the horizontal keyway to keep the cup centered.
-Choose a tool, then use the buttons under the model to compare examples. Choose “Intact” to restore the original view.
+① Choose the turning tool, hole saw, or drill in “Forced entry.” The 3D model and steps 2 and 3 appear below. Choosing a different tool restores the intact view.
 
-- Twist shows the direction of torque and one possible form of keyway deformation.
-- Hole saw shows a ring of missing material. The plug separates while the housing stays in place.
-- Select Drill to compare two independent examples. “Bar damage” shows a broken locking bar tip. “Housing damage (groove wall)” shows a broken wall of the groove that holds the bar.
+② Look for the part that changes.
+
+- Turning tool. The locking bar engages the groove in the housing. If that engagement fails, the plug may turn. The bar itself may remain intact.
+- Hole saw. The gold key-shaped guide projects beyond the teeth. The teeth cut a ring.
+- Drill. The bit removes material across a circle. The orange area appears circular from the front and looks like a strip in a lengthwise section.
+
+③ For the turning tool, drag the orange handle to the right in the side view. Its short, key-shaped tip enters about a third of the way into the plug. Drag the magenta dot along the arc in the front view. The bar catches in the groove and stops the plug. Release the dot and drag it again to see one possible outcome. In this example the tip of the bar breaks and the plug turns.
+
+You can also step through the motion with the buttons. Move the slider back to review the moment the bar catches. Depth and angles are illustrative.
+
+Choose “Compare another outcome” to see a bent keyway. Switch to “Intact” to compare the shape of the opening. “Reset motion” resets only the simulation above.
+
+For the hole saw and drill, drag the tool in the lower half of either drawing. Release it to pause and inspect the lock above.
+
+- Drag the saw right to the middle to complete the orange ring. Continue to the right to see the plug separate and the opening appear in the front view. Drag left to rewind.
+- The drill starts in the center with the lock intact. Drag left to see damage to the bar or right to see damage to the groove wall in the housing. These are separate examples. Return to the center and compare the hatched areas.
+
+Use the buttons above the drawing to jump to a scene, or focus the slider below and use the arrow keys to step through it. On narrow screens, switching between “Side” and “Front” preserves your place. The position of the tool controls playback.
 
 A damaged keyway or a missing plug does not tell you whether the door bolt has retracted. Card 12 explains how a hard plate can help protect the mechanism.
 
 ### Count distinct key shapes
 
-In “How many keys?” choose 5 depths and 1 disc.
-With “Either side,” each edge has five possible depths. At depth 0 the two edges are both uncut, so we counted the same shape twice.
-Subtract one to get 2 × 5 − 1 = 9 shapes.
+Each of the nine slots can hold one disc. In “How many keys?” find the small ring on the full key. The magnifier shows the edge inside that ring.
+Blue marks the left edge and orange marks the right. The dashed line shows the uncut edge. In the front section, the matching dot marks where the C-shaped disc touches the key.
 
-Choose 2 discs. Each choice for the first disc leaves nine choices for the second, giving 9 × 9 = 81.
-Now choose 9 discs and compare the two settings.
+Here we count key shapes available when designing a lock. You can choose a disc side and a depth for each slot. Once the lock is assembled, each disc reads only one edge of the key.
+
+Choose 5 depths and “Either side.” There are four cuts on the left and four on the right.
+Depth 0 leaves both edges uncut. Count that shape just once to get 4 + 1 + 4 = 9 shapes.
+For two slots, each choice at the first slot leaves nine choices at the second, giving 9 × 9 = 81.
+Compare the results for all nine slots.
 
 | Key edge | Choices per position | Theoretical key differs for 9 discs |
 | --- | ---: | ---: |
 | Either side | 9 | 9⁹ = 387,420,489 |
-| One side | 5 | 5⁹ = 1,953,125 |
+| Left only | 5 | 5⁹ = 1,953,125 |
+
+#### What if one slot is empty?
+
+With “Either side” selected, choose 8 discs in step 4. Slots 1 to 8 have discs. Slot 9 is empty.
+Imagine two keys that differ only at slot 9. One has depth 0 there and the other has depth 4.
+With no disc to check that position, both pass it equally well.
+
+We keep the empty slot fixed at position 9. Every shape at slot 9 counts toward the same pattern. The lock distinguishes 9⁸ × 1 = 43,046,721 patterns.
+There are still 387,420,489 possible key shapes. Choose a slot number to add or remove just that disc.
 
 #### What if a disc treats different depths alike?
 
-Open “Explore further · Group depths by disc.” Initially, only disc 1 groups depths 1 and 2 together.
+Choose 9 discs again and open “Explore further.” Initially, only disc 1 groups depths 1 and 2 together.
 This leaves four groups on that disc. With either edge available, the group containing 0 counts once, giving 2 × 4 − 1 = 7 choices.
 The other eight discs still have nine choices each. The total is 7 × 9⁸ = 301,327,047 patterns.
 
@@ -195,8 +255,12 @@ Selecting both “0 & 1” and “1 & 2” puts 0, 1 and 2 in one group. Groupin
 
 ### Review a missed question
 
-In “Quiz,” choose an answer. If you miss, read the hint and try again. A second miss reveals a different clue.
-For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. Once you finish, choose “See results” to review any questions you retried.
+In “Quiz,” choose an answer. A green check mark means you got it right. A red × means you got it wrong. You can choose “Next question” even after a wrong answer, or use the hint to try again. A second miss reveals a different clue.
+For example, if you're unsure where the pins meet in question 1, select “Read card 01.” You can return to the same question after checking the diagram. After answering question 20, choose “See results” to see which questions you got wrong, skipped or solved after a retry. You can jump straight to the first one you got wrong.
+
+If you miss questions 1 and 7, retry question 1 from your results and go straight to question 7. You can skip a question for now and return to your results to see which ones still need work.
+
+Once you have corrected all your mistakes, you can work through just the unanswered questions from the results. If question 10 is the last one left, answering it takes you to “See results.” You can retry any new mistakes from there.
 
 After choosing “Restart quiz,” you can select “Undo restart” until you answer another question. Reloading the page clears your results.
 
@@ -230,7 +294,7 @@ Card 17 links to related tools so you can compare what the key moves and what st
 - Key B has depths 2, 0, 0, 1, 3, 0, 0, 4, 0 along the left edge and 0, 0, 4, 0, 0, 2, 0, 0, 1 along the right. A larger number indicates a deeper cut.
 - Each disc reads only its own edge. Its offset is the depth it reads minus its step. With no key, the spring holds it at rest, represented by depth 5.
 - An uncut edge pushes the disc 15° from rest. Each extra step of depth reduces this angle by 3°.
-- With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example.
+- With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example. It omits the parts that transfer this movement to the deadbolt (card 04).
 - With “All” selected, steps 0 and 1 have groove A, steps 2 and 3 have A and C, and step 4 has C. Every disc has B.
 - “Some traps” replaces A on two discs with a cut as wide as B but half as deep.
 - Each push reduces the depth by one. Releasing tension resets every disc to depth 5. The model starts showing a tilt of the bar at three aligned B cuts.
@@ -248,6 +312,8 @@ The teaching model uses just the lower bar to show how the sloping wall of the h
 
 The tool illustrations draw on the reference book and [photos published by the National Police Agency of Japan](https://www.npa.go.jp/safetylife/seianki26/theme_b/b_a_1_main.html).
 [Japanese patent application JP2008050804A, Cylinder lock](https://patents.google.com/patent/JP2008050804A/en), describes a design that helps resist damage to the locking bar. The simplified examples illustrate the role of each part.
+
+[The National Police Agency's test description (PDF, page 9)](https://www.npa.go.jp/laws/notification/seian/seiki/tokkaihoubouhanseinouhyouji.pdf#page=9) checks whether the cylinder turns and the lock opens under torque. It does not specify which part must break. [Japanese patent JP4008302B2, paragraph 0013](https://patents.google.com/patent/JP4008302B2/ja) describes possible deformation of a C-shaped tumbler under load in an earlier design. That example concerns a mismatched key.
 
 Card 13 uses these Japanese sources on security ratings.
 
@@ -278,7 +344,7 @@ With “Some traps,” a half cut feels like B. It has the same width but only h
 ### Can I compare the security of real locks by counting key patterns?
 
 The count alone cannot tell you how secure a lock is. The model assumes that every depth is available at every position.
-One widely used lock in Japan has a published figure of about 150 million key differs. It uses a different counting method. The material we consulted gives the total but leaves the details unpublished. Key counts alone cannot tell you which lock resists attack better.
+A manufacturer reports about 150 million theoretical key differs in the “Rotary cylinder” section of its Japanese product guide “Types of cylinders.” That section does not describe how the combinations were counted. Key counts alone cannot tell you which lock resists attack better.
 
 ## 🧪 Tests
 

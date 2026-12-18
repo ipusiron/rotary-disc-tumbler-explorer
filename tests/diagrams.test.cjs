@@ -906,6 +906,60 @@ test('each learning figure has its own drawing in both languages', () => {
   }
 });
 
+test('picking grooves are distinct recesses in the disc outline at every step',()=>{
+  const {cx,cy,s}=D.FACE;
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<.002,`${a} vs ${b}`);
+  for(const mode of ['none','all','trap']) for(let selected=0;selected<C.COUNT;selected++) {
+    const model=C.sampleTool(C.createToolState(mode)), disc=model.discs[selected];
+    const svg=draw('renderFront',{model,selected});
+    const shape=svg.parts('disc-front')[0].getAttribute('d').split('Z')[0];
+    const rim=Array.from(shape.matchAll(/([\d.]+) ([\d.]+)/g),m=>[+m[1],+m[2]]);
+    const floors=svg.parts('dummy-groove-front').concat(svg.parts('full-groove-front'));
+    assert.deepEqual(floors.map(e=>e.dataset.groove).sort(),
+      Object.keys(disc.grooves).filter(k=>disc.grooves[k]).sort());
+    const cuts=floors.map(line=>{
+      assert.equal(line.tag,'line');
+      const name=line.dataset.groove;
+      const index=rim.findIndex(([x,y])=>x===num(line,'x1') && y===num(line,'y1'));
+      assert.ok(index>0 && index+2<rim.length);
+      assert.deepEqual(rim[index+1],[num(line,'x2'),num(line,'y2')]);
+      const step=disc.step+({A:1,B:0,C:-1,half:1})[name];
+      const project=([x,y])=>C.rotateAbout([(x-cx)/s,(cy-y)/s],C.pivotOf(disc.side),C.poseAngle(disc.side,step));
+      const pts=rim.slice(index-1,index+3);
+      const [left,a,b,right]=pts.map(project);
+      near(left[0],a[0]); near(right[0],b[0]); near(a[0]+b[0],0);
+      assert.ok(a[0]<-0.2 && b[0]>0.2 && left[1]<a[1] && right[1]<b[1]);
+      const depth=name==='B'?C.CUT_DEPTH:name==='half'?C.CUT_DEPTH/2:C.DUMMY_DEPTH;
+      near(a[1]+C.DISC_BOTTOM,depth); near(b[1],a[1]);
+      return pts.map(p=>p[0]);
+    }).sort((a,b)=>a[0]-b[0]);
+    for(let i=1;i<cuts.length;i++) assert.ok(Math.max(...cuts[i-1])<Math.min(...cuts[i]));
+    assert.match(svg.parts('inset-use')[0].getAttribute('transform'),/scale\(4\)/);
+  }
+});
+
+test('the picking bar stays centered under each groove without crossing its sides',()=>{
+  const {cx,cy,s}=D.FACE;
+  for(const mode of ['none','all','trap']) for(let selected=0;selected<C.COUNT;selected++){
+    for(let depth=0;depth<=C.REST;depth++){
+      const depths=[...C.LOCK.steps]; depths[selected]=depth;
+      const model=C.sampleTool({...C.createToolState(mode),tension:true,tried:true,depths});
+      const disc=model.discs[selected], svg=draw('renderFront',{model,selected,angle:model.angle});
+      const points=polygon(svg.parts('bar-front')[0]);
+      const top=Math.min(...points.map(p=>p[1]));
+      const tip=points.filter(p=>p[1]===top).map(p=>p[0]);
+      assert.equal(tip.length,2);
+      if(!disc.under) continue;
+      const line=svg.all().find(node=>node.dataset.groove===disc.under);
+      const floor=[1,2].map(i=>C.rotateAbout([(num(line,'x'+i)-cx)/s,(cy-num(line,'y'+i))/s],
+        C.pivotOf(disc.side),disc.pose));
+      assert.ok(cx+s*floor[0][0]<Math.min(...tip) && cx+s*floor[1][0]>Math.max(...tip));
+      assert.ok(Math.abs(floor[0][0]+floor[1][0])<.002);
+      assert.ok(top>=cy-s*floor[0][1]-.01);
+    }
+  }
+});
+
 test('the depth comparison keeps the reference fixed and draws the second cut to scale', () => {
   const svg = new Node('svg');
   D.renderCuts(svg,{ index:4, room:C.CUT_DEPTH/2 },'ja');
@@ -1066,6 +1120,40 @@ test('the side lessons keep the correct blocker, the contacts and the reverse or
   assert.equal(clicks.parts('pick').length,1);
 });
 
+test('the three step-2 profiles keep B and replace only A with a half cut',()=>{
+  for(const lang of ['ja','en']){
+    const profiles={};
+    for(const [mode,names] of [['none',['B']],['all',['C','B','A']],['trap',['C','B','half']]]){
+      const svg=new Node('svg');
+      D.renderGrooveProfile(svg,mode,lang);
+      const lines=svg.all().filter(node=>node.dataset.groove);
+      assert.deepEqual(lines.map(node=>node.dataset.groove),names);
+      const reference=svg.all().find(node=>node.tag==='line' && node.getAttribute('stroke-dasharray'));
+      const result=profiles[mode]={};
+      for(const line of lines) {
+        result[line.dataset.groove]={x:(num(line,'x1')+num(line,'x2'))/2,
+          width:round3(num(line,'x2')-num(line,'x1')),y:num(line,'y1')};
+      }
+      assert.equal(result.B.y,num(reference,'y1'));
+      if(mode==='trap') assert.match(svg.all().find(n=>n.tag==='title').textContent,lang==='ja'?/半切り欠き/:/Half cut/);
+    }
+    const {A,B,C:other}=profiles.all, trap=profiles.trap;
+    assert.deepEqual(profiles.none.B,B);
+    assert.deepEqual(trap.B,B);
+    assert.deepEqual(trap.C,other);
+    // The front view uses step - 1 for C and step + 1 for A.
+    const xs=[1,2,3].map(step=>C.cutCenter('R',step,2)[0]);
+    assert.ok(xs[0]<xs[1] && xs[1]<xs[2]);
+    assert.ok(other.x<B.x && B.x<A.x);
+    assert.equal(trap.half.x,A.x);
+    assert.equal(trap.half.width,B.width);
+    assert.ok(A.width<B.width && A.y===other.y);
+    const unit=B.width/C.CUT_WIDTH;
+    assert.equal(round3(trap.half.y-B.y),round3(unit*C.CUT_DEPTH/2));
+    assert.equal(round3(A.y-B.y),round3(unit*(C.CUT_DEPTH-C.DUMMY_DEPTH)));
+  }
+});
+
 test('the enlarged grooves and keys compare the dimensions used in the model', () => {
   const grooves=lesson('grooves'), keys=lesson('edges');
   assert.deepEqual(grooves.parts('groove-section').map(e=>num(e,'data-depth')),[C.DUMMY_DEPTH,C.CUT_DEPTH,C.DUMMY_DEPTH]);
@@ -1150,6 +1238,152 @@ test('tool hit areas follow the moving grip, shaft, tip and wrench above the dis
   assert.equal(draw('renderStack',{}).all().some(n=>n.dataset.toolDrag),false);
 });
 
+test('the tool stack preserves the key view housing proportions in both layouts',()=>{
+  const model=C.sampleTool(C.createToolState());
+  const key=draw('renderStack',{crop:false});
+  const size=rect=>['x','width','height'].map(attr=>num(rect,attr));
+  for(const lang of ['ja','en']) for(const compactStack of [false,true]){
+    const tool=draw('renderStack',{model,lang,compactStack,crop:true});
+    assert.equal(tool.getAttribute('viewBox'),key.getAttribute('viewBox'));
+    for(const part of ['housing-side','housing-top']){
+      const housing=tool.parts(part)[0];
+      assert.deepEqual(size(housing),size(key.parts(part)[0]));
+      for(let g=housing;g!==tool;g=g.parent) assert.ok(!g.getAttribute('transform'));
+    }
+  }
+});
+
+test('one rigid pick moves between all nine stops without shrinking the numbered strip',()=>{
+  const model=C.sampleTool(C.createToolState());
+  const project=x=>round3(D.STACK.end+(x-D.STACK.end)*D.TOOL_SIDE_SCALE);
+  const frame=(selected,gesture)=>draw('renderStack',{model,selected,gesture});
+  const view=frame(0).getAttribute('viewBox');
+  assert.equal(view,D.STACK_VIEW.full);
+  const [left,,width]=view.split(' ').map(Number);
+  let geometry;
+  for(let i=0;i<C.COUNT;i++) {
+    const svg=frame(i), pick=svg.parts('pick')[0];
+    const side=svg.parts('disc-side-column')[i], below=svg.parts('disc-column')[i];
+    const center=rect=>round3(num(rect,'x')+num(rect,'width')/2);
+    const expected=round3(D.STACK.x0+C.POSITIONS[i]*D.STACK.sx);
+    assert.equal(center(below),expected);
+    assert.equal(center(side),project(expected));
+    assert.equal(side.parent,below.parent);
+    assert.equal(num(side,'y')+num(side,'height'),num(below,'y'));
+    assert.equal(num(pick,'data-tip-x'),center(side));
+    assert.equal(svg.parts('side-index')[0].childNodes.at(-1).textContent,String(i+1));
+    assert.equal(num(svg.parts('side-index')[0].childNodes.at(-1),'x'),center(side));
+    const handle=pick.querySelector('[data-handle="true"]');
+    const x0=center(side)+num(handle,'x');
+    assert.ok(x0>left && x0+num(handle,'width')<project(D.STACK.x0));
+    assert.ok(center(side)+23<left+width);
+    for(const gesture of [null,{kind:'pick',position:i,lift:1},{kind:'pick',position:Math.max(0,i-.25),lift:0}]) {
+      const group=gesture?frame(i,gesture).parts('pick')[0]:pick;
+      const pos=gesture?.position??i;
+      const along=C.POSITIONS[0]+(C.POSITIONS[1]-C.POSITIONS[0])*pos;
+      const x=project(D.STACK.x0+along*D.STACK.sx);
+      assert.equal(group.getAttribute('transform'),`translate(${x} ${num(group,'data-tip-y')})`);
+      // Include grip details and both touch areas, ignoring unique gradient IDs.
+      const shape=group.all().map(node=>[node.tag,...['d','transform','x','y','width','height','stroke-width'].map(k=>node.getAttribute(k))]);
+      if(!geometry)geometry=shape;
+      assert.deepEqual(shape,geometry);
+    }
+  }
+});
+
+test('each tool column stays aligned across views, numbers, hit areas and hints after projection',()=>{
+  const model=C.sampleTool(C.createToolState());
+  // Compare displayed centres, including any scale on a parent group.
+  const centre=node=>{
+    let x=num(node,'x')+num(node,'width')/2;
+    for(let g=node;g;g=g.parent){
+      const transform=g.getAttribute('transform');
+      if(!transform)continue;
+      const [,dx,sx]=transform.match(/^translate\(([\d.]+) 0\) scale\(([\d.]+) 1\)$/);
+      x=x*Number(sx)+Number(dx);
+    }
+    return round3(x);
+  };
+  for(const lang of ['ja','en'])for(let i=0;i<C.COUNT;i++){
+    const svg=draw('renderStack',{model,lang,selected:i,cue:{action:'push',index:i}});
+    const slot=svg.parts('slot-number')[i];
+    assert.equal(slot.textContent,String(i+1));
+    const x=centre(slot);
+    for(const name of ['disc-head','disc-arm','disc-across','disc-cut-top','disc-number','side-label','disc-column','disc-side-column']){
+      assert.equal(centre(svg.parts(name)[i]),x,name+' '+(i+1));
+    }
+    const markers=svg.parts('tool-hint')[0].childNodes.filter(n=>n.tag==='rect');
+    for(const rect of markers.slice(-2))assert.equal(centre(rect),x);
+    assert.equal(num(svg.parts('pick')[0],'data-tip-x'),x);
+  }
+});
+
+test('the wrench is end-on from the side and its two tips remain distinct from the front',()=>{
+  const model=C.sampleTool(C.createToolState());
+  for(const lang of ['ja','en']){
+    const view=draw('renderStack',{model,lang});
+    const wrench=view.parts('wrench')[0];
+    assert.equal(wrench.parts('wrench-side-end').length,1);
+    assert.equal(wrench.parts('wrench-butt').length,1);
+    const box=wrench.querySelector('[data-tool-drag="wrench"]');
+    const entry=num(view.parts('disc-side-column')[0],'x');
+    assert.ok(num(box,'x')+num(box,'width')<entry);
+    assert.ok(num(box,'y')>D.STACK.side.guide);
+    assert.equal(draw('renderFront',{model,lang}).parts('wrench-end').length,2);
+  }
+});
+
+test('the wrench grip extends past the housing without clipping or shifting the keyway',()=>{
+  const projection=node=>node.getAttribute('transform').match(/^translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\)$/).slice(1).map(Number);
+  for(const angle of [0,7,12,30,32.5,45,60,90]) {
+    const face=draw('renderToolFace',{angle});
+    const bare=draw('renderToolFace',{angle,wrenchVisible:false});
+    const frame=scene=>projection(scene.parts('plug-turning')[0].parent);
+    assert.deepEqual(frame(face),frame(bare));
+    assert.equal(bare.parts('wrench-grip').length,0);
+    const [cx,cy,scale]=frame(face);
+    const [x,y,s]=projection(face.parts('wrench-grip')[0]);
+    const [,,width,height]=face.getAttribute('viewBox').split(' ').map(Number);
+    const rad=angle*Math.PI/180;
+    // Check the two corners at the far end of the grip.
+    for(const edge of [y-18*s,y+18*s]) {
+      const left=cx+scale*(x*Math.cos(rad)-edge*Math.sin(rad));
+      const top=cy+scale*(x*Math.sin(rad)+edge*Math.cos(rad));
+      assert.ok(left>2 && left<width-2 && top>2 && top<height-2);
+    }
+    if(angle===0) {
+      assert.equal(scale,1);
+      assert.ok(-x>width*.6);
+    }
+  }
+});
+
+test('the face and the cutaway share both ends of the fork and turn together',()=>{
+  const model=C.sampleTool(C.createToolState());
+  for(const lang of ['ja','en'])for(const angle of [0,32.5,90])for(const wrenchVisible of [false,true]) {
+    const state={lang,angle,wrenchVisible};
+    const face=draw('renderToolFace',state);
+    const section=draw('renderFront',{...state,model});
+    const slot=face.parts('keyway')[0].childNodes[0];
+    assert.equal(num(slot,'x'),-num(slot,'width')/2);
+    assert.ok(num(slot,'width')>4*num(slot,'height'));
+    assert.equal(face.parts('keyway')[0].parent,face.parts('plug-turning')[0]);
+    assert.equal(face.parts('plug-turning')[0].getAttribute('transform'),`rotate(${angle})`);
+    assert.ok(face.childNodes[0].textContent.includes(lang==='ja'?'鍵穴':'Keyway'));
+    assert.equal(section.parts('pick-front').length,1);
+    for(const scene of [face,section]) {
+      assert.equal(scene.parts('wrench-front').length,Number(wrenchVisible));
+      const ends=scene.parts('wrench-end');
+      assert.equal(ends.length,wrenchVisible?2:0);
+      if(!wrenchVisible)continue;
+      assert.equal(scene.parts('wrench-front')[0].parent,scene.parts('plug-turning')[0]);
+      const x=ends.map(end=>Number(end.getAttribute('transform').match(/^translate\((-?[\d.]+) 0\)$/)[1]));
+      assert.equal(x[0],-x[1]);
+      assert.ok(x[1]+6<num(slot,'width')/2 && x[1]-6>C.KEY.half*D.FACE.s+4);
+    }
+  }
+});
+
 test('side and front drill views mark the same part for each option',()=>{
   for (const render of [D.renderForceSide,D.renderDamage]) {
     const svg=new Node('svg');
@@ -1197,5 +1431,371 @@ test('horizontal guides show only their thin edge in the side projection',()=>{
     assert.ok(Math.abs(num(edge,'height')/128-22/198)<.001);
     assert.ok(Math.abs((center(group)-116)/128-center(front)/198)<.001);
     assert.equal(group.childNodes.filter(node=>node.getAttribute('fill')!=='none').length,1);
+  }
+});
+
+test('the saw guide projects above its recessed foot and has a stepped, flat end',()=>{
+  const svg=new Node('svg');
+  D.renderDamage(svg,1,0,'ja','Title','Description');
+  const guide=svg.parts('guide-end')[0];
+  const [foot,shank,tip]=guide.childNodes;
+  assert.deepEqual([foot,shank,tip].map(n=>n.dataset.part),['guide-foot','guide-shank','guide-tip']);
+  assert.ok(foot.childNodes.length && shank.childNodes.length);
+  assert.equal(tip.tag,'path');
+  assert.match(tip.getAttribute('d'),/V-5H-22V-11.*V5H22V11/);
+  assert.ok(!guide.childNodes.some(n=>n.tag==='circle'||n.tag==='ellipse'));
+  const slot=svg.parts('keyway')[0].childNodes[0];
+  assert.ok(num(slot,'width')>108 && num(slot,'height')>22);
+});
+
+test('each drill example has a circular end and a matching, separate hatched strip',()=>{
+  const front=new Node('svg'),side=new Node('svg');
+  D.renderDamage(front,2,0,'ja','Title','Description');
+  D.renderForceSide(side,2,0,'ja','Title','Description');
+  const ends=[];
+  for (const part of ['bar-loss','housing-loss']){
+    const [a,b]=[front,side].map(svg=>svg.parts(part)[0]);
+    const circle=a.parts('bore-end')[0], strip=b.parts('bore-section')[0];
+    assert.equal(a.dataset.show,b.dataset.show);
+    assert.equal(circle.tag,'circle');
+    assert.ok(num(circle,'r')>0);
+    assert.equal(strip.tag,'rect');
+    assert.ok(num(strip,'width')>num(strip,'height'));
+    for(const n of [circle,strip]) assert.match(n.getAttribute('fill'),/^url\(#loss-/);
+    ends.push(circle);
+  }
+  assert.equal(num(ends[0],'cx'),0);
+  assert.equal(num(ends[0],'r'),num(ends[1],'r'));
+  assert.ok(num(ends[1],'cx')>num(ends[0],'r'));
+  assert.notEqual(ends[0].parent.dataset.show,ends[1].parent.dataset.show);
+});
+
+test('side and end views of the drill bit have the same center and diameter relative to the body',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  D.renderForceSide(side,2,0,'en','Title','Description');
+  D.renderDamage(front,2,0,'en','Title','Description');
+  const section=side.parts('bit-side')[0], tip=front.parts('bit-end')[0];
+  const [,y,scale]=section.getAttribute('transform').match(/translate\(0 ([-.\d]+)\) scale\(1 ([.\d]+)\)/).map(Number);
+  const yEnd=Number(tip.getAttribute('transform').match(/translate\(0 ([-.\d]+)\)/)[1]);
+  assert.ok(Math.abs((y-116)/128-yEnd/198)<.001);
+  assert.ok(Math.abs(9*scale/128-num(tip.childNodes[0],'ry')/198)<.001);
+});
+
+test('the key count diagrams use the same C-disc, pivot and contact as the live front view', () => {
+  for (const side of ['L','R']) for (let depth=0;depth<=C.MAX_DEPTH;depth++) {
+    const key=C.keyFromCuts(Array.from({ length:C.COUNT },()=>({side,depth})));
+    const lock={sides:Array(C.COUNT).fill(side),steps:Array(C.COUNT).fill(depth)};
+    const live=draw('renderFront',{selected:0,key,lock,bar:false});
+    const svg=draw('renderCountEdge',{side,depth});
+    for (const [id,attr] of [['disc-front','d'],['disc-turning','transform'],['axis-rod','cx'],
+      ['backup-pin','cy'],['tumbler-spring','d'],['key-section','width']]) {
+      const value=svg.parts(id)[0].getAttribute(attr);
+      assert.ok(value);
+      assert.equal(value,live.parts(id)[0].getAttribute(attr));
+    }
+    assert.equal(num(svg.parts('key-contact-edge')[0],'x1'),round3(D.FACE.cx+D.FACE.s*C.keyEdgeX(side,depth)));
+    assert.equal(num(svg.parts('key-pass-edge')[0],'x1'),round3(D.FACE.cx+D.FACE.s*C.sign(side)*C.KEY.half));
+  }
+});
+
+test('key counting keeps the same highlighted left or right edge in both projections, including depth zero', () => {
+  for (const lang of ['ja','en']) for (const side of ['L','R']) {
+    const left=side==='L', color=left?'#185789':'#984506';
+    const title=lang==='ja'?(left?'鍵の左の縁':'鍵の右の縁'):(left?'Left edge of key':'Right edge of key');
+    for (let depth=0;depth<=C.MAX_DEPTH;depth++) {
+      const svg=draw('renderCountEdge',{lang,side,depth});
+      assert.equal(svg.parts('count-edge-name')[0].textContent,title);
+      const profile=svg.parts('count-edge-profile')[0];
+      assert.equal(profile.getAttribute('stroke'),color);
+      assert.equal(svg.parts('key-contact-edge')[0].getAttribute('stroke'),color);
+      const [a,b,c,d]=polygon(profile);
+      const band=svg.parts('count-key-band')[0];
+      const width=num(band,'width');
+      assert.equal(a[0],d[0]);
+      assert.equal(b[0],c[0]);
+      assert.equal(b[0],round3(num(band,'x')+(left?0:width)));
+      assert.equal(round3((b[0]-a[0])*C.sign(side)/width),round3(C.KEY.step*depth/(C.KEY.half+C.keyEdge(depth))));
+    }
+  }
+});
+
+test('the count lens magnifies exactly the spot circled on the full key',()=>{
+  for(const lang of ['ja','en']) for(const side of ['L','R']) for(let depth=0;depth<=C.MAX_DEPTH;depth++){
+    const svg=draw('renderCountEdge',{lang,side,depth});
+    const full=svg.parts('count-whole-key')[0], detail=svg.parts('count-flat-face')[0];
+    const ring=svg.parts('count-source-ring')[0], lens=svg.parts('count-lens-ring')[0];
+    assert.equal(svg.parts('count-zoom-label')[0].textContent,lang==='ja'?'縁を拡大':'Zoom');
+    assert.ok(num(lens,'rx')>4*num(ring,'rx'));
+    assert.equal(full.parts('key-bow-hole').length,1);
+    assert.equal(ring.getAttribute('stroke'),lens.getAttribute('stroke'));
+    const slot=num(full,'data-slot')-1;
+    const profile=polygon(svg.parts('count-edge-profile')[0]);
+    const cuts=C.cutsOf(C.KEYS.B);
+    cuts[slot-1]=cuts[slot+1]={side:null,depth:0};
+    cuts[slot]={side,depth};
+    const ref=keyOutline(draw('renderStack',{key:C.keyFromCuts(cuts),insertion:.25}));
+    for(const [view,circle] of [[full,ring],[detail,lens]]){
+      const blade=view.parts('key-blade')[0],k=num(blade,'data-scale');
+      const transform=blade.parent.parent.getAttribute('transform');
+      assert.match(transform,/rotate\(-90\) scale\(1 -1\)$/);
+      const [x,y]=transform.match(/-?[0-9.]+/g).map(Number);
+      const offset=C.keyEdgeX(side,depth)*D.STACK.top.unit/D.STACK.sx*k;
+      assert.ok(Math.abs(x+offset-num(circle,'cx'))<.001);
+      assert.equal(y,num(circle,'cy'));
+      assert.equal(num(blade,'data-origin-x'),round3(-C.POSITIONS[slot]*k));
+      const shape=keyOutline(view);
+      assert.equal(shape.length,ref.length);
+      shape.forEach(([a,b],i)=>{
+        assert.ok(Math.abs(a-ref[i][0])<.01 && Math.abs(b-ref[i][1])<.01);
+      });
+    }
+    assert.equal(profile[1][0],num(lens,'cx'));
+    assert.equal((profile[1][1]+profile[2][1])/2,num(lens,'cy'));
+    const refId=detail.getAttribute('clip-path').slice(5,-1);
+    const clip=svg.all().find(e=>e.tag==='clipPath'&&e.getAttribute('id')===refId);
+    assert.equal(num(clip.childNodes[0],'r'),num(lens,'rx'));
+  }
+});
+
+test('the turning tool tapers as in the 3D side view and has ten grip ridges at the end',()=>{
+  const side=new Node('svg'), end=new Node('svg'), thumb=new Node('svg');
+  D.renderForceSide(side,0,0,'ja','Side','Test');
+  D.renderDamage(end,0,0,'en','End','Test');
+  D.renderForce(thumb,0,'ja');
+  const tip=polygon(side.parts('turning-tip-side')[0]);
+  assert.deepEqual(polygon(thumb.parts('turning-tip-side')[0]),tip);
+  assert.equal(end.parts('turning-ridge').length,10);
+  const top=tip.slice(0,4), bottom=tip.slice(4).reverse();
+  // Section heights of the flat tip in turning() at yaw 0 and pitch 0.
+  const heights=top.map(([x,y],i)=>{
+    assert.equal(x,bottom[i][0]);
+    assert.equal((y+bottom[i][1])/2,116);
+    if(i) assert.ok(x>top[i-1][0]);
+    return bottom[i][1]-y;
+  });
+  assert.deepEqual(heights,[24,10,8,4]);
+  // The end drawing uses twice the scale of the side drawing.
+  const path=end.parts('turning-tip-end')[0].getAttribute('d');
+  const ys=[...path.matchAll(/(?:[ML]-?\d+ |V)(-?\d+)/g)].map(m=>Number(m[1]));
+  assert.equal(Math.max(...ys)-Math.min(...ys),2*heights.at(-1));
+  const xs=[...path.matchAll(/[MLH](-?\d+)/g)].map(m=>Number(m[1]));
+  assert.ok(Math.max(...xs)-Math.min(...xs)>2*heights.at(-1));
+  assert.ok(ys.includes(-1) && ys.includes(1),'channels on opposite faces');
+});
+
+test('lesson 04 marks the same entry in the door plan and side section in both languages',()=>{
+  for(const lang of ['ja','en']){
+    const door=lesson('door',lang), bar=lesson('bar',lang);
+    const scale=(332-61)/(D.STACK.end-D.STACK.x0);
+    const centers=[[106.5,145.5],[61+6.5*scale,32+(161-D.STACK.side.housing[0])*scale]];
+    for(const [i,svg] of [door,bar].entries()){
+      const [ring]=svg.parts('lesson-entry-ring'), [label]=svg.parts('lesson-entry-label');
+      assert.equal(label.textContent,lang==='ja'?'入口':'Entry');
+      assert.equal(label.getAttribute('fill'),ring.getAttribute('stroke'));
+      assert.equal(ring.getAttribute('fill'),'none');
+      assert.equal(ring.getAttribute('stroke'),door.parts('lesson-entry-ring')[0].getAttribute('stroke'));
+      assert.ok(Math.abs(num(ring,'cx')-centers[i][0])<.001);
+      assert.ok(Math.abs(num(ring,'cy')-centers[i][1])<.001);
+      assert.ok(num(ring,'rx')>9 && num(ring,'ry')>9);
+    }
+  }
+});
+
+test('short tip travels a third of the plug depth as a unit while the housing stays fixed',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  const update=(insertion,angle,cursor,phase)=>D.renderTurnDemo(side,front,{insertion,angle,cursor,phase},'ja',phase);
+  update(0,0,0,'insert');
+  const slide=side.querySelector('[data-turn-drag="slide"]');
+  const plug=front.parts('demo-plug')[0],casePart=front.parts('housing')[0];
+  const pos=()=>Number(slide.getAttribute('transform').match(/translate\(([-.0-9]+)/)[1]);
+  const tip=()=>pos()+406*.69;
+  assert.ok(tip()<310);
+  const first=pos();
+  const blade=side.parts('turning-tip-side')[0];
+  update(.5,0,0,'insert');
+  assert.ok(Math.abs((pos()-first)-D.TURN_TRAVEL/2)<.01);
+  update(1,6,30,'stop');
+  assert.ok(Math.abs((tip()-310)/262-1/3)<.001);
+  assert.ok(pos()+(236+10*170/62)*.69<310,'the shoulder remains outside');
+  assert.equal(side.parts('turning-tip-side')[0],blade);
+  assert.equal(plug.getAttribute('transform'),'rotate(6)');
+  const depth=tip();
+  update(1,90,90,'end');
+  assert.equal(tip(),depth);
+  assert.equal(front.parts('housing')[0],casePart);
+  assert.equal(casePart.getAttribute('transform'),null);
+  assert.equal(plug.getAttribute('transform'),'rotate(90)');
+  assert.equal(front.parts('keyway')[0].parent,plug);
+  assert.equal(front.parts('turning-tip-end')[0].parent.parent,plug);
+});
+
+test('the bar crosses into the housing groove before damage in both sections',()=>{
+  for(const kind of [0,2]){
+    const side=new Node('svg');
+    D.renderForceSide(side,kind,0,'ja','Title','Description');
+    const bar=side.parts('section-bar')[0], groove=side.parts('case-groove')[0];
+    assert.ok(groove && groove.parent!==bar.parent);
+    const [,top,bottom]=groove.getAttribute('d').match(/M\d+ (\d+)V(\d+)/).map(Number);
+    const end=num(bar,'y')+num(bar,'height');
+    assert.ok(num(bar,'y')<top && end>top && end<bottom);
+    if(kind===2){
+      const loss=side.parts('bar-loss')[0].childNodes[0];
+      assert.ok(num(loss,'y')<top,'the remaining bar stops short of the groove');
+    }
+  }
+});
+test('the two guide thumbnails have flat ends and the ring has two section marks',()=>{
+  for(const kind of [1,2]){
+    const thumb=new Node('svg');
+    D.renderForce(thumb,kind,'en');
+    const face=thumb.parts('guide-flat-end')[0];
+    assert.equal(face.parent,thumb.parts('guide-blade')[0]);
+    assert.match(face.childNodes[0].getAttribute('d'),/L7 -10V15/);
+  }
+  const side=new Node('svg'),front=new Node('svg');
+  D.renderForceSide(side,1,0,'ja','Title','Description');
+  D.renderDamage(front,1,0,'ja','Title','Description');
+  for(const part of ['retainer','cut-ring']){
+    assert.equal(side.parts(part)[0].childNodes.length,2);
+    assert.equal(front.parts(part)[0].childNodes[0].tag,'ellipse');
+    assert.equal(side.parts(part)[0].dataset.show,front.parts(part)[0].dataset.show);
+  }
+  assert.equal(side.parts('loose-label')[0].dataset.show,'2');
+});
+
+test('hole saw scrubs the ring, then moves the plug, and reverses both in place',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  function show(phase,value){
+    D.renderForceSide(side,1,phase,'ja','Title','Body',value);
+    D.renderDamage(front,1,phase,'ja','Title','Body',value);
+    for(const svg of [side,front])assert.equal(svg.dataset.position,String(value));
+  }
+  show(1,-50);
+  const plug=side.parts('moving-plug')[0];
+  const ring=front.parts('cut-ring')[0];
+  assert.match(ring.getAttribute('clip-path'),/^url\(#ring-progress-/);
+  assert.equal(front.parts('spinning-rim')[0].getAttribute('transform'),'rotate(180)');
+  assert.equal(plug.getAttribute('transform'),'translate(0 0)');
+  show(2,50);
+  assert.equal(side.parts('moving-plug')[0],plug);
+  assert.equal(front.parts('cut-ring')[0],ring);
+  assert.equal(front.dataset.separating,'true');
+  assert.equal(front.parts('damage-caption')[0].textContent,'分離の途中');
+  assert.equal(plug.getAttribute('transform'),'translate(-137.5 0)');
+  show(2,100);
+  assert.equal(front.dataset.separating,undefined);
+  assert.equal(plug.getAttribute('transform'),'translate(-275 0)');
+  show(0,-100);
+  assert.equal(plug.getAttribute('transform'),'translate(0 0)');
+  assert.equal(side.parts('damage-caption')[0].textContent,'');
+});
+
+test('drill examples scale a strip in section and a circle in the front view',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  for(const [phase,value,part] of [[1,-25,'bar-loss'],[2,25,'housing-loss']]){
+    D.renderForceSide(side,2,phase,'en','Title','Body',value);
+    D.renderDamage(front,2,phase,'en','Title','Body',value);
+    assert.match(side.parts(part)[0].getAttribute('transform'),/scale\(0\.25 1\)/);
+    assert.match(front.parts(part)[0].getAttribute('transform'),/scale\(0\.25 0\.25\)/);
+    assert.equal(front.parts('damage-caption')[0].textContent,'Cutting');
+    assert.equal(front.parts('damage-carrier').length,1);
+  }
+});
+
+test('all damage sections match the key view bar color, edge and aspect ratio',()=>{
+  const reference=draw('renderStack',{}).parts('bar-side')[0].childNodes[0];
+  const ratio=num(reference,'height')/num(reference,'width');
+  const sections=[];
+  for(const kind of [0,1,2]){
+    const svg=new Node('svg');
+    D.renderForceSide(svg,kind,0,'ja','Side','Description');
+    sections.push(svg);
+  }
+  const turn=new Node('svg');
+  D.renderTurnDemo(turn,new Node('svg'),{insertion:0,angle:0,cursor:0,phase:'insert'},'en','Test');
+  for(const svg of [...sections,turn]){
+    assert.equal(svg.parts('section-bar').length,1);
+    const bar=svg.parts('section-bar')[0];
+    for(const attr of ['fill','stroke','stroke-width'])assert.equal(bar.getAttribute(attr),reference.getAttribute(attr));
+    assert.ok(num(bar,'rx')>0);
+    assert.ok(Math.abs(num(bar,'height')-num(bar,'width')*ratio)<1);
+  }
+});
+
+test('the intact bar in the front comparisons has the same neck, shoulders and tip as the key view',()=>{
+  const ref=draw('renderFront',{}),{cx,cy,s,plug}=D.FACE;
+  const turn=new Node('svg');
+  D.renderTurnDemo(new Node('svg'),turn,{insertion:0,angle:0,cursor:0,phase:'insert'},'ja','Test');
+  const projections=[[turn,98]];
+  for(const kind of [0,2]){
+    const svg=new Node('svg');
+    D.renderDamage(svg,kind,0,'en','Front','Description');
+    projections.push([svg,97]);
+  }
+  for(const [svg,radius] of projections){
+    for(const name of ['bar-front','bar-groove-front']){
+      const current=svg.parts(name)[0],source=ref.parts(name)[0];
+      const expected=polygon(source),actual=polygon(current);
+      assert.equal(actual.length,expected.length);
+      for(const [index,[x,y]] of actual.entries()){
+        const [u,v]=expected[index];
+        assert.ok(Math.abs(x-(u-cx)*radius/(s*plug))<.002);
+        assert.ok(Math.abs(y-(v-cy)*radius/(s*plug))<.002);
+      }
+      if(name==='bar-front')assert.equal(current.getAttribute('fill'),source.getAttribute('fill'));
+      assert.equal(current.getAttribute('stroke'),source.getAttribute('stroke'));
+    }
+  }
+});
+
+test('reversing the turning demo restores the bar outline and height together',()=>{
+  const side=new Node('svg'),front=new Node('svg');
+  const update=(phase,angle)=>D.renderTurnDemo(side,front,{insertion:1,angle,cursor:angle,phase},'ja',phase);
+  update('insert',0);
+  const bar=side.parts('section-bar')[0],profile=front.parts('bar-front')[0];
+  const height=num(bar,'height'),shape=profile.getAttribute('points'),edge=profile.getAttribute('stroke');
+  const tip=()=>Math.max(...polygon(profile).map(p=>p[1]));
+  const initialTip=tip();
+  update('stop',6);
+  assert.equal(profile.getAttribute('points'),shape);
+  assert.notEqual(profile.getAttribute('stroke'),edge);
+  update('end',90);
+  assert.ok(num(bar,'height')<height);
+  assert.ok(tip()<initialTip);
+  update('insert',0);
+  assert.equal(num(bar,'height'),height);
+  assert.equal(profile.getAttribute('points'),shape);
+  assert.equal(profile.getAttribute('stroke'),edge);
+});
+
+test('the gold tip moves across the keyway, with matching front and lower projections',()=>{
+  const {side,top,x0,sx}=D.STACK;
+  for (let i=0;i<C.COUNT;i++) {
+    let state=C.updateTool(C.createToolState('all'),'tension');
+    const sign=C.LOCK.sides[i]==='L'?1:-1;
+    const x=round3(x0+sx*C.POSITIONS[i]);
+    for(let step=0;step<=C.REST;step++) {
+      const model=C.sampleTool(state);
+      const source={model,selected:i,angle:model.angle,cue:{action:'push',index:i}};
+      const stack=draw('renderStack',source),front=draw('renderFront',source);
+      const edge=stack.parts('pick-side')[0],pick=stack.parts('pick')[0],spot=stack.parts('pick-contact')[0].childNodes.find(el=>el.tag==='circle');
+      assert.equal(edge.getAttribute('transform'),`translate(${x} ${side.guide})`);
+      const order=stack.all();
+      assert.ok(order.indexOf(pick)<order.indexOf(stack.parts('disc-across')[0]));
+      assert.ok(order.indexOf(spot)>order.indexOf(stack.parts('disc-across').at(-1)));
+      assert.equal(num(spot,'cx'),x);
+      assert.equal(num(spot,'cy'),num(pick,'data-tip-y'));
+      const offset=sign*C.keyEdge(C.REST-step);
+      assert.equal(num(spot,'cy'),round3(top.keyY+offset*top.unit));
+      assert.equal(pick.dataset.side,model.discs[i].side);
+      const line=front.parts('pick-front')[0];
+      assert.equal(num(line,'y1'),num(line,'y2'));
+      assert.equal(round3(num(line,'x2')-num(line,'x1')),round3(-offset*D.FACE.s));
+      const arrow=front.parts('pick-direction')[0].childNodes[0];
+      assert.ok(arrow.getAttribute('d').includes('H'+(D.FACE.cx-43*sign)+'M'));
+      const last=stack.parts('tool-hint')[0].childNodes.at(-1);
+      assert.ok(last.getAttribute('d').includes('V'+(top.keyY+sign*93)+'M'));
+      if (step<C.REST) state=C.updateTool(state,'push',i);
+    }
   }
 });

@@ -98,3 +98,53 @@ test('invalid grouping inputs are rejected',()=>{
   for(const bad of ['false',0,null,undefined])assert.throws(()=>C.countGroupedKeys(opts,[[false,bad]]),TypeError);
   assert.throws(()=>C.countGroupedKeys({...opts,steps:6},separate()),RangeError);
 });
+
+test('one empty position accepts every depth on either edge as a single pattern',()=>{
+  const settings={steps:5,discs:9,both:true},joins=separate(),empty=Array(9).fill(false);
+  assert.deepEqual(C.countGroupedKeys(settings,joins,empty),C.countGroupedKeys(settings,joins));
+  empty[2]=true;
+  const r=C.countGroupedKeys(settings,joins,empty);
+  assert.deepEqual(r.groups[2],[[0,1,2,3,4]]);
+  assert.deepEqual(r.factors,[9,9,1,9,9,9,9,9,9]);
+  assert.equal(r.original,387420489);
+  assert.equal(r.total,43046721);
+  assert.equal(C.countGroupedKeys({...settings,both:false},joins,empty).total,5**8);
+});
+
+test('only occupied positions multiply the count in all 512 fixed layouts',()=>{
+  const joins=separate();
+  for(const both of [false,true]) for(let mask=0;mask<512;mask++){
+    const empty=Array.from({length:9},(_,i)=>Boolean(mask & (1<<i)));
+    const active=empty.filter(x=>!x).length;
+    const r=C.countGroupedKeys({steps:3,discs:9,both},joins,empty);
+    assert.equal(r.total,(both?5:3)**active);
+    assert.equal(r.original,(both?5:3)**9);
+  }
+});
+
+test('removing and restoring a disc preserves its depth groups and other positions',()=>{
+  const settings={steps:5,discs:3,both:true},joins=separate();
+  joins[0][1]=true;
+  joins[2][2]=joins[2][3]=true;
+  const saved=joins.map(row=>row.slice());
+  const empty=Object.freeze([false,true,true]);
+  const r=C.countGroupedKeys(settings,joins,empty);
+  assert.deepEqual(r.factors,[7,1,1]);
+  assert.equal(C.countGroupedKeys({...settings,steps:2,discs:2},joins,empty).total,3);
+  assert.deepEqual(C.countGroupedKeys(settings,joins,empty),r);
+  assert.deepEqual(C.countGroupedKeys(settings,joins,[false,true,false]).factors,[7,1,5]);
+  assert.deepEqual(joins,saved);
+});
+
+test('empty flags must cover all positions and cannot conceal invalid depth inputs',()=>{
+  const settings={steps:3,discs:2,both:true};
+  for(const bad of [null,'xx',[],[false],Array(10).fill(false)]){
+    assert.throws(()=>C.countGroupedKeys(settings,separate(),bad),RangeError);
+  }
+  for(const bad of [[0,false],[true,'false'],[true,null],Array(2)]){
+    assert.throws(()=>C.countGroupedKeys(settings,separate(),bad),TypeError);
+  }
+  const joins=separate();
+  joins[0][0]=1;
+  assert.throws(()=>C.countGroupedKeys(settings,joins,[true,false]),TypeError);
+});
