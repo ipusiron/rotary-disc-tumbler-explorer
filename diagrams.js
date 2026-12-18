@@ -45,13 +45,10 @@
     hit: Object.freeze([52, 656])
   });
   const LABEL = 22;
-  // Leave enough space at the entrance for the whole pick even at disc 1.
-  // Apply the same projection to every depth, including the lower view,
-  // number row and hit areas. Keep lettering and numerals undistorted.
-  const TOOL_SIDE_SCALE = .56;
-  const toolSideX = x => n(STACK.end + (x - STACK.end) * TOOL_SIDE_SCALE);
-  const strip = Object.freeze({top:304, height:92, width:25, numberY:338, sideY:380});
-  const sectionTransform = `translate(${toolSideX(0)} 0) scale(${TOOL_SIDE_SCALE} 1)`;
+  // The key and tool views use the same full-width projection. Leave
+  // space for the handle by showing the entire drawing, including on phones.
+  const TOOL_SIDE_SCALE = 1;
+  const strip = Object.freeze({top:294, height:116, width:44, numberY:338, sideY:392});
   // How many coils a bar spring is drawn with (when seen straight on), and
   // half its width in px. The two springs stand at the ends of the bar,
   // before the first disc and after the last, where nothing else is drawn
@@ -226,7 +223,7 @@
   // and its cut is a notch in the arm.
   // The side and front views share one cue, separate from the physical
   // parts of the model. Never put the cue inside the magnified <use>.
-  function drawCue(svg, cue, en, column, grip) {
+  function drawCue(svg, cue, en, column, grip, compact) {
     const {action,index}=cue, num=index+1, front=column===undefined;
     const g=el(svg,'g',{'data-part':'tool-hint','data-action':action,'data-index':index,
       'pointer-events':'none','aria-hidden':'true'});
@@ -239,12 +236,14 @@
       shine(g,d,'#fff',11);
       shine(g,d,color,6);
     };
-    const x=front?79:512, y=front?614:585;
+    const x=front?79:110, y=front?614:588;
     const numbered=['push','next','restart','compare'].includes(action);
-    el(g,'rect',{x:x-45,y:y-33,width:90,height:66,rx:12,fill:color,stroke:'#fff','stroke-width':3});
-    const font={'text-anchor':'middle','font-size':25,'font-weight':700,fill:'#fff'};
+    const large=compact && !front;
+    const w=large?142:90, h=large?104:66;
+    el(g,'rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:12,fill:color,stroke:'#fff','stroke-width':3});
+    const font={'text-anchor':'middle','font-size':large?40:25,'font-weight':700,fill:'#fff'};
     if(numbered)text(g,x,y-5,en?'#'+num:num+'番',font);
-    text(g,x,y+(numbered?23:9),words[action],font);
+    text(g,x,y+(large?(numbered?38:14):(numbered?23:9)),words[action],font);
     if(front){
       if(cue.cut) {
         const cut=cue.cut==='half' ? (en?'Half':'半分') : cue.cut==='B?' ? 'B?' : cue.cut+(en?'':'溝');
@@ -258,11 +257,11 @@
     }
     if(numbered){
       // Keep the number and the left/right legend legible.
-      el(g,'rect',{x:column-12,y:429,width:24,height:214,rx:10,fill:color,'fill-opacity':.07,stroke:color,'stroke-width':4});
+      el(g,'rect',{x:column-20,y:429,width:40,height:214,rx:10,fill:color,'fill-opacity':.07,stroke:color,'stroke-width':4});
       el(g,'rect',{x:n(column-strip.width/2),y:strip.top,width:strip.width,height:strip.height,rx:7,fill:'none',stroke:color,'stroke-width':3});
     }
-    if(action==='push' && grip)point(`M${grip} 107V62M${n(grip-16)} 78L${grip} 62L${n(grip+16)} 78`);
-    if(action==='tension'||action==='turn')point('M745 285V246M729 262L745 246L761 262');
+    if(action==='push' && grip)point(`M${grip} 99V62M${n(grip-16)} 78L${grip} 62L${n(grip+16)} 78`);
+    if(action==='tension'||action==='turn')point('M523 285V246M507 262L523 246L539 262');
   }
 
   function renderStack(svg, state) {
@@ -279,7 +278,8 @@
       !m.bar ? (en ? 'The bar is removed. Disc 1 is at the entrance. The key and discs are shown before rotation. See the front view for rotation.' : 'バーを外した断面です。入口が1番です。鍵と板は回す前の姿勢で描き、回転は正面図で示します。') : en ? 'Upper drawing, from the side, cut at the bar: the discs hang from the pivot rod at the top, and the locking bar lies along the bottom of the plug under their lower arms. The cut of a disc that is lined up shows as a gap at the lower end of its arm; when all nine have the gap, the bar can go into them. Lower drawing, from the bar side (from below, the bar taken off): the flat key enters from the left. The upper side of the blade is the right edge of the key and the lower side its left edge. The lower arm of each disc lies across the key, with its cut as a notch; blue discs are pushed by the left edge, orange discs by the right edge.' :
         '上の図は真横から見た図で、バーの位置で切った断面です。ディスクは上の回転軸の棒に掛かり、下の腕の下にロッキングバーが内筒の底に沿って横たわります。そろったディスクの切り欠きは、腕の下端のすき間として見えます。9枚ともすき間があると、バーが切り欠きに入れます。下の図はバーの側から見た図で、バーを外して下から見上げています。平たい鍵が左から入ります。刃の上の縁が鍵の右の縁、下の縁が左の縁です。各ディスクの下の腕が鍵をまたぎ、切り欠きが腕のくぼみとして見えます。青のディスクは左の縁に、橙のディスクは右の縁に押されます。', previousKey);
     svg.setAttribute('role', 'group');
-    const cropped = state.crop !== false;
+    const cropped = !m.tool && state.crop !== false;
+    const compact = m.tool && state.compactStack;
     svg.setAttribute('viewBox', cropped ? STACK_VIEW.crop : STACK_VIEW.full);
     svg.setAttribute('data-window', cropped ? 'crop' : 'full');
     const background = svg.querySelector(':scope > rect');
@@ -294,8 +294,8 @@
     const interactive = state.keyInteractive !== false && angle === 0;
     const left = cropped ? 462 : 40;
     // Narrow screens show the drawing small: larger text there.
-    const big = cropped, numberR = big ? 19 : 17;
-    const title = { 'font-size': big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
+    const big = cropped || m.tool, numberR = big ? 19 : 17;
+    const title = { 'font-size': compact ? 40 : big ? 24 : 18, 'font-weight': 700, fill: C.muted, 'pointer-events': 'none' };
     if(!m.tool) text(svg, X(m.sample.discs[0].x)-34, S.numberY+8, en?'Entry':'入口', {
       'text-anchor':'end','font-size':big?26:20,'font-weight':700,fill:C.text,
       'pointer-events':'none','data-part':'key-entry'
@@ -313,18 +313,18 @@
       }));
       const lowerY = m.tool ? A.housing[1] : S.hit[0];
       const hit = { fill: 'transparent', 'pointer-events': 'all', 'aria-hidden': 'true' };
-      el(target, 'rect', { ...hit, ...(m.tool ? {transform:sectionTransform} : {}), x: n(x - 25), y: lowerY, width: 50, height: S.hit[1] - lowerY, 'data-part': 'disc-column' });
+      el(target, 'rect', { ...hit, x: n(x - 25), y: lowerY, width: 50, height: S.hit[1] - lowerY, 'data-part': 'disc-column' });
       if (m.tool) {
-        const pitch = (c.POSITIONS[1] - c.POSITIONS[0]) * S.sx * TOOL_SIDE_SCALE;
-        el(target, 'rect', { ...hit, x: n(toolSideX(x) - pitch / 2), y: S.hit[0], width: n(pitch), height: lowerY - S.hit[0], 'data-part': 'disc-side-column' });
-        const column=toolSideX(x), active=marked && selected===i;
+        const pitch = (c.POSITIONS[1] - c.POSITIONS[0]) * S.sx;
+        el(target, 'rect', { ...hit, x: n(x - pitch / 2), y: S.hit[0], width: n(pitch), height: lowerY - S.hit[0], 'data-part': 'disc-side-column' });
+        const column=n(x), active=marked && selected===i;
         const [color,edge]=sideColors(disc.side);
         const base={x:n(column-strip.width/2),y:strip.top,width:strip.width,height:strip.height,rx:7};
-        const label={'text-anchor':'middle','font-size':23,'font-weight':700,'pointer-events':'none'};
+        const label={'text-anchor':'middle','font-size':compact?40:25,'font-weight':700,'pointer-events':'none'};
         el(target,'rect',{...base,fill:feelsSet?C.good:active?C.selected:color,'fill-opacity':active||feelsSet?1:.1,
           stroke:active?C.selected:color,'stroke-width':1.5,'data-part':'disc-number','data-side':disc.side});
         const white=active||feelsSet;
-        text(target,column,strip.numberY,String(i+1),{...label,'font-size':26,fill:white?'#fff':C.text,'data-part':'slot-number'});
+        text(target,column,strip.numberY,String(i+1),{...label,'font-size':compact?40:28,fill:white?'#fff':C.text,'data-part':'slot-number'});
         text(target,column,strip.sideY,disc.side==='L'?(en?'L':'左'):(en?'R':'右'),{...label,fill:white?'#fff':edge,'data-part':'side-label','data-side':disc.side});
         return;
       }
@@ -341,16 +341,16 @@
     const sideTitle = m.tool ? (en ? 'Side section' : '真横から見た図（断面）') :
       m.bar ? (en ? 'Side section at the bar' : '真横から見た図（バーの位置での断面）') :
         (en ? 'Side section (bar removed)' : '真横から見た図（バーなし）');
-    add(text(svg, left, A.title, sideTitle, Object.assign({ 'data-part': 'title-side' }, title)));
+    add(text(svg, left, compact ? 46 : A.title, sideTitle, Object.assign({ 'data-part': 'title-side' }, title)));
     const side = m.tool ? el(svg, 'g', {
-      'data-part': 'tool-section', transform: sectionTransform
+      'data-part': 'tool-section'
     }) : svg;
     if (m.tool && marked) {
-      const x = toolSideX(X(m.sample.discs[selected].x));
+      const x = n(X(m.sample.discs[selected].x));
       const mark = el(svg, 'g', { 'data-part': 'side-index', 'pointer-events': 'none', 'aria-hidden': 'true' });
       line(mark, x, 42, x, A.plug[0], { stroke: C.selected, 'stroke-width': 4 });
-      el(mark, 'circle', { cx: x, cy: 24, r: 20, fill: C.selected });
-      text(mark, x, 33, String(selected + 1), { 'text-anchor': 'middle', 'font-size': 27, 'font-weight': 700, fill: '#fff' });
+      el(mark, 'circle', { cx: x, cy: 26, r: compact?24:20, fill: C.selected });
+      text(mark, x, compact?40:35, String(selected + 1), { 'text-anchor': 'middle', 'font-size': compact?40:27, 'font-weight': 700, fill: '#fff' });
     }
     add(el(side, 'rect', { x: S.x0, y: A.housing[0], width: S.end - S.x0, height: A.housing[1] - A.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-side' }));
     add(el(side, 'rect', { x: S.x0, y: A.plug[0], width: S.end - S.x0 - 6, height: A.plug[1] - A.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-side' }));
@@ -434,8 +434,13 @@
       // Preserve the label's aspect ratio. Near the end of a turn the
       // passing bar slides behind the shaft in this projection.
       if (!m.tool || m.sample.open || middle > A.guide + 32) {
-        const label = m.tool ? el(bar, 'g', { transform: `translate(${X(8)} 0) scale(${1/TOOL_SIDE_SCALE} 1)` }) : bar;
-        text(label, m.tool ? 0 : X(8), middle + barFont * .36, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': barFont, 'font-weight': 700, fill: '#ffffff', 'data-part': 'bar-name' });
+        if(compact) {
+          // On phones the bar is thinner than a readable text label.
+          el(svg,'rect',{x:left,y:252,width:30,height:20,rx:3,fill:C.bar,stroke:C.barEdge,'stroke-width':2});
+          text(svg,left+42,277,en?'Locking bar':'ロッキングバー',{...title,fill:C.barEdge,'data-part':'bar-name'});
+        } else {
+          text(bar, X(8), middle + barFont * .36, en ? 'Locking bar' : 'ロッキングバー', { 'font-size': barFont, 'font-weight': 700, fill: '#ffffff', 'data-part': 'bar-name' });
+        }
       }
     }
     // ---- Lower: from the bar side (from below, the bar taken off). Page y
@@ -445,9 +450,9 @@
       text(svg,left,strip.numberY,en?'Disc number':'ディスクの番号',title);
       text(svg,left,strip.sideY,en?'Disc side':'ディスクの種類',title);
       text(svg,left,464,en?'View from below':'下から見た図',{...title,'data-part':'title-top'});
-      text(svg,left,505,en?'Bar removed':'バーを外した状態',{...title,'font-weight':400});
+      text(svg,left,compact?518:505,en?'Bar removed':'バーを外した状態',{...title,'font-weight':400});
     } else add(text(svg, left, B.title, m.bar ? (en ? 'From the bar side (bar removed)' : 'バーの側から見た図（バーを外して下から）') : (en ? 'View from below' : '下から見た図'), Object.assign({ 'data-part': 'title-top' }, title)));
-    const below=m.tool ? el(svg,'g',{'data-part':'tool-below',transform:sectionTransform}) : svg;
+    const below=m.tool ? el(svg,'g',{'data-part':'tool-below'}) : svg;
     add(el(below, 'rect', { x: S.x0, y: B.housing[0], width: S.end - S.x0, height: B.housing[1] - B.housing[0], rx: 12, fill: C.housing, stroke: C.stroke, 'stroke-width': 2, 'pointer-events': 'none', 'data-part': 'housing-top' }));
     add(el(below, 'rect', { x: S.x0, y: B.plug[0], width: S.end - S.x0 - 6, height: B.plug[1] - B.plug[0], fill: C.plug, stroke: C.stroke, 'stroke-width': 1.4, 'pointer-events': 'none', 'data-part': 'plug-top' }));
     for (let i = 0; i < c.COUNT - 1; i += 1) add(el(below, 'rect', { x: n(spacerX(i)), y: B.plug[0] + 2, width: A.spacerW, height: B.plug[1] - B.plug[0] - 4, fill: C.spacer, opacity: .8, 'pointer-events': 'none', 'data-part': 'spacer-top' }));
@@ -457,9 +462,9 @@
     // discs at the entrance, where the arm of the first disc (a left disc)
     // never reaches.
     // On the compact tool diagram both edge labels sit outside the housing.
-    const edgeLabel = m.tool ? toolSideX(S.x0)-15 : null;
-    add(text(svg, edgeLabel ?? S.end-7, B.plug[0]+24, en?'↑R':'↑右', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
-    add(text(svg, edgeLabel ?? S.x0+7, B.plug[1]-4, en?'↓L':'↓左', { 'font-size': big ? 23 : 16, 'font-weight': 700, fill: C.leftEdge, 'text-anchor': m.tool?'end':'start','pointer-events': 'none', 'data-part': 'edge-name-left' }));
+    const edgeLabel = m.tool ? S.x0-15 : null;
+    add(text(svg, edgeLabel ?? S.end-7, B.plug[0]+(compact?36:24), en?'↑R':'↑右', { 'font-size': m.tool ? (compact?40:25) : big ? 23 : 16, 'font-weight': 700, fill: C.rightEdge, 'text-anchor': 'end', 'pointer-events': 'none', 'data-part': 'edge-name-right' }));
+    add(text(svg, edgeLabel ?? S.x0+7, B.plug[1]-(compact?12:4), en?'↓L':'↓左', { 'font-size': m.tool ? (compact?40:25) : big ? 23 : 16, 'font-weight': 700, fill: C.leftEdge, 'text-anchor': m.tool?'end':'start','pointer-events': 'none', 'data-part': 'edge-name-left' }));
     if (state.hint) {
       // The label, then the arrow, on one row well above the tip of the key
       // and left of the lock (HINT): clear of the key, the frame, and the title.
@@ -474,7 +479,7 @@
     // The key (kept between draws).
     let grip;
     if (m.tool) {
-      if (!m.sample.open) grip = tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, en, state.gesture || {});
+      if (!m.sample.open) grip = tools(svg, X(m.sample.discs[selected].x), m.sample.discs[selected].depth, en, state.gesture || {}, compact);
     } else {
       if (previousKey) Array.from(svg.childNodes).forEach(function (node) { if (node !== previousKey) svg.insertBefore(node, previousKey); });
       keyShape(svg, m.key, keyX, B.keyY, S.sx, { existing: previousKey, draggable: true, interactive: interactive, pale: true });
@@ -539,7 +544,7 @@
         text(g, x, B.plug[1] - 6, words, { 'text-anchor': 'middle', 'font-size': big ? 26 : 17, 'font-weight': 700, fill: C.blocked, stroke: '#ffffff', 'stroke-width': 5, 'stroke-linejoin': 'round', 'paint-order': 'stroke', 'data-part': 'cut-mark-label' });
       });
     }
-    if (m.tool && state.cue) drawCue(svg,state.cue,en,toolSideX(X(m.sample.discs[state.cue.index].x)),grip);
+    if (m.tool && state.cue) drawCue(svg,state.cue,en,n(X(m.sample.discs[state.cue.index].x)),grip,compact);
     if (!m.tool && angle > 0 && !state.hideTurnNote) {
       // In the empty space left of the lock, in the side view: under the
       // title and above the bow of the key (whose top is at guide - 1.6 x
@@ -945,26 +950,26 @@
     return grip;
   }
 
-  function tools(svg, x, depth, en, gesture) {
+  function tools(svg, x, depth, en, gesture, compact) {
     const m=finishes(svg);
     const set=el(svg,'g',{'pointer-events':'none'});
     // Looking along the handle, the two bent tabs overlap. The grip
     // presents its end face, perpendicular to the axis of the cylinder.
     if (gesture) {
       const wrench=el(set,'g',{'data-part':'wrench'});
-      text(set,462,222,en?'Wrench grip':'レンチの柄の端',{'font-size':24,fill:C.muted,'font-weight':700});
-      line(set,en?635:646,213,721,213,{stroke:C.stroke,'stroke-width':1.8});
-      if (gesture.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(7*gesture.lift)} 790 167)`);
-      metalPath(wrench,'M737 207V181Q737 161 757 161H771V173H757Q749 173 749 181V207Z',m.face);
-      metalPath(wrench,'M745 207V181Q745 169 757 169H771V173H757Q749 173 749 181V207Z',m.steel);
-      metalPath(wrench,'M771 163H787L790 165V169L787 171H771Z',m.steel).setAttribute('data-part','wrench-side-end');
-      shine(wrench,'M740 187V181Q740 164 757 164H769M773 165H786','#fff',1.7);
+      text(set,40,219,en?'Wrench grip':'レンチの柄の端',{'font-size':compact?40:24,fill:C.muted,'font-weight':700});
+      line(set,compact?340:225,210,498,210,{stroke:C.stroke,'stroke-width':1.8});
+      if (gesture.kind==='wrench') wrench.setAttribute('transform',`rotate(${n(7*gesture.lift)} 568 167)`);
+      metalPath(wrench,'M515 207V181Q515 161 535 161H549V173H535Q527 173 527 181V207Z',m.face);
+      metalPath(wrench,'M523 207V181Q523 169 535 169H549V173H535Q527 173 527 181V207Z',m.steel);
+      metalPath(wrench,'M549 163H565L568 165V169L565 171H549Z',m.steel).setAttribute('data-part','wrench-side-end');
+      shine(wrench,'M518 187V181Q518 164 535 164H547M551 165H564','#fff',1.7);
       const grip=el(wrench,'g',{'data-part':'wrench-butt'});
-      metalPath(grip,'M729 194L734 186H752L757 194V226L752 234H734L729 226Z',m.black);
-      metalPath(grip,'M737 189H749L751 192V228L749 231H737L735 228V192Z','#1b2b35','#0f1f27');
-      shine(grip,'M732 223V196L736 189H748','#92abb8',2);
-      shine(grip,'M739 192H747M753 198V222','#465c68',1.5);
-      el(wrench,'rect',{x:705,y:176,width:72,height:78,fill:'transparent','pointer-events':'all',
+      metalPath(grip,'M507 194L512 186H530L535 194V226L530 234H512L507 226Z',m.black);
+      metalPath(grip,'M515 189H527L529 192V228L527 231H515L513 228V192Z','#1b2b35','#0f1f27');
+      shine(grip,'M510 223V196L514 189H526','#92abb8',2);
+      shine(grip,'M517 192H525M531 198V222','#465c68',1.5);
+      el(wrench,'rect',{x:483,y:176,width:72,height:78,fill:'transparent','pointer-events':'all',
         'aria-hidden':'true','data-tool-drag':'wrench'});
     }
     // Keep the hook fixed at the local origin. The shaft, grip and both
@@ -974,12 +979,11 @@
       const slots=core().POSITIONS;
       x=STACK.x0+STACK.sx*(slots[0]+clamp(gesture.position,0,slots.length-1)*(slots[1]-slots[0]));
     }
-    const tip=gesture?toolSideX(x):n(x);
+    const tip=n(x);
     // At the last disc the grip passes above the bend of the wrench.
     // Offset the whole pick, keeping its length and the hook unchanged.
-    const y=n((gesture?126:140)-3*(core().REST-depth)-22*lift);
-    // The static lesson shows a different scale and always the last disc.
-    const length=gesture?342:544;
+    const y=n((gesture?118:140)-3*(core().REST-depth)-22*lift);
+    const length=544;
     const pick=el(set,'g',{'data-part':'pick','data-depth':depth,'data-tip-x':tip,'data-tip-y':y,
       transform:`translate(${tip} ${y})`});
     const shaft=el(pick,'g',{'data-part':'pick-shaft'});

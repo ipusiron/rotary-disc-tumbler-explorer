@@ -285,7 +285,9 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
   .tool-machine .stage svg{min-width:0}
 }
 @media(max-width:379px){#force-kind button{padding-inline:.35rem}.tool-actions label{gap:.25rem}}
-#tool-stack [data-part^=edge-name-]{font-size:25px}
+@media(max-width:1023px){
+  #tool-stage[data-view=stack]{width:min(100%,800px);aspect-ratio:1070/664}
+}
 
 /* Count each key shape once. Keep the three groups side by side, even on a phone. */
 #panel-count{justify-self:center;width:min(100%,880px)}
@@ -742,8 +744,8 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-stage[aria-busy=true]{pointer-events:none}
 @media(min-width:1024px){
   .keyway-study{justify-self:center;width:100%;max-width:500px}
-  #pick-panel .tool-machine .stage{width:min(100%,860px)}
-  #pick-panel .tool-machine,#pick-panel .tool-guide,#pick-panel .tool-status{width:min(100%,920px);justify-self:center}
+  #pick-panel .tool-machine .stage{grid-template-columns:1070fr 470fr;width:100%}
+  #pick-panel .tool-guide,#pick-panel .tool-status{width:min(100%,920px);justify-self:center}
   #pick-panel .tool-actions{width:min(100%,860px);justify-self:center}
   #tool-controls{justify-content:center}
   #tool-status{min-height:7.25rem}

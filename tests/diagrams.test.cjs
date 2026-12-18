@@ -1150,11 +1150,28 @@ test('tool hit areas follow the moving grip, shaft, tip and wrench above the dis
   assert.equal(draw('renderStack',{}).all().some(n=>n.dataset.toolDrag),false);
 });
 
+test('the tool stack preserves the key view housing proportions in both layouts',()=>{
+  const model=C.sampleTool(C.createToolState());
+  const key=draw('renderStack',{crop:false});
+  const size=rect=>['x','width','height'].map(attr=>num(rect,attr));
+  for(const lang of ['ja','en']) for(const compactStack of [false,true]){
+    const tool=draw('renderStack',{model,lang,compactStack,crop:true});
+    assert.equal(tool.getAttribute('viewBox'),key.getAttribute('viewBox'));
+    for(const part of ['housing-side','housing-top']){
+      const housing=tool.parts(part)[0];
+      assert.deepEqual(size(housing),size(key.parts(part)[0]));
+      for(let g=housing;g!==tool;g=g.parent) assert.ok(!g.getAttribute('transform'));
+    }
+  }
+});
+
 test('one rigid pick moves between all nine stops without shrinking the numbered strip',()=>{
   const model=C.sampleTool(C.createToolState());
-  const [left,,width]=D.STACK_VIEW.crop.split(' ').map(Number);
   const project=x=>round3(D.STACK.end+(x-D.STACK.end)*D.TOOL_SIDE_SCALE);
   const frame=(selected,gesture)=>draw('renderStack',{model,selected,gesture});
+  const view=frame(0).getAttribute('viewBox');
+  assert.equal(view,D.STACK_VIEW.full);
+  const [left,,width]=view.split(' ').map(Number);
   let geometry;
   for(let i=0;i<C.COUNT;i++) {
     const svg=frame(i), pick=svg.parts('pick')[0];

@@ -72,6 +72,7 @@
   const wide = matchMedia('(min-width: 1024px)');
   // Below this width the front view leaves out its caption.
   const narrow = matchMedia('(max-width: 389px)');
+  const compactStack = matchMedia('(max-width: 549px)');
   const U = (ja, en) => state.lang === 'ja' ? ja : en;
   const save = (name) => { try { localStorage.setItem('rotary-disc-' + name, state[name]); } catch (_) {} };
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -899,7 +900,7 @@
   // Dragging has its own view of the model. Only pointerup may commit a step.
   let toolDrag = null;
   function drawTools(model, cue, selected, gesture) {
-    const draw = { model, cue, angle:model.angle, wrenchVisible:tool.wrenchVisible, lang:state.lang, selected, gesture, crop:true, tight:true, hideTurnNote:true };
+    const draw = { model, cue, angle:model.angle, wrenchVisible:tool.wrenchVisible, lang:state.lang, selected, gesture, crop:false, compactStack:compactStack.matches, tight:true, hideTurnNote:true };
     const angle=String(model.angle);
     $('tool-stack').setAttribute('data-turn-angle',angle);
     $('tool-front').setAttribute('data-turn-angle',angle);
@@ -2478,6 +2479,6 @@
   window.addEventListener('blur',()=>{cancelToolDrag();if(keyDrag){finishKeyDrag();render();}});
   reducedMotion.addEventListener('change',()=>{if(state.playing || stackMotion || toolMotion || turnFrame){pause();render();}});
   // Switching between narrow and wide layouts redraws the windows of the drawings.
-  for(const media of [wide,narrow])media.addEventListener('change',()=>{finishKeyDrag();render();});
+  for(const media of [wide,narrow,compactStack])media.addEventListener('change',()=>{finishKeyDrag();render();});
   shell();
 })();
