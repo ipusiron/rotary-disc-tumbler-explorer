@@ -2172,7 +2172,7 @@
     const low=group[0], high=group[group.length-1];
     const en=lang==='en', name=group.join(en?', ':'・');
     reset(svg,180,220,en?'Depth '+depth+' from ['+name+']':'段差'+depth+'（'+name+'の組）',
-      en?'The lower view magnifies the cut and seated bar three times.':'下は切り欠きとバーを3倍に拡大した図です。');
+      en?'The lower view shows the cut and the seated bar at three times their size.':'下は切り欠きとバーを3倍に拡大した図です。');
     drawGateView(svg,finishes(svg,true),low,high,true,depth,90);
   }
 
@@ -2570,13 +2570,13 @@
         shine(g,`M107 ${start}H116V${edge}`,color,1.8);
         oval(g,116,edge,2.3,2.3,'#fff',color,1.6);
       }
-      label(54,22,'入口','Front');
+      label(54,22,'入口','Entry');
       label(52,43,'右の縁','Right edge',C.rightEdge);
       label(52,158,'左の縁','Left edge',C.leftEdge);
       label(54,178,'鍵B','Key B',C.keyEdge);
     } else if(clicks) {
       label(33,23,'番号','Disc');
-      label(33,69,'入口','Front');
+      label(33,69,'入口','Entry');
       label(33,174,'音','Click','#ad155f');
       const to=xAt(0)-10;
       line(g,xAt(c.COUNT-1)+10,183,to+11,183,{stroke:'#ad155f','stroke-width':2.5,'data-part':'click-direction'});

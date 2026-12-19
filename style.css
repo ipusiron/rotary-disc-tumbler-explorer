@@ -166,7 +166,7 @@ html{scrollbar-gutter:stable}
 #part-return{justify-self:center;max-width:100%}
 @media(min-width:1080px){.part-show,#part-return{display:none}}
 .figure-stack{justify-self:center;width:min(100%,640px)}
-.solid-view{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.solid-view{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}
 .solid-view.is-dragging{cursor:grabbing}
 .solid-view:focus{outline:none}
 .solid-view:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}

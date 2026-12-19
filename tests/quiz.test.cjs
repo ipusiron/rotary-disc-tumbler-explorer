@@ -55,7 +55,8 @@ for (const lang of ['ja', 'en']) {
 }
 
 test('Quiz uses the same review cards and correct positions in both languages', () => {
-  assert.deepEqual(T.quiz('ja'), T.quiz('en'));
+  const key = list => list.map(({correct, card}) => ({correct, card}));
+  assert.deepEqual(key(T.quiz('ja')), key(T.quiz('en')));
   const ja = T.quizPage('ja').replace(/<[^>]+>/g, ''), en = textOf(T.quizPage('en'));
   for (const term of ['5番の切り欠きだけ', '段差4', '半切り欠き', 'テンションを切ると', '7番', '超硬板', '5通り', '81通り', '公表された数']) {
     assert.ok(ja.includes(term), term);

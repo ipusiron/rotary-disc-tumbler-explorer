@@ -354,6 +354,7 @@
                 ${button('tool-turn','内筒を回す','Turn plug')}
               </div>
               <p id="tool-drag-note" class="guide"></p>
+              <p id="tool-tension-note" class="guide" hidden>${U('内筒を回している間は、テンションを切れません。先に「内筒を戻す」を押します。','You cannot release tension while the plug is turned. Press “Return plug” first.')}</p>
             </div>
             <div class="stage" id="tool-stage" data-view="stack">${svg('tool-stack','stage-stack')}${svg('tool-front','stage-front')}</div>
             <p class="small" id="tool-orientation">${U('入口は左の1番です。正面図では内筒の回転を、上下の図では回す前の配置を示します。真横の図ではバーの高さだけが変わります。','Disc 1 is at the entrance on the left. The front view shows the plug turning. The other views keep the discs in their original positions. Only the bar height changes in the side view.')}</p>
@@ -473,7 +474,7 @@
       slip:[U('かみ合わせが壊れました','The joint gives way'),
         U('この例ではバーの先が壊れ、切り欠きがそろわないまま内筒が回ります。','The tip of the bar breaks. The plug turns even with the cuts out of line.'),U('最後まで回す','Finish turning')],
       end:[U('内筒が回りました','The plug has turned'),
-        U('バーの先が壊れた例です（拡大図の斜線）。扉が開くかどうかは判定しません（座学04）。','The hatched tip of the bar broke off. This model does not test whether the door opens (lesson 04).'),U('止まった瞬間へ','Review the stop')]
+        U('バーの先が壊れた例です（拡大図の斜線）。扉が開くかどうかは判定しません（座学04）。','The hatched tip of the bar broke off. This model does not test whether the door opens (card 04).'),U('止まった瞬間へ','Review the stop')]
     }[scene.phase];
     const demo=$(prefix+'-demo'),range=$('turn-progress');
     demo.dataset.phase=scene.phase;
@@ -558,7 +559,9 @@
         cancelTurn();
         const r=svg.getBoundingClientRect();
         const x=r.left+r.width/2, y=r.top+r.height/2;
-        turnDrag={svg,id:e.pointerId,start:tool.progress,origin:e.clientX,width:r.width,x,y,
+        // start: restored on cancel. value: follows the pointer, kept within
+        // range, so that a pointer turning back past an end moves it at once.
+        turnDrag={svg,id:e.pointerId,start:tool.progress,value:tool.progress,lastX:e.clientX,width:r.width,x,y,
           central:Math.hypot(e.clientY-y,e.clientX-x)<r.width*.16,
           angle:Math.atan2(e.clientY-y,e.clientX-x)};
         svg.setPointerCapture(e.pointerId);
@@ -566,19 +569,25 @@
       function move(e) {
         const d=turnDrag;
         if(!d || d.svg!==svg || e.pointerId!==d.id)return;
-        const dx=e.clientX-d.origin;
+        const dx=e.clientX-d.lastX;
+        d.lastX=e.clientX;
         if(side){
-          const p=d.start+dx*40*640/(d.width*D.TURN_TRAVEL);
-          setTurn(dx>0 && p>=38?40:clamp(p,0,40));
+          d.value=clamp(d.value+dx*40*640/(d.width*D.TURN_TRAVEL),0,40);
+          if(dx>0 && d.value>=38)d.value=40;
+          setTurn(d.value);
         } else {
+          // Add the change since the last move, so crossing the far side of
+          // the circle never makes the value jump.
+          const angle=Math.atan2(e.clientY-d.y,e.clientX-d.x), a=angle-d.angle;
+          d.angle=angle;
           if(!d.central && Math.hypot(e.clientY-d.y,e.clientX-d.x)<d.width*.16)return;
-          const a=Math.atan2(e.clientY-d.y,e.clientX-d.x)-d.angle;
           const delta=d.central ? dx*150/d.width : Math.atan2(Math.sin(a),Math.cos(a))*120/Math.PI;
-          const p=d.start+delta;
           // A quick sweep must not skip the checkpoint. A fresh gesture can
           // cross it. The slider can scrub the entire sequence directly.
           const limit=d.start<(tool.force===0?55:60)?60:100;
-          setTurn(clamp(delta>0 && p>=98?100:p,40,limit));
+          d.value=clamp(d.value+delta,40,limit);
+          if(delta>0 && d.value>=98)d.value=100;
+          setTurn(d.value);
         }
       }
       on(id,'pointermove',move);
@@ -634,7 +643,7 @@
         if(!width)return;
         e.preventDefault();
         const travel=width*D.damageTravel(front)/(front?470:640);
-        damageDrag={svg,id:e.pointerId,kind:tool.force,x:e.clientX,start:tool.damage,travel};
+        damageDrag={svg,id:e.pointerId,kind:tool.force,x:e.clientX,start:tool.damage,base:tool.damage,travel};
         svg.setPointerCapture(e.pointerId);
       });
       function move(e) {
@@ -643,8 +652,10 @@
         const dx=e.clientX-d.x;
         if(!d.moved && Math.abs(dx)<3)return;
         d.moved=true;
-        const v=d.start+dx*200/d.travel;
+        const v=d.base+dx*200/d.travel;
         seekDamage(Math.abs(v)<5?0:v>96?100:v< -96?-100:v);
+        // Past an end, start again from here (start is kept for a cancel).
+        if(Math.abs(v)>100){d.base=clamp(v,-100,100);d.x=e.clientX;}
       }
       on(id,'pointermove',move);
       on(id,'pointerup',e=>{
@@ -755,7 +766,7 @@
           U('正面図の左下にバーの先を拡大しました。斜線の部分が削れ、外筒の溝に届かなくなりました。溝は元のままです。','The inset at the lower left of the front view magnifies the end of the bar. Hatching marks the missing part. The bar no longer reaches the intact groove.'),
           U('斜線で示した外筒の溝の壁が削れ、バーを受け止められなくなりました。バーの形は変わっていません。','Hatching marks the missing part of the groove wall. The wall can no longer stop the bar. The bar itself is intact.')
         ],
-        why:U('座学12で紹介する超硬板は、刃の進みを妨げて中の部品を守ります。','The carbide plate in lesson 12 helps protect the parts inside by resisting the drill bit.')
+        why:U('座学12で紹介する超硬板は、刃の進みを妨げて中の部品を守ります。','The carbide plate in card 12 helps protect the parts inside by resisting the drill bit.')
       }
     ];
     const data=examples[force];
@@ -844,12 +855,12 @@
     } else if (m.blocked || (tool.revealed && !m.canTurn)) {
       step = 'trap';
       const remaining = m.discs.filter(x => x.under === 'half').length;
-      title = m.blocked ? U('全体　半切り欠きで停止','Plug stopped at a half cut') :
+      title = m.blocked ? U('半切り欠きで停止','Plug stopped at a half cut') :
         remaining === 1 ? U('浅い溝はあと1枚です','One shallow cut left') :
         U('浅い溝を2枚探しましょう','Find the two shallow cuts');
       body = d.under === 'half'
-        ? U(`${num}番は見本の半分の深さです。`,`Disc ${num} is half as deep as B.`)
-        : U(`${num}番は見本と同じです。別の番号を選びます。`,`Disc ${num} matches B. Compare another disc.`);
+        ? U(`${num}番は見本の半分の深さです。`,`The cut on disc ${num} is half as deep as B.`)
+        : U(`${num}番は見本と同じです。別の番号を選びます。`,`The cut on disc ${num} matches B. Compare another disc.`);
       why = d.under === 'half'
         ? U(`${num}番をもう1段押します。`,`Push disc ${num} once more.`)
         : U(`浅い溝はほかに${remaining}枚です。`,remaining===1?'One other cut is shallow.':'Two other cuts are shallow.');
@@ -883,7 +894,7 @@
         else if (compare) title=U('内筒は回りません','The plug is locked');
         body = d.under==='A' ? U(`${num}番が軽くなりました。`,`Disc ${num} feels lighter.`) :
           d.under ? U(`${num}番には少しだけ動く余裕（遊び）があります。`,`Disc ${num} has a little room to move (play).`) :
-          U(`${num}番を${C.REST-d.depth}段押した状態です。`,`Disc ${num} is at step ${C.REST-d.depth}.`);
+          U(`${num}番を${C.REST-d.depth}段押した状態です。`,`Disc ${num} has moved ${C.REST-d.depth} ${C.REST-d.depth === 1 ? 'step' : 'steps'}.`);
         if (tried && !m.blocked) body += U('バーが止まりました。',' The bar stopped.');
       }
     }
@@ -1082,7 +1093,12 @@
     const turning=Boolean(toolMotion);
     if (m.open && !turning) { tool.confirmed=true; stopDemo(); }
     $('tool-status').setAttribute('aria-live',demo?.playing?'off':'polite');
-    $('tool-tension').disabled=turning;
+    // Releasing tension would let the discs fall back while the bar is in the cuts.
+    const held=turning || (tension && tried);
+    $('tool-tension').disabled=held;
+    $('tool-tension-note').hidden=!held || turning;
+    if (held) $('tool-tension').setAttribute('aria-describedby','tool-tension-note');
+    else $('tool-tension').removeAttribute('aria-describedby');
     $('tool-disc').disabled=turning;
     $('tool-turn').setAttribute('aria-disabled',String(turning || !tension));
     $('tool-turn').disabled=!tension;
@@ -1154,7 +1170,17 @@
 
   // Dragging has its own view of the model. Only pointerup may commit a step.
   let toolDrag = null;
+  // Until the first turn reveals it, a half cut looks like a full cut in
+  // every drawing, just as it feels like one. The model itself is unchanged.
+  function shownTools(model) {
+    if (tool.mech.mode!=='trap' || tool.revealed || tool.confirmed || model.open) return model;
+    if (!model.discs.some(d=>d.under==='half')) return model;
+    return {...model, discs:model.discs.map(d=>d.under!=='half' ? d : {...d,
+      depth:d.step, offset:0, aligned:true, under:'B', room:C.CUT_DEPTH, angle:0,
+      pose:C.poseAngle(d.side,d.step), miss:null})};
+  }
   function drawTools(model, cue, selected, gesture) {
+    model = shownTools(model);
     const draw = { model, cue, topView:tool.topView, confirmed:tool.confirmed, angle:model.angle, wrenchVisible:tool.wrenchVisible, lang:state.lang, selected, gesture, crop:false, compactStack:compactStack.matches, tight:true, hideTurnNote:true };
     const angle=String(model.angle);
     $('tool-stack').setAttribute('data-turn-angle',angle);
@@ -1209,7 +1235,10 @@
           travel=0;
         } else if (travel>4 && d.kind==='pick') d.lifting=true;
         if (!d.lifting) {
-          d.position=clamp(d.start+dx/d.pitch,0,C.COUNT-1);
+          const raw=d.start+(dx-d.shift)/d.pitch;
+          d.position=clamp(raw,0,C.COUNT-1);
+          // Past the first or last disc, start again from here.
+          if(raw!==d.position)d.shift+=(raw-d.position)*d.pitch;
         }
       }
       if (travel<=3) d.lifting=false;
@@ -1269,7 +1298,7 @@
       stack.classList.add('is-dragging');
       $('tool-status').setAttribute('aria-busy','true');
       const d=toolDrag={id:e.pointerId,stack,kind,start,pitch,plane:hit.dataset.plane,
-        position:start,x:e.clientX,y:e.clientY,slide:0,frame:0};
+        position:start,x:e.clientX,y:e.clientY,slide:0,shift:0,frame:0};
       // The shaft crosses other discs. A tap still belongs to that column.
       if (kind==='slide' || d.plane==='below' || d.plane==='above') {
         const first=D.STACK.x0+D.STACK.sx*C.POSITIONS[0];
@@ -1320,15 +1349,20 @@
     }
     function act(action,automatic=false) {
       if (toolMotion) return;
+      // The bar holds the discs while the plug is turned: turn it back first.
+      if (action==='tension' && tool.mech.tension && tool.mech.tried) return;
       if (!automatic) stopDemo();
-      const from=C.sampleTool(tool.mech).angle;
-      tool.mech = C.updateTool(tool.mech,action,tool.selected);
+      const before=tool.mech;
+      const from=C.sampleTool(before).angle;
+      tool.mech = C.updateTool(before,action,tool.selected);
       const m = C.sampleTool(tool.mech);
       if (!m.canTurn) tool.confirmed=false;
       if (m.blocked) tool.revealed = true;
       if (action === 'tension' && !tool.mech.tension) reset(tool.mech.mode);
       if (action==='turn' && tool.mech.tension) startToolTurn(from,m);
-      if (m.open || m.blocked || toolMotion) tool.view = 'front';
+      // A push from a stopped plug: show the plug turning back, then the push.
+      else if (action==='push' && before.tried && tool.mech!==before) startToolTurn(from,C.sampleTool({...before,tried:false}));
+      if (m.open || m.blocked || (toolMotion && action==='turn')) tool.view = 'front';
       else if (automatic && action==='turn') tool.view='stack';
       renderTool();
     }
@@ -2019,8 +2053,6 @@
         if(j===answer.correct) { record.right=true; record.first=record.wrong.length===0; }
         else record.wrong.push(j);
         renderQuiz();
-        const hint = $('quiz-q-'+q).querySelector(record.right?'.quiz-right':record.wrong.length>1?'.quiz-again':'.quiz-wrong');
-        setText('quiz-feedback-'+q,hint.textContent);
         const choice=$('quiz-opt-'+q+'-'+j);
         showResult(choice,$('quiz-next'),$('quiz-q-'+q));
       });
@@ -2095,6 +2127,8 @@
       box.hidden=i!==q;
       if(box.hidden)return;
       box.dataset.result=r.right?'right':r.wrong.length>1?'again':r.wrong.length?'wrong':'none';
+      // Rebuilt after an undo or a language change as well as after an answer.
+      setText('quiz-feedback-'+i,r.right?answers[i].right:r.wrong.length>1?answers[i].again:r.wrong.length?answers[i].wrong:'');
       for(let j=0;j<3;j++){
         const wrong=r.wrong.includes(j), correct=r.right&&j===answers[i].correct;
         const option=$('quiz-opt-'+i+'-'+j);
@@ -2392,7 +2426,10 @@
       // Only the horizontal movement of the pointer moves the key.
       const travel=C.TIP*Number(top.dataset.keyScaleX);
       if(!Number.isFinite(travel)||travel<=0)return;
-      setKeyInsertion(drag.startInsertion+(point.x-drag.startX)/travel);
+      const raw=drag.startInsertion+(point.x-drag.startX)/travel, value=clamp(raw,0,1);
+      setKeyInsertion(value);
+      // Past either end, start again from here, so that turning back moves the key at once.
+      if(raw!==value){drag.startInsertion=value;drag.startX=point.x;}
       render();
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])top.addEventListener(type,event=>{
@@ -2558,10 +2595,11 @@
       const box = target.getBoundingClientRect(), radius = Math.min(box.width, box.height) * .55 || 1;
       return DV.ballPoint((event.clientX - box.left - box.width / 2) / radius, (box.top + box.height / 2 - event.clientY) / radius);
     };
-    // Orbit uses pointer capture. Cancel the native touch gesture here:
-    // when dragging replaces SVG children Chromium can swallow the next tap.
-    target.addEventListener('touchstart', event => {
-      if (event.cancelable && event.touches.length === 1) event.preventDefault();
+    // A touch that starts mostly up or down scrolls the page (CSS pan-y);
+    // the browser then cancels the pointer and the solid goes back to where
+    // the touch began. Once a turn has started, the page stays put.
+    target.addEventListener('touchmove', event => {
+      if (drag && drag.moved && event.cancelable && event.touches.length === 1) event.preventDefault();
     }, { passive: false });
     target.addEventListener('pointerdown', event => {
       if (drag || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -2572,12 +2610,16 @@
     });
     target.addEventListener('pointermove', event => {
       if (!drag || event.pointerId !== drag.id) return;
+      drag.moved = true;
       event.preventDefault(); setOrbit(which, DV.arcball(drag.q, drag.from, ball(event)));
     });
     const end = event => {
       if (!drag || event.pointerId !== drag.id) return;
+      const start = drag.q;
       drag = null; target.classList.remove('is-dragging');
       if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+      // The page took the touch to scroll: undo the start of the turn.
+      if (event.type === 'pointercancel') setOrbit(which, start);
     };
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(type, end);
     target.addEventListener('keydown', event => {

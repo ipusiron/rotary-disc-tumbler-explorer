@@ -15,7 +15,7 @@ Why does a key stop turning when just one cut is off?
 Rotary Disc Tumbler Explorer lets you look inside a rotary disc tumbler lock.
 When the right key slides in, nine discs swing until their cuts line up over a single locking bar.
 As the key starts to turn, the bar moves into the cuts and frees the plug.
-The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut. In lesson 04, compare the door seen from above with the side view of the cylinder.
+The locking bar controls rotation inside the cylinder. A separate bolt holds the door shut. In card 04, compare the door seen from above with the side view of the cylinder.
 
 Move the key in the drawing to find the disc that blocks the bar.
 You can also move the discs one at a time with tools, count distinct key patterns, read 18 lessons, and try a 20-question quiz.
@@ -182,9 +182,9 @@ In the side view, lift the wrench handle to apply tension. Slide the pick or a n
 Watch the plug turn in the front view. If you have reduced motion enabled, the diagram shows the final position immediately.
 
 At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
-If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off.
+If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off. While the plug is turned, “Release tension” is unavailable; return the plug first. Pushing a disc while the plug is stopped first shows the plug turning back.
 
-Now choose “Some traps.” The bar can still stop short even if the feedback feels the same.
+Now choose “Some traps.” The bar can still stop short even if the feedback feels the same. Until the first turn stops the plug, the drawings also show a half cut like B.
 With hints on, choose a disc number when the bar stops. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
 Switching to “Forced entry” resets the tension and the disc positions.
 
@@ -329,7 +329,7 @@ Card 17 links to related tools so you can compare what the key moves and what st
 - With the locking bar in place, the plug can turn fully only when all nine cuts line up. The model uses a 90° turn as one example. It omits the parts that transfer this movement to the deadbolt (card 04).
 - With “All” selected, steps 0 and 1 have groove A, steps 2 and 3 have A and C, and step 4 has C. Every disc has B.
 - “Some traps” replaces A on two discs with a cut as wide as B but half as deep.
-- Each push reduces the depth by one. Releasing tension resets every disc to depth 5. The model starts showing a tilt of the bar at three aligned B cuts.
+- Each push reduces the depth by one. Releasing tension resets every disc to depth 5. Tension cannot be released while the plug is turned. The model starts showing a tilt of the bar at three aligned B cuts.
 - The app represents resistance visually and does not calculate spring force or friction. The forced entry drawings do not predict which part will break or how long that will take.
 - The model omits product names, real key codes, disassembly instructions, tool dimensions, and practice methods for opening specific locks.
 

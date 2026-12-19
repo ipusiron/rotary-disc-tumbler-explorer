@@ -43,6 +43,8 @@ function boot(lang, options = {}) {
     if (options.onScroll) own.scrollIntoView = () => options.onScroll(id);
     if (options.rect) { own.id=id; own.getBoundingClientRect=()=>options.rect(id); }
     if (id==='tool-stack' && options.toolScale) own.getScreenCTM=()=>({a:options.toolScale});
+    // The key drag reads the pointer in the units of the drawing (here 1:1).
+    if (id==='stack' && options.keyStage) own.getScreenCTM=()=>({inverse(){return {};}});
     return standIn(own);
   };
   const elements = new Map();
@@ -69,7 +71,8 @@ function boot(lang, options = {}) {
     requestAnimationFrame(cb) { return options.frames ? options.frames.push(cb) : 0; },
     cancelAnimationFrame(id) { if (options.frames && id) options.frames[id - 1] = null; },
     setTimeout() { return 0; },
-    addEventListener() {}, scrollTo() {}, scrollY: 0, DOMPoint: standIn()
+    addEventListener() {}, scrollTo() {}, scrollY: 0,
+    DOMPoint: options.keyStage ? class { constructor(x,y){this.x=x;this.y=y;} matrixTransform(){return this;} } : standIn()
   };
   context.window = context;
   vm.createContext(context);
@@ -1916,6 +1919,11 @@ test('the demo respects the chosen view and a blocked turn never confirms all ni
     assert.equal(draw().confirmed,false);
     until(()=>button.dataset.demo==='replay');
     assert.equal(draw().confirmed,true);
+    // The plug is turned: tension stays until it is turned back.
+    click(page,'tool-tension');
+    assert.equal(draw().model.open,true);
+    click(page,'tool-turn');
+    until(()=>page.elements.get('tool-tension').disabled===false);
     click(page,'tool-tension');
     assert.equal(draw().confirmed,false);
     click(page,'tool-view-stack');
@@ -2142,3 +2150,175 @@ for(const lang of ['ja','en']){
     }
   });
 }
+
+
+// ---- Fixes from the review of 2026-12-19.
+
+// Traps: every disc at B or at its half cut, ready to try turning.
+function trapReady(lang,options={}) {
+  const page=boot(lang,options);
+  const C=page.viewport.RotaryCore;
+  click(page,'tab-tool'); click(page,'tool-groove-trap'); click(page,'tool-tension');
+  C.LOCK.steps.forEach((step,i)=>{
+    page.listeners.get('tool-disc:change')({target:{value:String(i)}});
+    const target=step+([4,6].includes(i+1)?1:0);
+    for(let k=target;k<C.REST;k++) click(page,'tool-push');
+  });
+  return page;
+}
+
+test('a half cut is drawn like a full cut until the first turn reveals it',()=>{
+  for(const lang of ['ja','en']){
+    const page=trapReady(lang,{reduce:true}), draw=()=>page.drawn.at(-1);
+    const C=page.viewport.RotaryCore;
+    for(const i of [3,5]){
+      const d=draw().model.discs[i];
+      assert.equal(d.aligned,true);
+      assert.equal(d.under,'B');
+      assert.equal(d.depth,C.LOCK.steps[i]);
+      assert.equal(d.offset,0);
+      assert.equal(d.room,C.CUT_DEPTH);
+    }
+    assert.equal(draw().model.discs.filter(d=>d.aligned).length,9);
+    // The feedback still reads the model: two discs are not lined up.
+    assert.equal(draw().model.alignedCount,7);
+    click(page,'tool-turn');
+    assert.equal(draw().model.blocked,true);
+    assert.equal(text(page,'tool-title'),lang==='ja'?'半切り欠きで停止':'Plug stopped at a half cut');
+    for(const i of [3,5]){
+      assert.equal(draw().model.discs[i].under,'half');
+      assert.equal(draw().model.discs[i].aligned,false);
+    }
+  }
+});
+
+test('tension cannot be released while the plug is turned',()=>{
+  for(const lang of ['ja','en']){
+    const page=preparedTools(lang,{reduce:true}), draw=()=>page.drawn.at(-1);
+    click(page,'tool-turn');
+    assert.equal(draw().model.open,true);
+    assert.equal(page.elements.get('tool-tension').disabled,true);
+    assert.equal(page.elements.get('tool-tension-note').hidden,false);
+    click(page,'tool-tension');
+    assert.equal(draw().model.open,true);
+    click(page,'tool-turn');
+    assert.equal(page.elements.get('tool-tension').disabled,false);
+    assert.equal(page.elements.get('tool-tension-note').hidden,true);
+    click(page,'tool-tension');
+    assert.ok(draw().model.discs.every(d=>d.depth===5));
+  }
+  const stopped=trapReady('ja',{reduce:true});
+  click(stopped,'tool-turn');
+  assert.equal(stopped.elements.get('tool-tension').disabled,true);
+});
+
+test('a push from a stopped plug first shows the plug turning back',()=>{
+  const frames=[];
+  const page=trapReady('ja',{frames}), draw=()=>page.drawn.at(-1);
+  let clock=0;
+  const tick=()=>{ const k=frames.findLastIndex(Boolean); const cb=frames[k]; frames[k]=null; cb(clock+=50); };
+  const run=()=>{ for(let i=0;i<200 && frames.some(Boolean);i++) tick(); };
+  click(page,'tool-turn'); run();
+  const stop=draw().angle;
+  assert.ok(stop>10);
+  page.listeners.get('tool-disc:change')({target:{value:'3'}});
+  click(page,'tool-push');
+  for(let i=0;i<4;i++) tick();
+  assert.ok(draw().angle<stop && draw().angle>7, String(draw().angle));
+  assert.equal(draw().model.discs[3].depth,2);
+  assert.equal(text(page,'tool-title'),'内筒が戻っています');
+  run();
+  assert.ok(Math.abs(draw().angle-6.947)<.01);
+  assert.equal(draw().model.discs[3].depth,1);
+});
+
+test('a drag past either end moves back as soon as the pointer turns',()=>{
+  // The key.
+  const page=boot('ja',{keyStage:true});
+  click(page,'tab-key'); click(page,'key-B');
+  page.elements.get('stack').dataset.keyScaleX='1';
+  const key=(type,x)=>page.listeners.get('stack:pointer'+type)({clientX:x,clientY:0,pointerId:1,button:0,isPrimary:true,preventDefault(){},target:{closest:s=>s==='[data-key-drag]'?{}:null}});
+  key('down',0); key('move',500);
+  assert.equal(Number(data(page).insertion),1);
+  key('move',490);
+  assert.ok(Number(data(page).insertion)<1);
+  key('up',490);
+  // The section and the arc of the hole saw.
+  const saw=boot('ja',{reduce:true,rect:id=>({left:0,top:0,width:id==='cut-side'?640:380,height:354})});
+  for(const id of ['tab-tool','tool-kind-force','force-kind-1'])click(saw,id);
+  const at=(view,event,clientX,clientY)=>saw.listeners.get('cut-'+view+':pointer'+event)({
+    clientX,clientY,pointerId:1,button:0,isPrimary:true,preventDefault(){},target:{closest(){return true;}}});
+  const progress=()=>Number(saw.elements.get('turn-progress').value);
+  at('side','down',50,170); at('side','move',2000,170);
+  assert.equal(progress(),40);
+  at('side','move',1970,170);
+  assert.ok(progress()<40);
+  at('side','up',2000,170);
+  assert.equal(progress(),40);
+  click(saw,'turn-next');
+  assert.equal(progress(),60);
+  // Around the circle, centre (190, 177): more than half a turn never jumps back.
+  const point=deg=>[190+150*Math.cos(deg*Math.PI/180),177+150*Math.sin(deg*Math.PI/180)];
+  at('front','down',...point(-90));
+  for(const deg of [-45,0,45,90,135,180,225]) at('front','move',...point(deg));
+  assert.equal(progress(),100);
+  at('front','move',...point(195));
+  assert.equal(progress(),80);
+  at('front','up',...point(195));
+  // The damage comparison.
+  click(saw,'turn-compare');
+  const damage=saw.viewport.RotaryCore && saw.elements.get('force-progress');
+  const hit=(type,x)=>saw.listeners.get('force-side:pointer'+type)({clientX:x,clientY:0,pointerId:2,button:0,isPrimary:true,preventDefault(){},target:{closest(){return true;}}});
+  hit('down',0); hit('move',5000);
+  assert.equal(damage.value,'100');
+  hit('move',4980);
+  assert.ok(Number(damage.value)<100);
+  hit('up',4980);
+  // The pick along the row of discs.
+  const {emit,draw}=toolGesturePage();
+  const d=page.viewport.RotaryDiagrams;
+  const pitch=.5*d.STACK.sx*(page.viewport.RotaryCore.POSITIONS[1]-page.viewport.RotaryCore.POSITIONS[0])*d.TOOL_SIDE_SCALE;
+  emit('pointerdown',0,0,null);
+  emit('pointermove',20*pitch,0,null);
+  assert.equal(draw().selected,8);
+  emit('pointermove',19*pitch,0,null);
+  assert.equal(draw().selected,7);
+});
+
+test('the English feedback after a push counts the steps moved',()=>{
+  const page=boot('en');
+  click(page,'tab-tool'); click(page,'tool-hints'); click(page,'tool-tension'); click(page,'tool-push');
+  assert.equal(text(page,'tool-body'),'Disc 1 has moved 1 step.');
+});
+
+test('a vertical swipe over a solid scrolls the page and leaves the solid as it was',()=>{
+  const page=boot('ja',{rect:()=>({left:0,top:0,width:300,height:300})});
+  assert.equal(page.listeners.has('disc-solid:touchstart'),false);
+  let prevented=false;
+  page.listeners.get('disc-solid:touchmove')({cancelable:true,touches:[{}],preventDefault(){prevented=true;}});
+  assert.equal(prevented,false);
+  assert.match(read('style.css'),/\.solid-view\{touch-action:pan-y pinch-zoom;/);
+  const last=()=>page.discDrawn.filter(d=>d.name==='disc').at(-1).state.q;
+  const start=last();
+  const ev=(type,x)=>page.listeners.get('disc-solid:pointer'+type)({type:'pointer'+type,pointerType:'touch',button:0,pointerId:3,clientX:x,clientY:150,preventDefault(){}});
+  ev('down',150); ev('move',250);
+  assert.notDeepEqual(last(),start);
+  ev('cancel',250);
+  assert.deepEqual(last(),start);
+  ev('down',150); ev('move',250); ev('up',250);
+  assert.notDeepEqual(last(),start);
+});
+
+test('the spoken result of an answer comes back after an undo and a language change',()=>{
+  const page=boot('ja');
+  click(page,'tab-quiz');
+  click(page,'quiz-opt-0-0');
+  const wrong=text(page,'quiz-feedback-0');
+  assert.match(wrong,/^不正解です。ピンは上下2本/);
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-feedback-0'),'');
+  click(page,'quiz-reset');
+  assert.equal(text(page,'quiz-feedback-0'),wrong);
+  click(page,'language');
+  assert.match(text(page,'quiz-feedback-0'),/^Incorrect\. Think of each pair of pins/);
+});
