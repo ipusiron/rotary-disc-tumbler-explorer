@@ -184,7 +184,7 @@ Watch the plug turn in the front view. If you have reduced motion enabled, the d
 At B, the disc can move a little. This is called play. Pushing farther can bring groove C over the bar on discs that have it.
 If you go too far, choose “Restart” to reset all nine discs and reapply tension. “Release tension” resets the discs and leaves tension off. While the plug is turned, “Release tension” is unavailable; return the plug first. Pushing a disc while the plug is stopped first shows the plug turning back.
 
-Now choose “Some traps.” The bar can still stop short even if the feedback feels the same. Until the first turn stops the plug, the drawings also show a half cut like B.
+Now choose “Some traps.” The bar can still stop short even if the feedback feels the same. Until the first turn stops the plug, the side view shows no green marks for cuts at B, so compare the depths of the gaps yourself.
 With hints on, choose a disc number when the bar stops. The diagram shows a full cut on the left and your selection on the right at the same scale. Push once only if the right cut is shallower.
 Switching to “Forced entry” resets the tension and the disc positions.
 

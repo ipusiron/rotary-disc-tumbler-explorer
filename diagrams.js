@@ -351,6 +351,9 @@
     // produce the same cue. Keep the selected frame independent of it.
     const tentative = m.tool && !state.confirmed && !m.sample.open &&
       m.sample.discs.some(d => d.grooves.half);
+    // Before the first turn with traps, the drawings stay true to the model
+    // but leave out the marks that would tell a half cut from a full cut.
+    const hideAnswers = tentative && !state.revealed;
     m.sample.discs.forEach(function (disc, i) {
       const x = X(disc.x);
       const blocked = Boolean(state.showBlockers) && m.bar && !disc.aligned;
@@ -450,7 +453,7 @@
           el(group, 'rect', { x: x - w, y: n(armBottom - disc.room * sideScale), width: A.stripW, height: n(disc.room * sideScale), fill: C.chamber, 'data-part': 'shallow-cut' });
         }
         if (disc.aligned) el(group, 'rect', { x: x - w, y: n(cutTop), width: A.stripW, height: n(armBottom - cutTop), fill: C.chamber, 'data-part': 'disc-cut' });
-        if (disc.aligned) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
+        if (disc.aligned && !hideAnswers) [-1, 1].forEach(function (s) { line(group, x + s * (w + 2), cutTop - .6, x + s * (w + 2), armBottom + .3, { stroke: C.good, 'stroke-width': 3.5, 'data-part': 'aligned-mark' }); });
         // The mark of a disc that holds up the bar, beside the lower end of its arm, above the bar.
         if (blocked && state.lesson) {
           // The card reduces the entire section. Keep the cross on the

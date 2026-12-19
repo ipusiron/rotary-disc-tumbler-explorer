@@ -81,7 +81,7 @@
           'Learn and Quiz: after a wrong answer, try again or move on. Use the return link on a review card to resume the quiz',
           'Privacy: only language and theme preferences are saved in this browser. The model and quiz run locally. Reloading clears your changes and answers',
           'Help: press Esc to close'],
-        'Rules of this model: Each push reduces the depth by one, from 5 to 0. Releasing tension resets all nine discs to 5. You cannot release tension while the plug is turned; turn it back first. A push while the plug is stopped turns it back before the disc moves. You cannot reset a single disc. Text describes the play at B. The bar tips when three discs reach B. With Some traps, two A grooves are replaced by cuts half as deep as B. Until the first turn stops the plug, the drawings show them like B.'],
+        'Rules of this model: Each push reduces the depth by one, from 5 to 0. Releasing tension resets all nine discs to 5. You cannot release tension while the plug is turned; turn it back first. A push while the plug is stopped turns it back before the disc moves. You cannot reset a single disc. Text describes the play at B. The bar tips when three discs reach B. With Some traps, two A grooves are replaced by cuts half as deep as B. Until the first turn stops the plug, the side view shows no green marks for cuts at B.'],
       ['What the model leaves out',
         'This is a fictional lock with nine discs. The sizes and the angles are teaching values, not those of a real product. The order of left and right discs and the key are made up for this model. Each disc is drawn swinging by 3° for each step of the key; the real angle is different. The shapes of the discs and the bar follow the structure of the real parts, but the sizes are those of the model. The 90° of the turn is one example. The force of the springs and friction are not calculated. The model omits product names, real key codes, disassembly instructions, tool dimensions and practice methods for opening specific locks.']
     ] : [
@@ -129,7 +129,7 @@
           '座学と確認問題：間違えたら、ヒントを読んで選び直すか次に進む。カードで復習したら問題番号のリンクで戻る',
           '保存するのは言語と配色の設定だけです。模型の操作や解答は外部に送らず、ページを読み込むたびにリセットします',
           'ヘルプ：Escキーで閉じる'],
-        'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。内筒を回している間はテンションを切れないので、先に内筒を戻します。止まった内筒のまま1段押すと、内筒が戻ってからディスクが動きます。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。最初に回して止まるまでは、図でもB溝と同じに見えます。'],
+        'この模型の決まり：1段押すと深さが5から1ずつ減り、0で止まります。テンションを切ると9枚とも深さ5に戻ります。内筒を回している間はテンションを切れないので、先に内筒を戻します。止まった内筒のまま1段押すと、内筒が戻ってからディスクが動きます。1枚だけを戻すことはできません。B溝の遊びは文で示し、3枚がB溝にそろうとバーが傾きます。「トラップ数枚」では2枚のA溝が、B溝の半分の深さの半切り欠きに替わります。最初に回して止まるまでは、真横の図でB溝の緑の印を出しません。'],
       ['扱わないこと',
         '9枚のディスクを持つ架空の錠前です。寸法と角度は教材上の値で、実在の製品のものではありません。左右の並びと鍵は、この模型のために決めたものです。ディスクの振れは、鍵の段差1段につき3°で描いています。実物の角度とは違います。ディスクとバーの形は実物の構造に合わせましたが、寸法は模型の値です。回る角度の90°は一例です。ばねの力と摩擦は計算していません。製品名、実物の鍵の値、分解の手順、道具の寸法、特定の錠前の開け方の練習法は扱いません。']
     ];
