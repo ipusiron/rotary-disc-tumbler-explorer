@@ -83,3 +83,26 @@ test('the reference stays neutral and the comparison uses the chosen disc color'
   assert.equal(reference.size,1);
   assert.equal(selected.size,2);
 });
+
+test('with traps, no green alignment marks appear until the first turn reveals the half cuts',()=>{
+  const state=C.createToolState('trap');
+  state.tension=true;
+  const base=C.sampleTool(state);
+  state.depths=base.discs.map(d=>d.step+Number(d.grooves.half));
+  const ready=C.sampleTool(state);
+  assert.equal(ready.alignedCount,7);
+  for(const lang of ['ja','en']){
+    const before=diagram(ready,lang,{confirmed:false,revealed:false});
+    // The gaps stay true to the model: seven full cuts and two half cuts.
+    assert.equal(before.parts('disc-cut').length,7);
+    assert.equal(before.parts('shallow-cut').length,2);
+    assert.equal(before.parts('aligned-mark').length,0);
+    const after=diagram(ready,lang,{confirmed:false,revealed:true});
+    assert.equal(after.parts('aligned-mark').length,14);
+  }
+  // Without traps nothing is hidden.
+  const plain=C.createToolState('all');
+  plain.tension=true;
+  plain.depths=base.discs.map(d=>d.step);
+  assert.equal(diagram(C.sampleTool(plain),'ja',{confirmed:false,revealed:false}).parts('aligned-mark').length,18);
+});

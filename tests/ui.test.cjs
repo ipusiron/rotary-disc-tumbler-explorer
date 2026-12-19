@@ -2167,28 +2167,22 @@ function trapReady(lang,options={}) {
   return page;
 }
 
-test('a half cut is drawn like a full cut until the first turn reveals it',()=>{
+test('the drawings follow the true model and learn of the reveal only after the first turn',()=>{
   for(const lang of ['ja','en']){
     const page=trapReady(lang,{reduce:true}), draw=()=>page.drawn.at(-1);
     const C=page.viewport.RotaryCore;
     for(const i of [3,5]){
       const d=draw().model.discs[i];
-      assert.equal(d.aligned,true);
-      assert.equal(d.under,'B');
-      assert.equal(d.depth,C.LOCK.steps[i]);
-      assert.equal(d.offset,0);
-      assert.equal(d.room,C.CUT_DEPTH);
+      assert.equal(d.under,'half');
+      assert.equal(d.aligned,false);
+      assert.equal(d.depth,C.LOCK.steps[i]+1);
     }
-    assert.equal(draw().model.discs.filter(d=>d.aligned).length,9);
-    // The feedback still reads the model: two discs are not lined up.
-    assert.equal(draw().model.alignedCount,7);
+    assert.equal(draw().model.discs.filter(d=>d.aligned).length,7);
+    assert.equal(draw().revealed,false);
     click(page,'tool-turn');
     assert.equal(draw().model.blocked,true);
+    assert.equal(draw().revealed,true);
     assert.equal(text(page,'tool-title'),lang==='ja'?'半切り欠きで停止':'Plug stopped at a half cut');
-    for(const i of [3,5]){
-      assert.equal(draw().model.discs[i].under,'half');
-      assert.equal(draw().model.discs[i].aligned,false);
-    }
   }
 });
 

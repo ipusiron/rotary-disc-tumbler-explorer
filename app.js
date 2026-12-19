@@ -1170,18 +1170,8 @@
 
   // Dragging has its own view of the model. Only pointerup may commit a step.
   let toolDrag = null;
-  // Until the first turn reveals it, a half cut looks like a full cut in
-  // every drawing, just as it feels like one. The model itself is unchanged.
-  function shownTools(model) {
-    if (tool.mech.mode!=='trap' || tool.revealed || tool.confirmed || model.open) return model;
-    if (!model.discs.some(d=>d.under==='half')) return model;
-    return {...model, discs:model.discs.map(d=>d.under!=='half' ? d : {...d,
-      depth:d.step, offset:0, aligned:true, under:'B', room:C.CUT_DEPTH, angle:0,
-      pose:C.poseAngle(d.side,d.step), miss:null})};
-  }
   function drawTools(model, cue, selected, gesture) {
-    model = shownTools(model);
-    const draw = { model, cue, topView:tool.topView, confirmed:tool.confirmed, angle:model.angle, wrenchVisible:tool.wrenchVisible, lang:state.lang, selected, gesture, crop:false, compactStack:compactStack.matches, tight:true, hideTurnNote:true };
+    const draw = { model, cue, topView:tool.topView, confirmed:tool.confirmed, revealed:tool.revealed, angle:model.angle, wrenchVisible:tool.wrenchVisible, lang:state.lang, selected, gesture, crop:false, compactStack:compactStack.matches, tight:true, hideTurnNote:true };
     const angle=String(model.angle);
     $('tool-stack').setAttribute('data-turn-angle',angle);
     $('tool-front').setAttribute('data-turn-angle',angle);

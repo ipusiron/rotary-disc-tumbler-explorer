@@ -814,6 +814,7 @@ button[aria-pressed=true],button[aria-selected=true],.primary,button[role=radio]
 #tool-disc{width:4rem}
 #tool-drag-note{grid-column:1/-1;text-align:center;color:var(--accent);font-weight:700;line-height:1.45;padding:.12rem;border-radius:6px}
 #tool-drag-note.ready{background:var(--accent);color:var(--on-accent)}
+#tool-tension-note{grid-column:1/-1;text-align:center;line-height:1.45;margin:0;text-wrap:balance}
 #pick-panel #tool-stage{border-top:0;border-radius:0 0 10px 10px}
 @media(max-width:1023px){
   #pick-panel .tool-work{width:min(100%,800px);justify-self:center}
